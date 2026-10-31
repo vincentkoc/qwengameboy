@@ -46,3 +46,6 @@ homebrew frame: 2,994 emitted CPU instructions, no idle skipping.
 
 [Hardware-derived DMA and timer checks](docs/DMA_TIMER.md) cover start/restart
 delay, source aliases and timer reload write windows through emitted CPU phases.
+
+[Paired full-phase serial](docs/PHASED_LINK.md) checks two isolated emitted CPUs,
+independent references and an in-flight cable snapshot replay.

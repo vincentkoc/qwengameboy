@@ -135,14 +135,21 @@ class Machine:
             raise RuntimeError("linked scheduling currently requires boundary write timing")
         if self.pending_events is not None:
             raise RuntimeError("finish the pending peripheral clock before another instruction")
-        record = self.decoder.copy()
-        if not record:
+        if not self.decoder:
             if self.compiled.tables and self.compiled.tables.get("bus_control"):
                 flags = self.host.bus_flags()
                 if flags != self.bus_control:
                     self.inject([Event(self.host.cycle, -1, flags, "bus-control")])
             if self.timing == "reads":
                 self.prepare_reads()
+        return self._commit_instruction(advance)
+
+    def _commit_instruction(self, advance):
+        """Consume a prepared record; the paired phase driver owns its clock."""
+        if self.pending_events is not None:
+            raise RuntimeError("finish the pending peripheral clock before another instruction")
+        record = self.decoder.copy()
+        if not record:
             self.backend.forward(STEP)
         for expected in k.FIELDS[len(record) :]:
             t = self.backend.next_token

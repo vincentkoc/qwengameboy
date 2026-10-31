@@ -195,3 +195,15 @@ commit and the first two scanlines are checked. Window/raster/button regressions
 snapshot schema 5 retains both window and pending DMA state. Source and limits
 are in `docs/FRAME_PROOF.md`; WX glitches/full FIFO remain unqualified.
 Next: equal-schedule serial exchange through full emitted bus phases.
+
+## Paired full-phase serial
+Two isolated emitted CPUs now exchange 96/69 through generated fetch/read/write
+phases on a common T-cycle clock. Both 394-instruction / 14,193-token streams
+match independent CPU instances; eight cable edges, total 4,196 T-cycles. First
+execution including machine setup and in-flight disk snapshot: 48.787986 s;
+execution plus exact replay and schedule rejection tests: 93.65 s. Generated
+schedule/duration mismatches fail closed; paired IRQ ACK/stack also passes.
+Selected single-machine/stock regressions pass (9 tests, 126.11 s). Exact hashes
+and bounds: `docs/PHASED_LINK.md`. This driver requires matching schedules;
+asymmetric full-phase scheduling is the next independent gate, now implemented
+as an explicit serializable scheduler and awaiting actual-weight tests.
