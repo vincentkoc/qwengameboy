@@ -822,3 +822,23 @@ The bounded continuation remains running, with periodic validated snapshots.
 This is independent of reference-prepared evolution/display intervals; no
 compiled title or completed boot is claimed. The verified visible Charmeleon
 export remains preserved outside Git.
+
+
+## DIV-trigger qualification and an explicit timer gap
+A new 34-record actual emitted fixture obtains D/E = `0A / 0B` from repeated
+DIV writes, matching the pinned independent hardware observation. All CPU
+registers, writes, cycles and fetch/read/write phases agree with the scalar
+reference. TIMA/TMA reload fixtures share the same phase-checking harness.
+
+The rapid-toggle composite probe exposes a remaining gap: actual BC = `FFD8`,
+hardware = `FFD9`. The timer request arrives during the next DEC BC and the
+compiled CPU subsequently acknowledges it at vector 0050. This is recorded as
+a strict expected failure restricted to the hardware-result assertion, not
+a pass or a changed hardware expectation. Bus-edge/IRQ timing needs further
+investigation; no production behavior was patched to force agreement. The
+four-case timer run reports 3 passed / 1 expected failure in 51.52 s while the
+independent uninterrupted boot continuation remains active.
+
+Ordinary-input private reference preparation has beaten Brock, obtained the
+badge/TM and healed the level-18 Charmeleon. This prepares later authentic trade
+inputs only; it does not claim emitted navigation or trade.

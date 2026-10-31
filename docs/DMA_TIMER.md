@@ -11,7 +11,9 @@ The independently recorded expectations come from
 [duration](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_timing.s),
 [DMG source aliases](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma/sources-GS.s),
 [TIMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tima_write_reloading.s),
-and [TMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tma_write_reloading.s).
+[TMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tma_write_reloading.s),
+[DIV-triggered increments](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tim01_div_trigger.s),
+and [rapid timer toggling](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/rapid_toggle.s).
 
 ## DMA corrections
 
@@ -46,7 +48,7 @@ OAM read; the new exact-boundary fixtures use emitted fetch/read/write phases.
 ## Timer reload experiment
 
 Actual compiled 32 KiB recurrent-ROM fixtures reproduce four reload-write
-offsets each from the pinned TIMA and TMA experiments. Results C/D/E/L are
+offsets each from the pinned TIMA and TMA experiments. TIMA results C/D/E/L are
 `FE / 80 / 7F / 7F`, matching the hardware source. Every CPU commit also matches
 the independent CPU reference with timestamped peripheral feedback and independently
 checked fetch/read/write phases. This validates
@@ -61,6 +63,17 @@ qualifies the existing host behavior without changing it. Both timer fixtures
 now use the independent phase bus at every instruction, rather than applying
 all feedback before the scalar instruction. Two tests pass in 18.55 s while a
 separate boot proof runs; this duration is functional evidence only.
+
+An additional 34-record physical fixture matches DIV-trigger D/E = `0A / 0B`.
+The rapid-toggle composite probe currently **fails** the hardware expectation:
+BC is `FFD8`, expected `FFD9`. Every CPU and bus phase agrees with the scalar
+oracle, and the emitted interrupt reaches the timer vector and acknowledges IF.
+The timer request arrives during DEC BC after the overflowing TAC write, leaving
+one extra decrement under the current end-of-M-cycle write/IRQ convention.
+The precise bus-edge correction remains unresolved; this is not a qualified
+rapid-toggle pass. A strict expected failure accepts only the dedicated hardware
+value mismatch; CPU/phase, vector and acknowledgement errors still fail normally.
+No timer or CPU behavior has been changed to force this result to match.
 
 ```sh
 uv run pytest -q tests/test_dma_hardware.py tests/test_timer_hardware.py
