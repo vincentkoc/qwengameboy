@@ -47,6 +47,9 @@ class Machine:
         self.phase_tokens = []
         self.phase_writes = []
         self.phase_attempts = []
+        self.memoized_instructions = 0
+        self.memoized_forwards = 0
+        self.inference_epoch = 0
         self.mapper_fields = {
             r: (initial or {}).get(r, 1 if r == k.ROMBANK else 0)
             for r in (k.ROMBANK, k.RAMBANK, k.RAMENABLE)
@@ -403,11 +406,16 @@ class Machine:
             "mapper_fields": self.mapper_fields.copy(),
             "program": self.program,
             "eram": bytes(self.eram),
+            "memoized_instructions": self.memoized_instructions,
+            "memoized_forwards": self.memoized_forwards,
         }
 
     def restore(self, snapshot):
         if snapshot["version"] != 4:
             raise ValueError("incompatible machine snapshot")
+        self.inference_epoch += 1
+        self.memoized_instructions = snapshot.get("memoized_instructions", 0)
+        self.memoized_forwards = snapshot.get("memoized_forwards", 0)
         self.timing = snapshot["timing"]
         self.bus_control = snapshot["bus_control"]
         self.program = snapshot["program"]

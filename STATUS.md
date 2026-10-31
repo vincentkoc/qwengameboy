@@ -152,7 +152,7 @@ Commits publish incrementally through the repository's verified publisher.
 Remaining accuracy limits: complete tile-fetch FIFO, WX glitches, OAM corruption,
 DMA collision pixels, LCD startup blanking, silicon sub-cycle races, STOP
 oscillator behavior and serial divider-phase alignment are unqualified. RTC,
-CGB and audio are unsupported. No idle skipping is implemented. The completed
+CGB and audio are unsupported. Optional bit-proved idle reuse is qualified below. The completed
 homebrew gates do not establish full hardware or commercial compatibility.
 
 Owner-provided verified 1 MiB Red and Blue builds are now available privately.
@@ -295,8 +295,8 @@ and export of guest-written SRAM. It never supplies CPU results to the emitted
 backend. Original stripe-frame/SRAM/replay/permission/provenance tests pass in
 the nine-test gate above. Private Red reached its title and new-game menu in
 this reference frontend; this is not an emitted boot-to-title result. A genuine
-prepared battle save is still being produced through normal inputs, with no
-party-data edits. See `docs/REFERENCE_PLAY.md` for the boundary and known oracle
+prepared battle save has since been produced through normal inputs, with no
+party-data edits; see the later prepared-prefix evidence. See `docs/REFERENCE_PLAY.md` for the boundary and known oracle
 timing limits. Commercial artwork, recipes and state remain outside Git.
 
 ## Further exact tensor-runtime acceleration
@@ -333,8 +333,8 @@ loads those banks, and image-provided IF/IE trigger a compiled interrupt.
 Capacity/old-layout errors reject without state mutation. RAM-image/checkpoint/
 Machine regression: 11 tests, 21.85 s; final image/IRQ cases: two tests, 6.90 s.
 `docs/RAM_IMAGES.md` distinguishes initial conditions from complete execution
-snapshots. Genuine commercial battle preparation and qualified peripheral-state
-import remain unfinished; no prepared battle or save-restore claim follows.
+snapshots. The later restricted prepared-start gate qualifies selected initial
+conditions; this RAM loader alone does not establish hardware-state restore.
 
 ## Continued boot and reference-state preparation
 The checked Red snapshot continues with the new kernel for 1,024 additional
@@ -360,7 +360,7 @@ The reference image and first partial VBlank tail never count as new frames.
 Original stripe/IRQ/phase/disk-replay/provenance/timer-rejection qualification
 passes with RAM-image/reference checks: five tests, 29.09 s. Full 1 MiB re-emission
 adds 1,940 declarative RAM replicas; numeric model identity is unchanged, proved
-against the preceding checkpoint. No commercial prepared-start result yet.
+against the preceding checkpoint. The commercial prefix is reported below.
 See `docs/PREPARED_START.md` for the explicit initial-condition limits.
 
 ## First actual prepared battle prefix
@@ -372,8 +372,10 @@ saved party count is one. ROM, save, recipe, frames and source hashes stay priva
 Actual full-memory emitted weights start from the disclosed HALT/VBlank battle
 condition and pass 64 independently checked CPU commits and every bus phase:
 2,387 generated tokens / 624 T-cycles. Setup 2.960018 s; execution 8.535976 s.
-No complete newly rendered frame or attack outcome is claimed. A bounded
-continuation is checking the following handler/game code. This is a reference-
+Continuation now reaches 576 checked instructions / 21,299 generated tokens /
+4,984 T-cycles: setup+restore 4.606632 s, new 512 execution 70.385480 s. The first
+host frame counter is only the initial partial VBlank tail. No complete newly
+rendered frame or attack outcome is claimed. This is a reference-
 prepared initial condition, not emitted boot-to-battle or hardware-state restore.
 The initial image remains explicitly reference input. IME-disabled HALT and
 held-button starts now reject; original qualification passes in 21.57 s.
@@ -382,3 +384,22 @@ The separate uninterrupted-from-entry boot continues through 8,254 checked
 instructions / 298,230 generated tokens / 82,604 T-cycles. Last 1,024 execution
 135.601716 s, setup+restore 4.386237 s, snapshot I/O 1.357535 s. No complete
 commercial frame yet. Boot and prepared-battle snapshots remain separate.
+
+## Qualified optional idle fixed points
+Actual emitted HALT records may be reused only after every recurrent/history
+bit and next token repeat exactly. All four host T-cycles still execute; any
+peripheral event or bus change returns to physical inference. DMA completion
+without a memory event is explicitly covered. No opcode or CPU field is
+computed by the cache. Default remains off; physical/reused token counters and
+logical transcripts are separate. Restore invalidates the local proof.
+
+Original timer/IRQ/joypad/DMA/disk cases: four tests, 29.17 s. PPU modes plus
+boot/prepared/player regression: nine tests, 57.33 s. Stock HF physically replays
+five HALT records and matches cached native outputs: one test, 92.01 s. Every
+case retains exact model bits and complete input/CPU/phase/host comparisons.
+The paired original 1 MiB HALT workload improves 15.770981 / 16.739016 s to
+0.738010 / 0.740483 s for 128 steady-state instructions (21.99x mean). Setup and
+qualification are separate in `docs/PERFORMANCE.md`. This is a waiting workload,
+not gameplay FPS. See `docs/IDLE_CACHE.md` for restrictions and reproduction.
+Next: checked prepared battle through one entirely new LY=0-to-LY=0 interval,
+with disclosed reuse, then independent frame/game-state comparison.

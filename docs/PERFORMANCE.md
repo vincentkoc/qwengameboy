@@ -195,3 +195,27 @@ Stock HF and all 501 legal timed paths: five tests, 137.37 s. Both independent
 C/formula full-frame profiles: two tests, 193.54 s, with unchanged CPU/phase/
 pixel hashes. Full-phased frame setup/execution: 3.257857 / 124.159707 s;
 these regression times overlap other checks and are not speed comparisons.
+
+## Bit-proved HALT fixed points
+
+The opt-in [idle cache](IDLE_CACHE.md) reuses only an actual emitted record whose
+entire numeric state is a fixed point. It stops at every peripheral input or
+bus transition. This paired benchmark uses the same original 1 MiB HALT/JR
+cartridge, full DMG/MBC3 phases, and independent CPU/bus comparisons. No other
+project tests ran during the pair. Order: uncached/cached/cached/uncached.
+
+| Cost | No cache, two runs | Cache, two runs |
+|---|---:|---:|
+| Machine/ROM/seed setup | 2.470347 / 1.057443 s | 1.106864 / 1.100390 s |
+| Two physical qualification instructions | 0.261311 / 0.226534 s | 0.258247 / 0.244499 s |
+| Following 128 logical instructions | 15.770981 / 16.739016 s | 0.738010 / 0.740483 s |
+
+Checkpoint load: 0.916520 s, shared and excluded from all rows. The first
+machine setup includes cold native initialization. Mean steady-state gain:
+21.99x for this waiting program. Each run executes 130 logical records / 520 T.
+Cached runs reuse 122 records / 4,514 forward tokens, and physically execute
+312 forwards including prefill/inputs, versus 4,826 without cache. All model
+bits, logical positions, input traces and peripheral states compare exactly.
+CPU hash `c0ea05824a9fde110a50aadf9c24a3fbbdceb38e8fb39e94a30b97cc20697e55`;
+phase hash `6b0c397a862189a92a49e0d81c2b88fc6221d1dd124777839572ce55b820108c`.
+Active instruction streams do not receive this speedup; no game FPS follows.

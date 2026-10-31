@@ -97,6 +97,8 @@ def validate(
     save_path=None,
     save_every=0,
     stop_on_lcd_off=False,
+    idle_cache=False,
+    stop_at_frame=None,
 ):
     if reference is None:
         reference = new_reference(machine, data)
@@ -106,9 +108,15 @@ def validate(
     save_seconds, last_saved = 0.0, None
     stop_reason = "instruction_budget"
     seen_lcd_on = bool(machine.host.mirror[0xFF40] & 128)
+    if idle_cache:
+        from .idle_cache import IdleCache
+
+        runner = IdleCache(machine).step
+    else:
+        runner = machine.instruction
     for n in range(instructions):
         offset, cycle = len(machine.input_trace), machine.host.cycle
-        fields, _ = machine.instruction()
+        fields, _ = runner()
         bus.begin(machine.input_trace[offset:], cycle)
         compare(list(machine.commits[-1]), reference)
         bus.finish(fields[k.CYCLES])
@@ -126,6 +134,9 @@ def validate(
             break
         if stop_on_lcd_off and seen_lcd_on and not machine.host.mirror[0xFF40] & 128:
             stop_reason = "guest_lcd_disabled"
+            break
+        if stop_at_frame is not None and machine.host.completed_frames >= stop_at_frame:
+            stop_reason = "completed_frame_target"
             break
         seen_lcd_on |= bool(machine.host.mirror[0xFF40] & 128)
     execution_seconds = time.perf_counter() - start - save_seconds
@@ -152,9 +163,14 @@ def validate(
         "completed_frames": machine.host.completed_frames,
         "frame_hashes": machine.host.frame_hashes,
         "cpu_reference": "every commit; independent bus access timing, visible peripheral replay",
-        "firmware": "bypassed; declared post-firmware state, zero VRAM/WRAM, no seeded logo",
+        "firmware": "not executed by this validator; consult initial-condition provenance",
+        "initial_condition": "resumed checked snapshot" if prefix else "caller-declared state",
         "ppu": "disclosed host; image/commercial compatibility not established",
-        "idle_skipping": False,
+        "idle_skipping": bool(machine.memoized_instructions),
+        "memoized_instructions": machine.memoized_instructions,
+        "memoized_forward_tokens": machine.memoized_forwards,
+        "actual_forward_tokens": machine.backend.position - machine.memoized_forwards,
+        "token_accounting": "logical traces include memoized results; actual forwards include inputs/prefill",
         "independent_c_commits": c_oracle.checked if c_oracle else 0,
     }
 
@@ -189,11 +205,21 @@ def main():
     parser.add_argument(
         "--stop-on-lcd-off", action="store_true", help="stop after a guest LCD-disable transition"
     )
+    parser.add_argument(
+        "--idle-cache", action="store_true", help="opt-in bit-proved fixed-point memoization"
+    )
+    parser.add_argument(
+        "--stop-at-frame",
+        type=int,
+        help="absolute host completed-frame target; prepared first tail is partial",
+    )
     args = parser.parse_args()
     if args.save_every < 0 or args.save_every and not args.save_state:
         parser.error("--save-every requires --save-state and a positive interval")
     if args.instructions <= 0:
         parser.error("positive instruction budget required")
+    if args.stop_at_frame is not None and args.stop_at_frame < 1:
+        parser.error("positive completed-frame target required")
     try:
         for path in (args.private_report, args.save_state, args.resume):
             if path is not None:
@@ -247,6 +273,8 @@ def main():
             save_path=args.save_state,
             save_every=args.save_every,
             stop_on_lcd_off=args.stop_on_lcd_off,
+            idle_cache=args.idle_cache,
+            stop_at_frame=args.stop_at_frame,
         )
     except (AssertionError, RuntimeError, ValueError) as error:
         failure = {
