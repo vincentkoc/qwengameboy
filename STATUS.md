@@ -1345,3 +1345,25 @@ still spans 464 frames. Continuation preserves the original end-of-M coefficient
 and controller, using the qualified support-cache/rewind runtime. An incorrect
 start-of-M launch is rejected by model-hash admission before execution or save;
 the original snapshot and report remain intact. No complete-turn claim follows.
+
+The private paired preparation reproduces a concrete C-byte-oracle limitation:
+at relative peer clocks 6,296,236 / 6,296,244 T and 85/86 reference frames, the
+game's negotiation rewrites an active transfer. The fail-closed callback reports
+`cannot overlap transfers` before any byte exchange. The exact ordinary buttons,
+pending action and failure receipt remain private. Neither party is edited and
+no reference/compiled trade is claimed. This is an oracle engineering limit,
+not an absent-asset or external blocker. A separately pinned per-bit reference
+adapter is being qualified with original homebrew before commercial use.
+
+An additional pinned SameBoy DMG-B reference now checks bit callbacks without
+feeding the production CPU. Eight cases pass in 36.52 s, including two actual
+emitted peer runs whose final bytes agree with SameBoy and the existing scalar
+CPU/access and Peanut-byte checks. Independent one/two-byte clock orientations
+use eight/sixteen internal edges; an original stripe frame and guest SRAM store
+also agree. Its rapid-toggle timer ISR records `FFD9`, matching the hardware
+observation and compiled start-of-M profile. The old end-of-M mismatch remains
+explicit. Separate pre-execution battery admission passes in 4.06 s, rejecting
+wrong size or live replacement. Source blobs, notices, clock units, acquisition
+and precise limits are in `docs/SAMEBOY_REFERENCE.md`. No commercial trade or
+equal edge-clock claim follows. The genuine Kadabra in-game save is now privately
+checksum-verified; no party data was edited.

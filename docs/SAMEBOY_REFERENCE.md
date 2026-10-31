@@ -1,0 +1,46 @@
+# Optional independent bit-level reference
+
+`sameboy_reference.py` builds pinned SameBoy Core solely as a separate test
+oracle. Production `Machine` and emitted executors do not import it. Sources
+must exist locally and match every public Git blob in
+`tests/oracles/sameboy-source.json`; execution never downloads dependencies.
+The Expat notice is preserved in `tests/oracles/sameboy.LICENSE`.
+
+Explicit optional acquisition and qualification:
+
+```sh
+low-data status
+uv run python -m qwengameboy.sameboy_reference --acquire-sources \
+  checkpoints/sameboy-reference/1506d8046b411bd61c10cfd23c7c5c694d16535d
+uv run pytest tests/test_sameboy_reference.py -q
+```
+
+The 51 pinned files total 993,457 bytes. They remain in the ignored cache;
+no firmware, commercial cartridge, save or generated library is distributed.
+Compiler scratch uses a task-owned temporary directory. Debugger, cheats,
+rewind and wall-clock timekeeping are disabled. The adapter selects DMG-B,
+no border, and a grey palette. It declares deterministic post-firmware registers
+and empty ordinary RAM; no firmware executes and no game preparation or image
+is installed. Battery input must have the exact cartridge RAM size and arrive
+before the first guest run. The game loads and validates its own save.
+
+The transport follows SameBoy's separate internal-clock start/end bit callbacks
+and external-clock data-bit API. Two reference contexts remain isolated. The
+caller steps the lower elapsed clock; `GB_run` returns **8 MHz clock units**.
+Frame callback counts include LCD-off/artificial callbacks, so a count alone
+does not prove a newly rendered visible frame. Memory inspection is the CPU
+bus view, including access restrictions, rather than an unrestricted RAM dump.
+
+Eight tests pass in 36.52 s: both clock orientations and one/two-byte sequences,
+an original stripe frame/guest SRAM store, the hardware-derived rapid-toggle
+probe and two actual emitted-peer comparisons. Those compiled peers still check
+every scalar CPU/access result and the separate Peanut byte oracle; SameBoy
+supplies neither CPU results nor serial inputs to them. Received bytes match
+69/96 and 69-CC/96-11, with eight/sixteen SameBoy internal bit edges. The timer
+probe independently records BC=`FFD9` through guest stores, agreeing with the
+hardware observation and compiled start-of-M profile. The old end-of-M timer
+mismatch remains disclosed. A separate battery-admission test passes in 4.06 s.
+
+This qualifies selected homebrew bytes, pixels and timer observations. It does
+not establish cycle-aligned SameBoy/compiled traces, serial divider phase,
+dual-master behavior, commercial boot, prepared trade or an evolution clip.

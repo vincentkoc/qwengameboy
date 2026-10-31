@@ -77,8 +77,7 @@ def test_dual_internal_clock_and_closed_oracle_reject():
             call()
 
 
-@pytest.mark.parametrize("left,right", [((0x96,), (0x69,)), ((0x96, 0x11), (0x69, 0xCC))])
-def test_actual_linked_weights_match_separate_c_callback_bytes(left, right):
+def run_actual_linked_weight_bytes(left, right):
     from qwengameboy import core
     from qwengameboy.async_link import PhasedLinkedMachines
     from qwengameboy.bootproof import post_firmware
@@ -152,6 +151,13 @@ def test_actual_linked_weights_match_separate_c_callback_bytes(left, right):
             "C_scope": "bytes only; not equal edge clocks",
         }
     )
+
+    return [bytes(m.host.mirror[0xC000:marker]) for m in machines]
+
+
+@pytest.mark.parametrize("left,right", [((0x96,), (0x69,)), ((0x96, 0x11), (0x69, 0xCC))])
+def test_actual_linked_weights_match_separate_c_callback_bytes(left, right):
+    run_actual_linked_weight_bytes(left, right)
 
 
 def test_reference_rejects_unwakeable_halt_without_spinning():

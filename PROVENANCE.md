@@ -122,3 +122,13 @@ The DMA-to-frame fixture is original guest code and original coordinate-expected
 pixels. Its standalone C pixel comparison uses the existing unchanged
 `peanut_frame.c`/pinned Peanut-GB renderer, with the same retained MIT notices.
 No cartridge binary, upstream test ROM or commercial asset is included.
+
+Additional test-only reference under qualification:
+[SameBoy Core](https://github.com/LIJI32/SameBoy/tree/1506d8046b411bd61c10cfd23c7c5c694d16535d/Core),
+revision `1506d8046b411bd61c10cfd23c7c5c694d16535d`, Expat, copyright
+2015–2026 Lior Halphon. Its complete notice is retained in
+`tests/oracles/sameboy.LICENSE`. Core sources are cached unchanged under ignored
+`checkpoints/`, with each Git blob hash verified at acquisition. No boot ROM,
+cartridge, frontend or commercial assets are acquired. Its bit callback API is
+for separate validation only; production SM83 results still come from emitted
+weights. No SameBoy compatibility or trade pass is implied by source acquisition.

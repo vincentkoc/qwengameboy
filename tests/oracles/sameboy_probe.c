@@ -1,0 +1,90 @@
+/* Original test-only adapter over pinned SameBoy Core. Never an executor.
+   Internal/external bit wiring follows the Expat-licensed upstream libretro
+   callback pattern; see sameboy.LICENSE and PROVENANCE.md. */
+#ifndef GB_INTERNAL
+#define GB_INTERNAL
+#endif
+#include "gb.h"
+#include <stdlib.h>
+#include <string.h>
+
+struct qgb_sameboy {
+    GB_gameboy_t gb;
+    struct qgb_sameboy *peer;
+    uint32_t pixels[160*144];
+    uint64_t clocks,frames,edges;
+    bool outgoing;
+};
+static uint32_t rgb(GB_gameboy_t *g,uint8_t r,uint8_t green,uint8_t b){
+    (void)g;(void)green;(void)b;return r;
+}
+static void vblank(GB_gameboy_t *g,GB_vblank_type_t type){
+    (void)type;((struct qgb_sameboy *)GB_get_user_data(g))->frames++;
+}
+static void bit_start(GB_gameboy_t *g,bool bit){
+    ((struct qgb_sameboy *)GB_get_user_data(g))->outgoing=bit;
+}
+static bool bit_end(GB_gameboy_t *g){
+    struct qgb_sameboy *p=GB_get_user_data(g);p->edges++;
+    if(!p->peer)return true;
+    bool result=GB_serial_get_data_bit(&p->peer->gb);
+    GB_serial_set_data_bit(&p->peer->gb,p->outgoing);return result;
+}
+void *qgb_sameboy_create(const uint8_t *rom,size_t size,const uint8_t *io){
+    struct qgb_sameboy *p=calloc(1,sizeof(*p));if(!p)return NULL;
+    GB_init(&p->gb,GB_MODEL_DMG_B);
+    GB_load_rom_from_buffer(&p->gb,rom,size);
+    GB_set_user_data(&p->gb,p);
+    GB_set_border_mode(&p->gb,GB_BORDER_NEVER);
+    GB_set_palette(&p->gb,&GB_PALETTE_GREY);
+    GB_set_rgb_encode_callback(&p->gb,rgb);
+    GB_set_pixels_output(&p->gb,p->pixels);
+    GB_set_vblank_callback(&p->gb,vblank);
+    /* Explicit deterministic post-firmware entry, not a firmware execution.
+       No ROM/RAM game preparation, party state or image is installed here. */
+    memset(p->gb.ram,0,p->gb.ram_size);
+    memset(p->gb.vram,0,p->gb.vram_size);
+    memset(p->gb.oam,0,sizeof(p->gb.oam));
+    memset(p->gb.hram,0,sizeof(p->gb.hram));
+    if(p->gb.mbc_ram)memset(p->gb.mbc_ram,0,p->gb.mbc_ram_size);
+    GB_registers_t *r=GB_get_registers(&p->gb);
+    r->af=0x01B0;r->bc=0x0013;r->de=0x00D8;r->hl=0x014D;r->sp=0xFFFE;r->pc=0x0100;
+    p->gb.ime=false;p->gb.boot_rom_finished=true;
+    for(unsigned i=0;i<256;i++)if(io[i])GB_write_memory(&p->gb,0xFF00+i,io[i]);
+    p->gb.div_counter=0xAB00;
+    GB_set_serial_transfer_bit_start_callback(&p->gb,bit_start);
+    GB_set_serial_transfer_bit_end_callback(&p->gb,bit_end);
+    return p;
+}
+void qgb_sameboy_connect(void *left,void *right){
+    struct qgb_sameboy *a=left,*b=right;a->peer=b;b->peer=a;
+}
+unsigned qgb_sameboy_step(void *context){
+    struct qgb_sameboy *p=context;unsigned cycles=GB_run(&p->gb);p->clocks+=cycles;return cycles;
+}
+void qgb_sameboy_stats(void *context,uint64_t *out){
+    struct qgb_sameboy *p=context;out[0]=p->clocks;out[1]=p->frames;out[2]=p->edges;
+}
+void qgb_sameboy_memory(void *context,uint8_t *out){
+    struct qgb_sameboy *p=context;
+    for(unsigned i=0;i<65536;i++)out[i]=GB_read_memory(&p->gb,i);
+}
+void qgb_sameboy_buttons(void *context,uint8_t mask){
+    GB_set_key_mask(&((struct qgb_sameboy *)context)->gb,(GB_key_mask_t)mask);
+}
+void qgb_sameboy_pixels(void *context,uint8_t *out){
+    struct qgb_sameboy *p=context;for(unsigned i=0;i<160*144;i++)out[i]=(255-p->pixels[i])/85;
+}
+void qgb_sameboy_destroy(void *context){
+    struct qgb_sameboy *p=context;
+    if(p->peer)p->peer->peer=NULL;
+    GB_free(&p->gb);free(p);
+}
+
+/* Legitimate battery-backed cartridge input, only before any guest execution.
+   The game still loads and validates its own save through ordinary code. */
+int qgb_sameboy_battery(void *context,const uint8_t *data,size_t size){
+    struct qgb_sameboy *p=context;
+    if(p->clocks || size!=p->gb.mbc_ram_size)return -1;
+    GB_load_battery_from_buffer(&p->gb,data,size);return 0;
+}

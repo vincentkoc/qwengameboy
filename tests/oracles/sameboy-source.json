@@ -1,0 +1,209 @@
+{
+  "revision": "1506d8046b411bd61c10cfd23c7c5c694d16535d",
+  "files": {
+    "Core/apu.c": {
+      "bytes": 112063,
+      "git_blob_sha1": "3a0fca9ea84e87c4fe40b822bd56c9ea4727a345"
+    },
+    "Core/apu.h": {
+      "bytes": 8612,
+      "git_blob_sha1": "6351b978c1a5e0afbca528d0ba11b5a8a8d5ddfe"
+    },
+    "Core/camera.c": {
+      "bytes": 6260,
+      "git_blob_sha1": "c2f882bf87f430701f1d90de0ccf780a4615aacb"
+    },
+    "Core/camera.h": {
+      "bytes": 1031,
+      "git_blob_sha1": "3811140aa78a8eb8d97eb50d3f826655c785ada2"
+    },
+    "Core/cheat_search.c": {
+      "bytes": 5018,
+      "git_blob_sha1": "a4a8a3950988e380fa6fddeecbd8562b88d9a410"
+    },
+    "Core/cheat_search.h": {
+      "bytes": 831,
+      "git_blob_sha1": "ea7ccd89546ab1c20782c0acd5a660e6941cadc7"
+    },
+    "Core/cheats.c": {
+      "bytes": 11105,
+      "git_blob_sha1": "23d1085eafd7ab85247ff8df70806be85e38b26c"
+    },
+    "Core/cheats.h": {
+      "bytes": 1496,
+      "git_blob_sha1": "976f4c8add98d07b5b75ea96ac248729a681c4c5"
+    },
+    "Core/debugger.c": {
+      "bytes": 108649,
+      "git_blob_sha1": "0d95333476327b6460508b51d92c8b0119dc1178"
+    },
+    "Core/debugger.h": {
+      "bytes": 2830,
+      "git_blob_sha1": "16ab4239a0c83112bbcaa311e02b4b167785eeaf"
+    },
+    "Core/defs.h": {
+      "bytes": 1759,
+      "git_blob_sha1": "5f279e23fbc6bc6ce5791f9c030794ad8fa2083e"
+    },
+    "Core/display.c": {
+      "bytes": 94604,
+      "git_blob_sha1": "47887d976eca4adfa973d9f27ebe3210b8f21ba8"
+    },
+    "Core/display.h": {
+      "bytes": 4794,
+      "git_blob_sha1": "b333df0d148910611bcc4f7d2ca9cfb8365e3758"
+    },
+    "Core/gb.c": {
+      "bytes": 68479,
+      "git_blob_sha1": "e6d6c12b96bd7dd87cf2f51b13ddb80337276563"
+    },
+    "Core/gb.h": {
+      "bytes": 36395,
+      "git_blob_sha1": "4da8b71c723a2918c5c5cbe0d5f4b481d490f7ac"
+    },
+    "Core/graphics/agb_border.inc": {
+      "bytes": 29173,
+      "git_blob_sha1": "dd4ebbe88f88b3065f59bf616ac4e981808e244e"
+    },
+    "Core/graphics/cgb_border.inc": {
+      "bytes": 24819,
+      "git_blob_sha1": "755312a434b526e3b292a07aee52dc643ade882b"
+    },
+    "Core/graphics/dmg_border.inc": {
+      "bytes": 31082,
+      "git_blob_sha1": "7db0673a4dae935545d593930490101e1f76d5c7"
+    },
+    "Core/graphics/mgb_border.inc": {
+      "bytes": 24064,
+      "git_blob_sha1": "f19ed8a1b9a4ea11cc14b6d5c1a54fc045fcf949"
+    },
+    "Core/graphics/sgb_animation_logo.inc": {
+      "bytes": 47154,
+      "git_blob_sha1": "75075f4921168df08ba51ad6e237de8d05a5205a"
+    },
+    "Core/graphics/sgb_border.inc": {
+      "bytes": 35731,
+      "git_blob_sha1": "d7d0a5c980615984f106102b3d1d1fd5e65a9242"
+    },
+    "Core/joypad.c": {
+      "bytes": 10593,
+      "git_blob_sha1": "54640b393e80e5eb26e1013bfd01b4b4eb0dd439"
+    },
+    "Core/joypad.h": {
+      "bytes": 1709,
+      "git_blob_sha1": "160f5f871327e4d69bcf3ce1d900e6452377ae81"
+    },
+    "Core/mbc.c": {
+      "bytes": 11991,
+      "git_blob_sha1": "01eec2381d5740747ccd134046776cf05c265a93"
+    },
+    "Core/mbc.h": {
+      "bytes": 622,
+      "git_blob_sha1": "78dd09df9d48eb4c9500a7ca56b289a517c16678"
+    },
+    "Core/memory.c": {
+      "bytes": 77309,
+      "git_blob_sha1": "876a717d7f897e38b97253c17101c3addd24030f"
+    },
+    "Core/memory.h": {
+      "bytes": 962,
+      "git_blob_sha1": "0bd8a435fedb9493b29378ec34278891225e2040"
+    },
+    "Core/model.h": {
+      "bytes": 1373,
+      "git_blob_sha1": "fac525c638ea0384248f6fb16e1ad2d47568d9de"
+    },
+    "Core/printer.c": {
+      "bytes": 9058,
+      "git_blob_sha1": "876e84fca0f813ef452bf98da182ab0d7e715750"
+    },
+    "Core/printer.h": {
+      "bytes": 1964,
+      "git_blob_sha1": "222bbde2cee3121f12be95eaa9a62a467448b555"
+    },
+    "Core/random.c": {
+      "bytes": 581,
+      "git_blob_sha1": "cc4d4d3a6c41a3c4e3a18c884361c1c8e560935a"
+    },
+    "Core/random.h": {
+      "bytes": 248,
+      "git_blob_sha1": "28676f0da3eb52657d192649802f7865e83271af"
+    },
+    "Core/rewind.c": {
+      "bytes": 8248,
+      "git_blob_sha1": "751a7892442d89b07ce11bd7e395805088079ef7"
+    },
+    "Core/rewind.h": {
+      "bytes": 371,
+      "git_blob_sha1": "c0fb702657c15be2e4d76add9317deb1f526cf15"
+    },
+    "Core/rumble.c": {
+      "bytes": 2616,
+      "git_blob_sha1": "5f83c479f7ba84fb5f318fd9b908cddbaa921a5a"
+    },
+    "Core/rumble.h": {
+      "bytes": 289,
+      "git_blob_sha1": "78a3da7f115cb60786b2b0fc64a46c3ab75008ba"
+    },
+    "Core/save_state.c": {
+      "bytes": 59152,
+      "git_blob_sha1": "3fee9ed04da82f48dab335a8f00a2591357e61b1"
+    },
+    "Core/save_state.h": {
+      "bytes": 2612,
+      "git_blob_sha1": "ceb89c2521a519066478f371a6ad66d912955f97"
+    },
+    "Core/sgb.c": {
+      "bytes": 34428,
+      "git_blob_sha1": "1acc7b4335248f2eee1ec96053e094f59d9d0a95"
+    },
+    "Core/sgb.h": {
+      "bytes": 1722,
+      "git_blob_sha1": "f11bd06ef51a517147014a9bfeff0f6009a03e21"
+    },
+    "Core/sm83_cpu.c": {
+      "bytes": 51583,
+      "git_blob_sha1": "9c14e18c757b382e87829e2375d3c1a17374d92e"
+    },
+    "Core/sm83_cpu.h": {
+      "bytes": 229,
+      "git_blob_sha1": "7c188dfb888e3107b7e23a2d505e5888d26f8a7b"
+    },
+    "Core/sm83_disassembler.c": {
+      "bytes": 22848,
+      "git_blob_sha1": "0e14a77c9aadd3bdeb0c8ecae1156a6d8a844b5b"
+    },
+    "Core/symbol_hash.c": {
+      "bytes": 3129,
+      "git_blob_sha1": "995ad2d9805ad1025f7b0e0928016c481e812a20"
+    },
+    "Core/symbol_hash.h": {
+      "bytes": 1058,
+      "git_blob_sha1": "bdc4a38b59e5ec767f429c24c8a0a73d9dff448b"
+    },
+    "Core/timing.c": {
+      "bytes": 18002,
+      "git_blob_sha1": "752311c1b0a402221f56c53eada0d7d79abf86c2"
+    },
+    "Core/timing.h": {
+      "bytes": 1944,
+      "git_blob_sha1": "b89bf1619e9fb7e6c018aa3c1de1d143001d471f"
+    },
+    "Core/workboy.c": {
+      "bytes": 7491,
+      "git_blob_sha1": "fdaf4046b48989e7f30b9fb96fb1635bba63ced5"
+    },
+    "Core/workboy.h": {
+      "bytes": 3865,
+      "git_blob_sha1": "c09a5990d571237e8afc629d442d2c9464f89f11"
+    },
+    "LICENSE": {
+      "bytes": 1495,
+      "git_blob_sha1": "5e7ee43f1cdc6e5c18344c105b054fe942b03f9d"
+    },
+    "version.mk": {
+      "bytes": 16,
+      "git_blob_sha1": "34b1cced0aa0213d192ed11c41126b37b566a0f7"
+    }
+  }
+}

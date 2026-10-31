@@ -1,0 +1,141 @@
+"""Optional pinned per-bit oracle qualification, using original homebrew only."""
+
+from pathlib import Path
+
+import pytest
+from test_reference_link import cartridge
+from test_reference_play import original_cartridge
+
+from qwengameboy.sameboy_reference import REVISION, SameBoyReference, verify_sources
+
+
+@pytest.fixture(scope="module")
+def sources():
+    root = Path(__file__).resolve().parents[1] / "checkpoints/sameboy-reference" / REVISION
+    if not root.exists():
+        pytest.skip("optional pinned SameBoy sources are absent; no runtime download")
+    return verify_sources(root)
+
+
+@pytest.mark.parametrize("payload", [(0x96,), (0x96, 0x11)])
+@pytest.mark.parametrize("master", [0, 1])
+def test_bit_oracle_consecutive_guest_bytes(sources, payload, master):
+    other = (0x69,) if len(payload) == 1 else (0x69, 0xCC)
+    pair = [
+        SameBoyReference(cartridge(payload, 0x81 if master == 0 else 0x80), sources),
+        SameBoyReference(cartridge(other, 0x81 if master == 1 else 0x80), sources),
+    ]
+    try:
+        pair[0].connect(pair[1])
+        clocks, marker = [0, 0], 0xC000 + len(payload)
+        for n in range(5000):
+            i = 0 if clocks[0] <= clocks[1] else 1
+            clocks[i] += pair[i].step()
+            if n % 32 == 0 and all(p.memory()[marker] == 42 for p in pair):
+                break
+        else:
+            raise AssertionError("SameBoy bit exchange budget exceeded")
+        assert [p.memory()[0xC000:marker] for p in pair] == [bytes(other), bytes(payload)]
+        assert pair[master].stats()["internal_bit_edges"] == 8 * len(payload)
+        assert pair[master ^ 1].stats()["internal_bit_edges"] == 0
+        assert all(p.memory()[0xFF0F] & 8 and not p.memory()[0xFF02] & 128 for p in pair)
+    finally:
+        for p in pair:
+            p.close()
+
+
+def test_original_guest_frame_and_button_bounds(sources):
+    p = SameBoyReference(original_cartridge(), sources)
+    try:
+        with pytest.raises(ValueError, match="isolated"):
+            p.connect(p)
+        for value in (True, -1, 256):
+            with pytest.raises(ValueError, match="byte"):
+                p.buttons(value)
+        p.buttons(1)
+        for n in range(100000):
+            p.step()
+            if n % 64 == 0 and p.stats()["frame_callbacks"] >= 4:
+                break
+        else:
+            raise AssertionError("SameBoy original frame budget exceeded")
+        expected = bytes(1 if x % 2 == 0 else 2 for _y in range(144) for x in range(160))
+        assert p.pixels() == expected
+        assert p.memory()[0xA000] == 42
+    finally:
+        p.close()
+    p.close()
+    for method in (p.step, p.memory, p.pixels, p.stats, lambda: p.buttons(0)):
+        with pytest.raises(RuntimeError, match="closed"):
+            method()
+
+
+def test_rapid_toggle_irq_independently_observes_hardware_bc(sources):
+    # Same timed body as the Mooneye-derived emitted fixture. The ISR only
+    # records BC through ordinary guest stores after the timer IRQ arrives.
+    data = bytearray(32768)
+    data[0x50:0x5C] = bytes([0x78, 0xEA, 0, 0xC0, 0x79, 0xEA, 1, 0xC0, 0x18, 0xFE, 0, 0])
+    code = bytearray([0x3E, 4, 0xE0, 0xFF, 0xAF, 0xE0, 0x0F, 0xE0, 4])
+    code += bytes([0x3E, 0xF0, 0xE0, 5, 0x3E, 4, 0xE0, 7, 0x01, 0xFF, 0xFF, 0xFB])
+    loop = len(code)
+    code += bytes([0x3E, 4, 0xE0, 7, 0x3E, 0, 0xE0, 7, 0x0B, 0x79, 0xB0])
+    code += bytes([0x20, (loop - len(code) - 2) & 255, 0x18, 0xFE])
+    data[0x100 : 0x100 + len(code)] = code
+    p = SameBoyReference(bytes(data), sources)
+    try:
+        for n in range(1000):
+            p.step()
+            if n % 16 == 0 and p.memory()[0xC000] == 0xFF:
+                break
+        else:
+            raise AssertionError("SameBoy rapid-toggle IRQ budget exceeded")
+        assert p.memory()[0xC000:0xC002] == bytes([0xFF, 0xD9])
+    finally:
+        p.close()
+
+
+@pytest.mark.parametrize("left,right", [((0x96,), (0x69,)), ((0x96, 0x11), (0x69, 0xCC))])
+def test_actual_compiled_peer_bytes_match_sameboy_bits(sources, left, right):
+    from test_reference_link import run_actual_linked_weight_bytes
+
+    pair = [
+        SameBoyReference(cartridge(left, 0x81), sources),
+        SameBoyReference(cartridge(right, 0x80), sources),
+    ]
+    try:
+        pair[0].connect(pair[1])
+        clocks, marker = [0, 0], 0xC000 + len(left)
+        for n in range(5000):
+            i = 0 if clocks[0] <= clocks[1] else 1
+            clocks[i] += pair[i].step()
+            if n % 32 == 0 and all(p.memory()[marker] == 42 for p in pair):
+                break
+        else:
+            raise AssertionError("SameBoy bit reference budget exceeded")
+        expected = [p.memory()[0xC000:marker] for p in pair]
+        assert pair[0].stats()["internal_bit_edges"] == 8 * len(left)
+    finally:
+        for p in pair:
+            p.close()
+    # Actual weights execute independently with scalar access checks and the
+    # separate pinned C byte oracle. No SameBoy result is fed to either CPU.
+    assert run_actual_linked_weight_bytes(left, right) == expected
+
+
+def test_battery_input_is_only_accepted_before_guest_execution(sources):
+    p = SameBoyReference(original_cartridge(), sources)
+    try:
+        with pytest.raises(ValueError, match="matching RAM size"):
+            p.load_battery(bytes(32767))
+        p.load_battery(bytes([7]) * 32768)
+        for _ in range(3):
+            p.step()  # Guest jump, LD A, RAM enable; it has not stored yet.
+        assert p.memory()[0xA000] == 7
+        with pytest.raises(ValueError, match="before execution"):
+            p.load_battery(bytes(32768))
+        assert p.memory()[0xA000] == 7
+        p.step()
+        p.step()
+        assert p.memory()[0xA000] == 42  # The ordinary guest performs this store.
+    finally:
+        p.close()
