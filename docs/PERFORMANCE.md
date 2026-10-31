@@ -1537,3 +1537,29 @@ of already computed columns without a full-input copy. All four 512-record
 full-state/trace comparisons pass, but CPU pairs are mixed:
 18.865841→18.526421 s and 19.616451→19.930702 s. No part of that candidate is
 adopted. The qualified zero-residual runtime remains the execution route.
+
+
+### Further rejected numeric screens
+
+The qualified zero-residual runtime's separate instrumented profile checks
+16 warmup / 128 measured records, 5,045 actual forwards and every CPU/access
+boundary from the same frozen busy source. Load/setup/warmup are
+0.780301 / 18.728263 / 0.912753 s; the measured validation interval is
+4.478748 s wall / 4.458701 s process CPU. Native forward time is 3.988341 s,
+including 0.999194 s normalization, 0.625865 s convolution and 0.224799 s
+Gated DeltaNet. Profiling overhead and complete-history hashing are included;
+these are stage attributions, not a paired speed comparison.
+
+Two more temporary variants preserve all four complete numeric/token/host/
+reference/trace comparisons each on 512 records / 20,175 actual forwards:
+
+- Evaluate the update sigmoid only when a head has nonzero key support:
+  CPU 14.494198→14.759723 s and 17.180151→15.132600 s. Mixed; rejected.
+- Cache normalized values only for consumed columns, comparing each raw input
+  bit and the exact inverse, with full-vector outputs available directly to
+  sparse projections: CPU 17.334910→17.688253 s and
+  15.278737→18.033489 s. Both pairs regress; rejected.
+
+Neither variant enters production. Their full private measurements retain load,
+setup/restore and warmup separately from inference. Concurrent project jobs
+remain active, and no gameplay-FPS claim follows from these screens.

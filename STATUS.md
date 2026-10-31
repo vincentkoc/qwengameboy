@@ -2055,3 +2055,16 @@ with the existing release pending to frame 160. Setup/execution/save take
 It resumes the same controller, coefficient checkpoint and peripheral profiles
 under the qualified zero-residual runtime, enabling lossless packed histories.
 No completed battle turn, uninterrupted title boot or compiled trade is claimed.
+
+
+Further profiling retains the qualified zero-residual runtime. A separate
+5,045-forward instrumented busy-prefix run attributes 0.999194 s to normalization,
+0.625865 s to convolution and 0.224799 s to Gated DeltaNet within 3.988341 s
+native execution. PERFORMANCE.md separates load/setup/warmup and validation
+costs; this is not a paired speed comparison.
+
+Two temporary 512-record candidates retain all complete numeric/trace/host/
+reference states in four runs each, but are rejected: key-supported sigmoid
+CPU pairs are mixed (14.494198→14.759723 s; 17.180151→15.132600 s), while
+selected-column normalized-value caching regresses both pairs
+(17.334910→17.688253 s; 15.278737→18.033489 s). No candidate code is adopted.
