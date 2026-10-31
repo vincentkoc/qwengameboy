@@ -501,10 +501,50 @@ including unrounded inputs, duplicate/unsorted support, signed zero, infinity
 and NaN. Thirteen qualification tests pass in 474.06 s: four native/NumPy checks,
 four direct arithmetic checks, two stock-HF comparisons, every base/CB path
 and both actual full-frame homebrew profiles against the independent C renderer.
-The optimization is retained; an isolated paired timing remains pending until
-the uninterrupted boot budget completes. No gameplay FPS is inferred.
+The optimization is retained. The controlled comparison below follows completion
+of the uninterrupted boot budget. No gameplay FPS is inferred.
 
 A preceding four-column grouped matrix-change check is rejected: mixed pairs
 and small noisy differences do not justify retaining that extra path. Its
 complete states/traces match and seven focused checks pass, but the published
 individual-column check remains the baseline.
+
+## Sparse residual comparison without concurrent project execution
+
+After the boot budget and functional tests finish, four alternating pairs compare
+the exact `4ddf6da` C source with the maintained `97cb439` kernel, also present
+in `7775f9e`. No other project inference or reference advancement runs during
+measurement; unrelated host load remains uncontrolled. Every complete numeric
+state bit, position, CPU trace hash and record/token/T-cycle count agrees in all
+16 uninstrumented runs. The original programs and bus profile are unchanged.
+
+| Program / kernel | Mean ROM reset wall s | Mean seed wall s | Mean steady wall s | Mean steady process CPU s |
+|---|---:|---:|---:|---:|
+| boundary17 / previous | 1.405147 | 0.070948 | 3.975163 | 2.037906 |
+| boundary17 / sparse residual | 1.658429 | 0.076981 | 3.090865 | 1.726535 |
+| store5 / previous | 1.262068 | 0.090194 | 1.147578 | 0.603110 |
+| store5 / sparse residual | 1.377726 | 0.063258 | 0.965576 | 0.507515 |
+
+Steady wall times by alternating pair:
+
+| Program / kernel | Pair 1 s | Pair 2 s | Pair 3 s | Pair 4 s |
+|---|---:|---:|---:|---:|
+| boundary17 / previous | 3.554636 | 3.641284 | 3.936361 | 4.768371 |
+| boundary17 / sparse residual | 2.979652 | 3.020125 | 3.321496 | 3.042187 |
+| store5 / previous | 1.088162 | 1.092009 | 1.147930 | 1.262211 |
+| store5 / sparse residual | 0.929340 | 0.791428 | 1.181841 | 0.959696 |
+
+All eight process-CPU pairs improve. Mean steady CPU ratios are 1.180x and
+1.188x; mean wall ratios 1.286x and 1.188x. One store wall pair regresses, and
+wall costs vary substantially across the run. These are bounded paired results,
+not a clean-machine guarantee or gameplay FPS. Earlier incremental ratios are
+not multiplied together.
+
+Shared circuit compilation/emission: 17.780572 / 54.417440 s. Native C compilation
+is 0.742629 / 0.338500 s; executor setup 3.812955 / 3.275786 s (previous / sparse).
+Reset and seed costs above are excluded from steady execution; their process
+CPU costs, raw pairs and source hashes remain in the private report. Separate
+instrumented passes preserve identical RMS reduction/hit counts: 34,652/135,088
+for boundary17 and 9,659/40,021 for store5. Profiling is excluded from paired
+measurements. The same stock-HF/native/reference qualification remains the
+13-test gate above; this benchmark does not replace it.

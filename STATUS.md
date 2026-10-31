@@ -907,3 +907,21 @@ Execution used the earlier RMS kernel; its 2,055.602702 s execution and
 29.720639 s saving overlap functional work and are not an isolated benchmark.
 The sparse-residual kernel's controlled comparison is next, before continuation.
 The meaningful verified compiled Charmeleon export remains unchanged.
+
+
+## Controlled sparse-residual measurement
+Four alternating pairs on the same two original full-memory programs run with
+no other project inference or reference advancement. All 16 complete numeric
+states, positions, traces and record/token/T counts agree. Boundary17 mean
+steady process CPU improves 2.037906 to 1.726535 s (1.180x); store5 improves
+0.603110 to 0.507515 s (1.188x). Mean wall costs are 3.975163 to 3.090865 s and
+1.147578 to 0.965576 s. Every CPU pair improves; one store wall pair regresses.
+Unrelated host load remains uncontrolled, and earlier incremental ratios are
+not multiplied or converted to gameplay FPS.
+
+Shared compile/emission costs are 17.780572 / 54.417440 s; C compilation,
+executor setup, ROM reset, seed and instrumented profiling are separate in
+`docs/PERFORMANCE.md`. Complete private raw pairs and source hashes are retained.
+The maintained kernel already passed the 13-test stock-HF/native/reference and
+full-frame qualification. Controlled measurement is complete; next work resumes
+the uninterrupted boot and qualifies the new bus profile in linked execution.
