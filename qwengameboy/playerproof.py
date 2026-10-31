@@ -17,12 +17,16 @@ REVISION = "2fc06364715b967f1860aea9cf38778875588b17"
 WEIGHTS_SHA256 = "04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696"
 
 
-def run(path, threads=4):
-    import torch
-
+def verify_model(path):
     with (Path(path) / "model.safetensors-00001-of-00001.safetensors").open("rb") as source:
         if hashlib.file_digest(source, "sha256").hexdigest() != WEIGHTS_SHA256:
             raise ValueError("smoke report requires the pinned public Qwen3.5-0.8B weights")
+
+
+def run(path, threads=4):
+    import torch
+
+    verify_model(path)
     torch.set_num_threads(threads)
     start = time.perf_counter()
     player = LocalQwenPlayer(path, task="Controller smoke test: press only RIGHT for one frame.")

@@ -77,3 +77,14 @@ The runner verifies the 1,746,942,600-byte learned weight file's SHA-256 against
 the official pinned repository's LFS metadata:
 `04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696`.
 It refuses a different weight file rather than mislabeling the report.
+
+## Actual button-to-frame proof
+
+The additional [private homebrew demo](DEMO.md) executes the requested frame
+duration through emitted fetch/read/write phases and DMG I/O gates. The same
+pinned pretrained model chose RIGHT/1, and the original guest computed a sprite
+shift before drawing a full frame. All 2,994 CPU commits match independently;
+C-rendered pixels and the coordinate formula also match. Language generation
+25.1683 s and compiled button-to-frame execution 251.9097 s are separate costs.
+This closes the LCD-off duration limit of the ABI smoke for this fixture; it
+still proves an explicit controller task, not autonomous game strategy.

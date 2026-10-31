@@ -39,3 +39,7 @@ a Pokémon or autonomous game-play result.
 
 The optional [DMG I/O profile](docs/DMG_IO.md) is checked against 142 selected
 hardware-derived Mooneye vectors through original compiled homebrew.
+
+The [private reproducible demo](docs/DEMO.md) now checks a local pretrained
+RIGHT action through STOP wake, guest logic and a complete independently checked
+homebrew frame: 2,994 emitted CPU instructions, no idle skipping.

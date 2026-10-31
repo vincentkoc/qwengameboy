@@ -156,3 +156,17 @@ CLI execution with the profile passes (22.32 s). Peripheral snapshot schema 3
 retains the profile. See `docs/DMG_IO.md` for scope and audio exclusions.
 The no-backing-page I/O no-op/read case also matches stock HF and native
 (48.47 s). Next is a pretrained button-to-full-frame homebrew proof.
+
+## Pretrained button-to-full-frame proof
+Pinned local Qwen3.5-0.8B chose RIGHT/1 from the blank text screen and explicit
+controller task. The actual emitted guest woke from STOP, computed the sprite
+coordinate, drew it and completed all 70,224 LCD T-cycles. Every one of 2,994
+CPU commits matches the independent reference; C renderer and pixel formula
+match the completed image. Generated tokens: 125,406 = 86,826 CPU + 38,580 bus
+phases; runtime input tokens 23,805. Model load 3.348290 s; compiled setup
+3.573857 s; pre-input execution 0.208677 s; language choice 25.168347 s;
+button-to-frame execution 251.909703 s. Test passed in 287.01 s; both independent
+C branch checks passed in 3.01 s. Exact hashes, architecture, reproduction and
+private caption draft are in `docs/DEMO.md`. No vision, autonomous strategy,
+fused learned weights, commercial-game or public-post claim.
+Next: hardware-derived DMA start/restart/source and timer reload qualification.

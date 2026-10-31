@@ -15,13 +15,17 @@ static void line(struct gb_s *g,const uint8_t *pixels,uint_fast8_t y){
     for(unsigned x=0;x<160;x++)frame[y*160+x]=pixels[x]&3;
     lines++;
 }
-int render_original(const uint8_t *program,uint8_t *out){
+int render_original_buttons(const uint8_t *program,uint8_t *out,uint8_t buttons){
     struct gb_s gb;memset(&gb,0,sizeof(gb));rom=program;frame=out;lines=0;
     gb.gb_rom_read=read_rom;gb.gb_cart_ram_read=read_ram;gb.gb_cart_ram_write=write_ram;
     gb.gb_error=error;gb.selected_rom_bank=1;gb.num_rom_banks_mask=1;gb.hram_io[IO_BOOT]=1;
     gb.display.lcd_draw_line=line;
+    gb.direct.joypad=buttons;
     /* Peanut suppresses its first LCD startup frame. Compare its next stable
        complete frame; its PPU timing is not the timing oracle for this proof. */
     for(unsigned i=0;i<10000 && lines<144;i++)__gb_step_cpu(&gb);
     return lines==144?0:-1;
+}
+int render_original(const uint8_t *program,uint8_t *out){
+    return render_original_buttons(program,out,0xFF);
 }
