@@ -1937,3 +1937,10 @@ write. Start-of-M matches all six independent fields and 1,024 following
 observations with exact disk replay; the known end-of-M four-T offset remains
 (1 pass, 1 expected failure, 14.87 s). This strengthens write-edge evidence;
 the earlier low-bit reset was not a serial-edge proof.
+
+
+Complete-input normalization-output caching is rejected after exact four-run
+state/trace comparisons: steady process CPU rises 5.622078→7.012347 s and
+6.152732→8.190119 s on the same full-memory busy prefix. PERFORMANCE.md records
+setup, warmup, load and inference separately. The candidate stays temporary;
+production retains the qualified contiguous-span implementation.

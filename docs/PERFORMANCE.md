@@ -1392,3 +1392,26 @@ The earlier 34-case baseline run is excluded from candidate qualification.
 Span tests include sparse holes, fragmented/tiny/empty layouts, signed zero,
 distinct NaN payloads, invalidation and changed final spans; cached values and
 dirty flags agree bit for bit with the original scalar scan.
+
+
+### Rejected normalization-output reuse
+
+A separate temporary candidate caches each normalization's complete input bits,
+output vector and inverse. A hit requires full input `memcmp`; misses keep
+the original reduction and rounding order. All four complete numeric, CPU,
+phase, input, host and independent-reference comparisons pass on the same
+307,557-record source, 16 warmup / 128 measured records and 5,045 physical
+forwards. Common load is 0.937933 s, outside these measurements:
+
+| Trial | Normalization cache | Setup/restore / warmup s | Steady wall / process CPU s |
+|---|---|---|---|
+| 0 | absent | 19.723444 / 0.674911 | 5.869143 / 5.622078 |
+| 0 | present | 13.549473 / 0.875120 | 7.109919 / 7.012347 |
+| 1 | present | 15.115561 / 1.281222 | 8.492079 / 8.190119 |
+| 1 | absent | 14.198676 / 0.853053 | 6.402114 / 6.152732 |
+
+Both process-CPU pairs regress. The extra complete-vector comparisons/copies
+are not justified by these measurements; no cache code is adopted. Native
+source identities are pinned before setup at the published span implementation.
+Concurrent host-only serial qualification does not change the loaded screening
+runtime. These remain bounded overlapping screens, not isolated FPS claims.
