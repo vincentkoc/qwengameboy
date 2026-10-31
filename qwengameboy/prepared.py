@@ -24,6 +24,9 @@ def create(compiled, weights, data, source):
     state = source["state"]
     initial = state["registers"]
     timing = state["source_timing"]
+    serial_wait = state["memory"][0xFF02] & 0x81 == 0x80
+    if serial_wait and source.get("serial_never_connected") is not True:
+        raise ValueError("external serial wait requires disconnected reference provenance")
     # A completed HALT, or the reference export's conservative ROM-predecessor
     # check, rules out an unobserved pending EI delay. No opcode is fetched by
     # this loader or the production host while the compiled CPU executes.
@@ -47,7 +50,12 @@ def create(compiled, weights, data, source):
         initial,
         ram_image=state["memory"],
         eram_image=state["eram"],
-        host_start={"ly": timing["ly"], "lcd_dot": timing["dot"], "divider": timing["divider"]},
+        host_start={
+            "ly": timing["ly"],
+            "lcd_dot": timing["dot"],
+            "divider": timing["divider"],
+            **({"serial_wait": True} if serial_wait else {}),
+        },
         timing="reads",
     )
     # This image is disclosed reference input. It is not a generated frame;
@@ -145,6 +153,13 @@ def main():
             "source_timing": source["state"]["source_timing"],
         },
         initial_frame="reference input; first VBlank tail is partial",
+        initial_serial={
+            "mode": "unclocked external wait"
+            if source["state"]["memory"][0xFF02] & 128
+            else "idle",
+            "received_bits": 0,
+            "reference_never_connected": source.get("serial_never_connected"),
+        },
         complete_new_frame_intervals=max(0, machine.host.completed_frames - 1),
         succeeded=True,
     )

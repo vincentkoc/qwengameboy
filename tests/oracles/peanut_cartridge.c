@@ -12,6 +12,7 @@ struct cartridge_probe {
     uint8_t ram[32768];
     uint8_t pixels[160*144];
     int error;
+    int serial_ever_connected;
 };
 static uint8_t read_rom(struct gb_s *g,uint_fast32_t a){
     struct cartridge_probe *p=g->direct.priv;return a<p->size?p->rom[a]:255;

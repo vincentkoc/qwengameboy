@@ -77,6 +77,10 @@ def compare_frame(
         or play.pixels != source["pixels"]
         or play.probe.initial_state() != source["state"]
         or ("ei_settled" in source and play.probe.ei_settled() != source["ei_settled"])
+        or (
+            "serial_never_connected" in source
+            and play.probe.serial_never_connected() != source["serial_never_connected"]
+        )
     ):
         raise ValueError("prepared frame comparison provenance mismatch")
     host = checked["machine"]["host"]["state"]

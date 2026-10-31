@@ -80,20 +80,30 @@ class Machine:
             self.host.mirror[address] = (initial or {}).get(field, self.host.mirror[address])
         self.sync_mapper(self.mapper_fields, [])
         if host_start is not None:
+            serial_wait = host_start.get("serial_wait", False)
             if (
                 ram_image is None
-                or set(host_start) != {"ly", "lcd_dot", "divider"}
-                or any(type(value) is not int for value in host_start.values())
+                or set(host_start)
+                not in (
+                    {"ly", "lcd_dot", "divider"},
+                    {"ly", "lcd_dot", "divider", "serial_wait"},
+                )
+                or type(serial_wait) is not bool
+                or any(type(host_start[name]) is not int for name in ("ly", "lcd_dot", "divider"))
                 or not 144 <= host_start["ly"] <= 152
                 or not 0 <= host_start["lcd_dot"] < 456
                 or not 0 <= host_start["divider"] < 65536
                 or not self.host.mirror[0xFF40] & 128
                 or self.host.mirror[0xFF07] & 4
-                or self.host.mirror[0xFF02] & 128
+                or (
+                    self.host.mirror[0xFF02] & 0x81 != 0x80
+                    if serial_wait
+                    else self.host.mirror[0xFF02] & 128
+                )
                 or any(a in (0xFF04, 0xFF44) for a in (memory or {}))
             ):
                 raise ValueError(
-                    "declared VBlank start requires RAM images, LCD on and idle timer/serial"
+                    "declared VBlank start requires RAM images, LCD on, idle timer and idle or declared unclocked external serial"
                 )
             self.host.ly = host_start["ly"]
             self.host.lcd_dot = host_start["lcd_dot"]

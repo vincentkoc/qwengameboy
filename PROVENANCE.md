@@ -132,3 +132,9 @@ revision `1506d8046b411bd61c10cfd23c7c5c694d16535d`, Expat, copyright
 cartridge, frontend or commercial assets are acquired. Its bit callback API is
 for separate validation only; production SM83 results still come from emitted
 weights. No SameBoy compatibility or trade pass is implied by source acquisition.
+
+The original private-preparation wrapper now tracks whether its reference
+context has ever had a cable attached. This is export admission metadata, not
+a change to the pinned CPU or byte transport. Only a never-connected external
+wait can initialize a declared zero-bit waiting port; no C serial polling
+counter is treated as silicon bit phase.

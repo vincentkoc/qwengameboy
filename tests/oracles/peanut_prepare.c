@@ -32,3 +32,11 @@ int cartridge_ei_settled(void *context){
     uint16_t pc=g->cpu_reg.pc.reg;
     return g->gb_ime && pc>0 && pc<=0x8000 && __gb_read(g,pc-1)!=0xFB;
 }
+
+/* A disconnected external port has received no cable edges. The byte oracle's
+   serial_count is elapsed polling time, not an imported bit phase. */
+int cartridge_serial_never_connected(void *context){
+    struct gb_s *g=&((struct cartridge_probe *)context)->gb;
+    return !((struct cartridge_probe *)context)->serial_ever_connected &&
+           g->gb_serial_tx==NULL && g->gb_serial_rx==NULL;
+}

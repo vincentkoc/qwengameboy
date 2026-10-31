@@ -36,6 +36,8 @@ class CartridgeOracle:
         ]
         self.library.cartridge_ei_settled.argtypes = [ctypes.c_void_p]
         self.library.cartridge_ei_settled.restype = ctypes.c_int
+        self.library.cartridge_serial_never_connected.argtypes = [ctypes.c_void_p]
+        self.library.cartridge_serial_never_connected.restype = ctypes.c_int
         self.library.cartridge_destroy.argtypes = [ctypes.c_void_p]
         self.data = ctypes.create_string_buffer(data)
         io = bytearray(256)
@@ -99,6 +101,10 @@ class CartridgeOracle:
     def ei_settled(self):
         """Conservative reference-only admission check; never a CPU input."""
         return bool(self.library.cartridge_ei_settled(self.context))
+
+    def serial_never_connected(self):
+        """No reference cable has ever been attached; not a bit-phase export."""
+        return bool(self.library.cartridge_serial_never_connected(self.context))
 
     def initial_state(self):
         """Read-only declared-start data, NOT a complete machine snapshot."""

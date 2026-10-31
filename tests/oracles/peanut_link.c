@@ -35,6 +35,7 @@ int reference_link_connect(void *left,void *right){
     if(cable || left==right)return -1;
     cable=calloc(1,sizeof(*cable));if(!cable)return -1;
     cable->probe[0]=left;cable->probe[1]=right;
+    for(int i=0;i<2;i++)cable->probe[i]->serial_ever_connected=1;
     gb_init_serial(&cable->probe[0]->gb,link_tx,link_rx);
     gb_init_serial(&cable->probe[1]->gb,link_tx,link_rx);
     return 0;

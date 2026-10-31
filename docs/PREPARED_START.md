@@ -10,7 +10,13 @@ is checked against its own bus clock.
 
 Only an EI-settled reference CPU with IME enabled, released buttons, in VBlank
 (LY 144–152, dot 0–455), LCD enabled,
-timer disabled and serial idle is accepted. A completed HALT excludes a pending
+timer disabled and serial idle is accepted by default. A waiting external
+port is also admissible only with an explicit `serial_never_connected=True`
+reference export. The original wrapper records whether any cable was ever
+attached; disconnecting later cannot restore this proof. The declared host
+initial condition has zero received bits and no elapsed serial clock. The C
+byte oracle polling counter is not a hardware bit phase and is not imported.
+Active internal clocks and external ports with unknown prior edges reject. A completed HALT excludes a pending
 EI delay. An active CPU additionally requires the reference export's conservative
 guard: PC-1 is in immutable ROM and its byte excludes EI. EI cannot change the
 mapper or branch, so a just-completed EI would fail this check. Ambiguous cases
@@ -20,7 +26,8 @@ only the declared guard; independent frame replay verifies it against the same
 reference state. Legacy HALT exports remain admissible without a guard.
 The declared divider and PPU position initialize the host; its shared STAT line
 starts at the already-held level. This does not import a C fetch FIFO, timer
-reload in flight, DMA progress or serial transfer. Those cases are unsupported.
+reload in flight, DMA progress or a partially shifted serial transfer. Those
+cases are unsupported.
 The C reference's early I/O/overshoot limits still qualify the provenance.
 
 The reference image is labeled input. The initial VBlank tail is partial and

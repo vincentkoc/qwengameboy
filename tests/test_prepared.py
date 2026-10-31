@@ -109,3 +109,49 @@ def test_actual_active_prepared_start_requires_reference_ei_guard(tmp_path):
         source["ei_settled"] = guard
         with pytest.raises(ValueError, match="settled EI"):
             create(c, w, data, source)
+
+
+def test_disconnected_external_wait_is_explicit_zero_bit_initial_condition():
+    data = bytearray(original_cartridge())
+    # Ordinary guest initializes an external serial wait, then VBlank HALT.
+    code = bytes([0x3E, 0x80, 0xE0, 2, 0x3E, 1, 0xEA, 255, 255, 0xFB, 0x76, 0x18, 0xFD])
+    data[36 : 36 + len(code)] = code
+    data[0x40] = 0xD9
+    data = bytes(data)
+    play = ReferencePlay(data, None, None)
+    try:
+        play.apply(Action.parse('{"buttons":[],"frames":3}'))
+        source = play.start_document()
+        assert source["serial_never_connected"] is True
+        assert source["state"]["memory"][0xFF02] == 0x80
+    finally:
+        play.close()
+    c = core.compile_core(
+        core.dmg_pages(),
+        len(data),
+        "mbc3",
+        True,
+        bus_control=True,
+        timed_reads=True,
+        timed_fetches=True,
+        timed_writes=True,
+        dmg_io=True,
+    )
+    weights = emit(c)
+    for value in (False, None, 1):
+        changed = copy.deepcopy(source)
+        changed["serial_never_connected"] = value
+        with pytest.raises(ValueError, match="disconnected reference provenance"):
+            create(c, weights, data, changed)
+    changed = copy.deepcopy(source)
+    changed["state"]["memory"] = bytearray(changed["state"]["memory"])
+    changed["state"]["memory"][0xFF02] = 0x81
+    with pytest.raises(ValueError, match="declared unclocked"):
+        create(c, weights, data, changed)
+    m, ref = create(c, weights, data, source)
+    assert m.host.serial_bits == m.host.serial_dot == 0
+    report = validate(m, data, 16, reference=ref)
+    assert report["instructions"] == 16 and report["t_cycles"] > 0
+    assert m.host.serial_bits == m.host.serial_dot == 0
+    assert m.host.mirror[0xFF02] == ref.bus.ram[0xFF02] == 0x80
+    assert not any(e.source == "serial" for e in m.host.events)

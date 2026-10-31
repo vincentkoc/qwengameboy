@@ -1394,3 +1394,34 @@ Replaying the same ordinary inputs with the correction reaches Trade Center
 party selection; private receipts distinguish the superseded schedule. This
 remains an instruction-stepped reference preparation, not compiled trade or
 subcycle cable qualification.
+
+The corrected independent bit-reference recipe completes a genuine Kadabra
+trade and normal trade evolution on both isolated games. Both parties change
+from `[38, 178]` to `[178, 149]` through game code; private final stats screens
+show level-16 Alakazam, 49/49 HP. The ordinary-input recipe has 58 linked actions
+after genuine-save CONTINUE and navigation, with 11,896 internal bit edges.
+Final reference clocks are 1,365,759,552 / 1,365,759,560 in 8 MHz units. Inputs,
+source hashes, reference images and receipts remain private. This establishes
+a reference route and does not satisfy the compiled Kadabra trade gate. No
+aggregate timing claim is inferred from replayed action durations.
+
+Prepared execution now admits a narrowly declared zero-bit external serial
+wait when its reference export proves no cable has ever been attached. A
+read-only wrapper history flag cannot be reset by disconnecting. Internal
+clocks, unknown history and legacy ambiguous states still reject; the byte
+oracle polling counter is never imported as a bit phase. An original guest
+initializes its own external port before export, then runs sixteen actual
+emitted records with scalar CPU/bus agreement and no invented serial events.
+That focused test passes in 21.39 s; sixteen reference-link/play tests pass
+in 45.15 s. The two existing prepared tests also pass; a first draft rejected
+the explicit Boolean while checking integer timing fields, corrected before
+the successful focused run. Frame/export provenance qualification continues.
+
+The final frame/export tamper regression passes separately in 62.65 s; it now
+rejects a forged cable-history declaration. Six RAM/frame regressions also pass
+in 113.33 s before that added tamper assertion. The genuine Kadabra preparation
+is explicitly requalified under the new wrapper identity by replaying all
+ordinary inputs: summary, CPU/RAM and every source pixel equal the preceding
+source exactly (66.027866 s). No provenance guard is relaxed. Its private export
+proves a never-connected external waiting port; a bounded actual compiled
+prefix is next.

@@ -214,9 +214,11 @@ def test_prepared_contexts_keep_guest_state_and_accept_ordinary_buttons():
     try:
         for play in plays:
             play.apply(Action.parse('{"buttons":[],"frames":3}'))
+        assert all(p.probe.serial_never_connected() for p in plays)
         before = [p.probe.initial_state() for p in plays]
         pair = ReferenceLink.from_prepared(*(p.probe for p in plays))
         assert [p.probe.initial_state() for p in plays] == before
+        assert not any(p.probe.serial_never_connected() for p in plays)
         assert pair.clocks == pair.instructions == pair.frames == [0, 0]
         pair.buttons(0, 1)
         pair.buttons(1, 0)
@@ -233,6 +235,7 @@ def test_prepared_contexts_keep_guest_state_and_accept_ordinary_buttons():
             with pytest.raises(ValueError):
                 pair.buttons(*args)
         pair.close()
+        assert not any(p.probe.serial_never_connected() for p in plays)
         for play in plays:
             assert play.probe.context
             play.probe.step()  # Closing the borrowed cable does not destroy owners.
@@ -242,6 +245,7 @@ def test_prepared_contexts_keep_guest_state_and_accept_ordinary_buttons():
     finally:
         if pair:
             pair.close()
+        assert not any(p.probe.serial_never_connected() for p in plays)
         for play in plays:
             play.close()
 

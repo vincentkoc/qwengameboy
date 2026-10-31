@@ -137,6 +137,7 @@ class ReferencePlay:
             "format": "qwengameboy.reference-start.v1",
             "reference_only": True,
             "ei_settled": self.probe.ei_settled(),
+            "serial_never_connected": self.probe.serial_never_connected(),
             "recipe": copy.deepcopy(self.record),
             "summary": self.summary(),
             "exporter_sha256": hashlib.sha256(
