@@ -9,6 +9,7 @@ from . import core
 from .core_validate import compare, oracle
 from .frameproof import program as sprite_program
 from .machine import Machine
+from .phase_reference import PhaseBus
 from .player import LocalQwenPlayer, observe
 from .playerproof import MODEL, REVISION, WEIGHTS_SHA256, verify_model
 from .sparse_weights import emit
@@ -37,7 +38,7 @@ def expected_frame(right=True):
     )
 
 
-def run(path, threads=4):
+def run(path, threads=4, *, bus_start=False):
     import torch
 
     verify_model(path)
@@ -53,39 +54,23 @@ def run(path, threads=4):
         timed_fetches=True,
         timed_writes=True,
         dmg_io=True,
+        bus_start=bus_start,
     )
     image = program()
     machine = Machine(c, emit(c), image, timing="reads")
     reference = oracle(image, dmg_io=True)
+    reference.bus = PhaseBus(reference.bus.rom, dmg_io=True, bus_start=bus_start)
     for event, _ in machine.input_trace:
         if event.address >= 0:
             reference.bus.ram[event.address] = event.value
     setup_seconds = time.perf_counter() - start
 
     def instruction():
-        offset = len(machine.input_trace)
-        reference.bus.control = machine.host.bus_flags()
-        machine.instruction()
-        # This fixture has no enabled IRQ or time-varying CPU read. Apply the
-        # visible peripheral state at its last bus phase before CPU comparison.
-        assert not reference.ime and reference.bus.ram[0xFFFF] == 0
-        when = max(
-            e.cycle
-            for e, _ in machine.input_trace[offset:]
-            if e.source in ("compiled-read-phase", "compiled-write-phase")
-        )
-        for event, _ in machine.input_trace[offset:]:
-            if event.address >= 0 and event.cycle <= when:
-                reference.bus.ram[event.address] = event.value
-        before = len(reference.bus.accesses)
+        offset, start = len(machine.input_trace), machine.host.cycle
+        fields, _ = machine.instruction()
+        reference.bus.begin(machine.input_trace[offset:], start)
         compare(list(machine.commits[-1]), reference)
-        assert all(
-            kind != "read" or addr < len(image) or addr in (0xFF00, 0xC000)
-            for kind, addr, _ in reference.bus.accesses[before:]
-        )
-        for event, _ in machine.input_trace[offset:]:
-            if event.address >= 0:
-                reference.bus.ram[event.address] = event.value
+        reference.bus.finish(fields[core.CYCLES])
 
     start = time.perf_counter()
     for _ in range(3):
@@ -109,10 +94,19 @@ def run(path, threads=4):
     enable_cycle = None
     enable_counts = None
     for _ in range(4000):
+        offset = len(machine.input_trace)
         instruction()
-        if enable_cycle is None and machine.host.mirror[0xFF40] & 128:
-            enable_cycle = machine.host.cycle
-            enable_counts = len(machine.commits), len(machine.phase_tokens)
+        if enable_cycle is None:
+            enable_cycle = next(
+                (
+                    e.cycle
+                    for e, _ in machine.input_trace[offset:]
+                    if e.address == 0xFF40 and e.value & 128
+                ),
+                None,
+            )
+            if enable_cycle is not None:
+                enable_counts = len(machine.commits), len(machine.phase_tokens)
         if machine.host.completed_frames >= goal:
             break
     else:
@@ -142,6 +136,8 @@ def run(path, threads=4):
         "preinput_execution_seconds": preinput_seconds,
         "button_to_full_frame_seconds": execution_seconds,
         "action": {"buttons": list(action.buttons), "frames": action.frames},
+        "language_response": player.last_response,
+        "bus_sampling": "start-of-M" if bus_start else "end-of-M",
         "instructions": len(machine.commits),
         "cpu_record_tokens": len(trace) // 2,
         "generated_bus_phase_tokens": len(machine.phase_tokens),
@@ -158,7 +154,7 @@ def run(path, threads=4):
         "trace_sha256": hashlib.sha256(trace).hexdigest(),
         "phase_trace_sha256": hashlib.sha256(phases).hexdigest(),
         "frame_sha256": final_observation["screen_sha256"],
-        "cpu_reference": "every commit compared exactly",
+        "cpu_reference": "every commit and independent read/write phase compared exactly",
         "observation": "text shade grid, no vision or hidden CPU/RAM state",
         "ppu": "disclosed host progressive renderer, not complete fetch FIFO",
         "scope": "explicit controller task, original homebrew button-to-frame proof",
@@ -171,6 +167,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", help="explicit local pinned HF checkpoint directory")
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--bus-start", action="store_true", help="sample at start of each M-cycle")
     args = parser.parse_args()
-    _, report = run(args.model, args.threads)
+    _, report = run(args.model, args.threads, bus_start=args.bus_start)
     print(json.dumps(report, indent=2))

@@ -201,3 +201,41 @@ Completed scripts can use `frame_compare --completed-script` for separate C
 pixel/marker checks and `frame_export` for a bound private export. The complete
 plan must cover the prepared run. C VBlank and host LY=0 input deadlines remain
 different; see [prepared comparisons](PREPARED_START.md#completed-checked-scripts).
+
+## Independent bus-phase controller qualification
+
+The full-frame controller proof now uses the shared independent PhaseBus
+checker for every generated fetch, read, write and instruction duration in
+both sampling profiles. It no longer applies all IO at one inferred final
+phase. The local pinned Qwen again chooses RIGHT/1 through the text-only bridge;
+all 2,994 records, 125,406 generated tokens and C-rendered pixels agree.
+No numeric replay is used. The full display interval is 70,224 T.
+
+| Sampling | Model load / choose (s) | Compiled setup / button-to-frame (s) | LCD enable / complete frame (T) |
+|---|---|---|---|
+| end-of-M | 5.502336 / 57.969430 | 5.893215 / 63.208419 | 592 / 70,816 |
+| start-of-M | 4.711745 / 42.480989 | 5.198108 / 61.241008 | 588 / 70,812 |
+
+The end-of-M case and both original C pixel cases pass in the first run; the
+start-of-M case initially passes every CPU/access check but detects that its
+LCD write precedes commit by four T. The runner now anchors display duration
+to the actual emitted FF40 event. That failed case alone passes again in
+117.93 s. Final instruction retirement is T=70,816 for both profiles, four T
+after the start-of-M frame edge. No cycle is shortened to match a screenshot.
+
+CPU trace SHA-256 for both:
+`b6273b2b0dc2ddcefda0f5a3f1884ede66c5374f25dd105264d657445ea9d793`.
+Frame SHA-256:
+`ac6074d11ff11b47f8e6692f6a4fea483dc20d099ed979e5dc65eb29567127c9`.
+Phase SHA-256 is respectively
+`2127c13c3da509034bf46f380144a08e285ebd7d5dab6aa69314456d541b2367` and
+`677b806db7d3314ac18d986306228d684959803849ff723f09b5c037b08022d5`.
+These qualification timings overlap ongoing project proofs and are not an
+isolated speed comparison. Language choice remains separate from compiled CPU
+execution; the task is explicit, without vision, strategy or weight fusion.
+
+```sh
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+QWENGAMEBOY_PLAYER_MODEL=checkpoints/qwen3.5-0.8b-player \
+uv run pytest -q -s tests/test_player_frame.py
+```

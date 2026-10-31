@@ -1739,3 +1739,18 @@ elsewhere; prior serial/fine-scroll guards remain. No compiled arithmetic or
 CPU rule changes. The active boot, full-turn and genuine Kadabra pair keep their
 loaded implementations until natural budget boundaries. Remaining commercial
 completion gates are still active, with no missing-ROM or external blocker.
+
+
+The existing offline pretrained-controller/full-frame proof now checks every
+independent CPU access phase in both sampling profiles. Pinned local Qwen
+chooses RIGHT/1 in each actual run; 2,994 emitted records / 125,406 generated
+tokens, all guest markers and every C-rendered pixel match. LCD enable/frame
+edges are 592/70,816 T (end-of-M) and 588/70,812 (start-of-M), each exactly
+70,224 T apart. An initial start-of-M assertion incorrectly used the commit
+clock for LCD enable; the emitted FF40 event fixes that reporting assumption.
+Only that failed case is rerun and passes in 117.93 s. CPU/access comparisons
+never fail. PLAYER.md records separate language/setup/execution costs and
+trace hashes. This advances the observable-text bridge, with no strategy,
+vision, pretrained fusion or commercial completion claim. Long commercial
+budgets keep running; a progressed busy-boot tensor profile is also captured
+privately for the next bounded optimization screen.

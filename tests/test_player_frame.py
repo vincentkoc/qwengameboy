@@ -32,7 +32,11 @@ def test_independent_homebrew_button_branch_changes_pixels(tmp_path, right):
 @pytest.mark.skipif(
     not os.environ.get("QWENGAMEBOY_PLAYER_MODEL"), reason="explicit local model only"
 )
-def test_pretrained_button_to_actual_compiled_full_frame(tmp_path):
-    machine, report = run(os.environ["QWENGAMEBOY_PLAYER_MODEL"])
+@pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
+def test_pretrained_button_to_actual_compiled_full_frame(tmp_path, bus_start):
+    machine, report = run(os.environ["QWENGAMEBOY_PLAYER_MODEL"], bus_start=bus_start)
     assert machine.host.last_frame == independent_frame(tmp_path, True)
+    assert "read/write phase" in report["cpu_reference"]
+    assert report["action"] == {"buttons": ["RIGHT"], "frames": 1}
+    assert report["frame_interval_t_cycles"] == 70224
     print(report)
