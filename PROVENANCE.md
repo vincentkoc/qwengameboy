@@ -40,3 +40,18 @@ commit `d0bcca771c83a2638c93a9ae61f3d51f226dc905`. Its full MIT notices
 2015–2019) are preserved in the header. The C probe adapter is original.
 It is compiled only into pytest temporary storage and never used for production
 execution. No upstream ROM, test cartridge, commercial asset or save was copied.
+
+The original `tests/oracles/peanut_frame.c` adapter enables the same pinned
+Peanut-GB renderer solely for independent homebrew image comparison. No external
+game/ROM assets are copied. Peripheral timing research uses the pinned Pan Docs
+`OAM_DMA_Transfer.md`, `Timer_Obscure_Behaviour.md` and `Rendering.md`; implementation
+and original coordinate fixtures are local code, with the qualified limits in
+`docs/FRAME_PROOF.md`.
+
+Optional local language-controller checkpoint:
+[Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17),
+revision `2fc06364715b967f1860aea9cf38778875588b17`, Apache-2.0, used unchanged
+through stock HF. Its complete LICENSE remains with ignored local weights.
+No pretrained parameters are redistributed in this repository. Controller code
+and textual observation/action ABI are original; this is separate from the
+compiler-generated CPU and does not claim pretrained Pokémon play or vision.

@@ -22,6 +22,9 @@
 - M3 staged host integration: compiled original homebrew draws independently
   expected pixels, handles a timer/HALT/IRQ/ISR, and runs an HRAM DMA transfer.
   Mid-record and disk snapshot replay pass. CPU results always come from weights.
+  A new full-frame proof runs 2,985 compiled instructions across all 70,224 LCD
+  T-cycles, matching the independent CPU, C renderer and explicit pixel formula.
+  Setup 3.1218 s, execution 128.7052 s; see `docs/FRAME_PROOF.md`.
 - M5 serial primitive: two isolated compiled CPUs exchange bytes over a host-only
   cable; both full commit streams match independent reference instances. Eight
   edges / 4,096 cable T-cycles, 22,852 generated tokens, 184.1293 seconds. The
@@ -53,11 +56,11 @@ benchmark or commercial compatibility result is inferred from these surfaces.
 `uv run ruff check qwengameboy tests` and `git diff --check` pass.
 
 ## Remaining gates and real limits
-M3 fidelity remains staged: host PPU has fixed mode timing and a static VRAM/OAM
-frame renderer,
-not a pixel FIFO. The homebrew image is checked after 452 T-cycles, before a full
-frame interval; tokens/frame and game FPS are unknown. CPU DMA bus restrictions
-and precise intra-instruction I/O timing are not implemented. Guest VRAM/OAM and
+M3 now has progressive pixels, scroll/window/object timing stalls, line-153 LY
+behavior, compiled DMA/PPU bus restrictions and final-M-cycle write timing. The
+actual full-frame homebrew proof passes without idle skipping. A complete fetch
+FIFO, precise intra-instruction CPU reads, permission changes mid-instruction,
+OAM corruption and DMA collision pixels remain unqualified. Guest VRAM/OAM and
 CPU state remain recurrent; host mirrors serve disclosed rendering/DMA only.
 RTC, CGB and audio are unsupported. No idle skipping is implemented.
 
@@ -67,5 +70,8 @@ were downloaded. Independent CPU, homebrew, recurrent capacity and compiled
 serial gates above are implemented.
 The next external unblock is an owner-supplied ROM/save and its intended private
 location; record hash/version privately before commercial reference comparison.
-No pretrained Qwen layers are attached; M6 language-model play is not claimed.
+A strict text-screen/button bridge and local-only pretrained Qwen adapter are
+implemented; no pretrained gameplay result or fused-weight claim is made yet.
+Language and machine contexts remain separate. A public small Qwen checkpoint
+is being prepared for local testing; no paid service or commercial asset is used.
 No generated checkpoint, commercial asset, secret or local receipt is committed.

@@ -110,9 +110,13 @@ def save_snapshot(snapshot, path):
             }
         if isinstance(value, dict):
             return {"type": "dict", "items": [[encode(k), encode(v)] for k, v in value.items()]}
-        if isinstance(value, (tuple, list)):
+        if isinstance(value, (tuple, list, set)):
             return {
-                "type": "tuple" if isinstance(value, tuple) else "list",
+                "type": "tuple"
+                if isinstance(value, tuple)
+                else "set"
+                if isinstance(value, set)
+                else "list",
                 "items": [encode(v) for v in value],
             }
         if isinstance(value, np.generic):
@@ -151,9 +155,9 @@ def load_snapshot(path):
             return Event(*value["value"])
         if kind == "dict":
             return {decode(k): decode(v) for k, v in value["items"]}
-        if kind in ("tuple", "list"):
+        if kind in ("tuple", "list", "set"):
             items = [decode(v) for v in value["items"]]
-            return tuple(items) if kind == "tuple" else items
+            return tuple(items) if kind == "tuple" else set(items) if kind == "set" else items
         raise ValueError("unsupported snapshot type tag")
 
     return decode(json.loads(metadata["tree"]))

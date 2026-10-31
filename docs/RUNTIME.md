@@ -68,8 +68,7 @@ The link run measured 184.1293 seconds, 394 instructions per instance and 22,852
 combined generated tokens. Combined little-endian uint16 trace SHA-256:
 `156b7accb728a26e547918f779e322c42bc197d5685c227d3f383bff747368ab`.
 `PairedMachines` explicitly requires equal-duration instruction streams; unequal
-cycles are rejected. This is a bounded synchronous link proof, not a general
-asynchronous scheduler or a Pokémon trade.
+cycles are rejected. This is a bounded synchronous link fixture, not a Pokémon trade.
 
 `LinkedMachines` separately advances a common T-cycle clock to the next emitted
 instruction boundary, keeping each CPU duration and pending peripheral interval
@@ -82,7 +81,7 @@ input events, host state and counters. The run including tail replay measured
 and cable phase/counters. STOP ends that peer in this bounded scheduler; HALT
 continues timed idle commits. General hardware timing limits below still apply.
 
-## Timing limits
+## Historical timing limits at the first runtime checkpoint
 
 CPU writes are observed before advancing the entire instruction T-cycle count.
 Peripheral events with equal timestamps retain emission order. Interrupts are
@@ -101,3 +100,12 @@ serial test, with independent trace checks. Rendering and peripheral timing are
 currently host-side. Pokémon and pretrained language-model play are future gates.”
 
 This is a private project description, not a public posting instruction.
+
+## Current peripheral and controller increment
+
+See [full-frame proof](FRAME_PROOF.md) for current progressive pixel timing,
+compiled DMA/PPU access gates and machine-cycle write scheduling. `Machine` now
+defaults to native tensor arithmetic; pass `backend=Executor` from
+`numpy_backend` for the older generic implementation. Snapshot schema version 2
+retains pipeline state and rejects incompatible older whole-machine snapshots.
+The text-only pretrained controller bridge is documented in `PLAYER.md`.

@@ -22,6 +22,7 @@ class Bus:
     ram_bank: int = 0
     ram_enabled: bool = False
     accesses: list = field(default_factory=list)
+    control: int = 0
 
     def __post_init__(self):
         if self.mapper not in {"none", "mbc3"}:
@@ -32,8 +33,18 @@ class Bus:
         if banks & (banks - 1):
             raise ValueError("only power-of-two ROM bank counts supported")
 
+    def accessible(self, a, write=False):
+        if self.control & 1 and not (0xFF80 <= a <= 0xFFFE or write and a == 0xFF46):
+            return False
+        if self.control & 2 and 0x8000 <= a <= 0x9FFF:
+            return False
+        return not (self.control & 4 and 0xFE00 <= a <= 0xFEFF)
+
     def read(self, addr):
         a = addr & 0xFFFF
+        if not self.accessible(a):
+            self.accesses.append(("read", a, 255))
+            return 255
         if a < 0x4000:
             value = self.rom[a]
         elif a < 0x8000:
@@ -56,6 +67,8 @@ class Bus:
     def write(self, addr, value):
         a, v = addr & 0xFFFF, value & 0xFF
         self.accesses.append(("write", a, v))
+        if not self.accessible(a, True):
+            return
         if a < 0x8000:
             if self.mapper == "mbc3":
                 if a < 0x2000:

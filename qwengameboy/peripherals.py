@@ -3,7 +3,8 @@
 Guest-addressable storage in this object is a render/DMA mirror. The compiled
 core receives every peripheral write as a visible input and remains authoritative.
 Bus writes are applied before advancing the committed instruction's T-cycles.
-PPU timing uses fixed 80/172/204-dot modes, not a pixel FIFO implementation.
+PPU emits pixels progressively with documented scroll/window/object stalls.
+This is not a complete tile-fetch FIFO or OAM-corruption implementation.
 """
 
 import copy
@@ -25,6 +26,7 @@ class Peripherals:
     cycle: int = 0
     divider: int = 0
     reload_delay: int = 0
+    reload_until: int = 0
     lcd_dot: int = 0
     ly: int = 0
     stat_line: bool = False
@@ -36,6 +38,17 @@ class Peripherals:
     buttons: int = 0
     events: list = field(default_factory=list)
     frame_hashes: list = field(default_factory=list)
+    frame_pixels: bytearray = field(default_factory=lambda: bytearray(160 * 144))
+    last_frame: bytes = bytes(160 * 144)
+    frame_cycles: list = field(default_factory=list)
+    completed_frames: int = 0
+    ppu_x: int = 0
+    ppu_stall: int = 0
+    line_sprites: list = field(default_factory=list)
+    sprite_done: set = field(default_factory=set)
+    considered_tiles: set = field(default_factory=set)
+    window_started: bool = False
+    window_line: int = 0
 
     def emit(self, address, value, source):
         value &= 255
@@ -51,7 +64,7 @@ class Peripherals:
         return bool(tac & 4 and self.divider & (1 << [9, 3, 5, 7][tac & 3]))
 
     def increment_timer(self):
-        if self.reload_delay:
+        if self.reload_delay or self.cycle < self.reload_until:
             return
         value = self.mirror[0xFF05]
         self.emit(0xFF05, (value + 1) & 255, "timer")
@@ -88,8 +101,13 @@ class Peripherals:
             if old and not self.timer_signal():
                 self.increment_timer()
         elif address == 0xFF05:
-            self.reload_delay = 0
-            self.emit(address, value, "cpu-mirror")
+            if self.cycle >= self.reload_until:
+                self.reload_delay = 0
+                self.emit(address, value, "cpu-mirror")
+        elif address == 0xFF06:
+            self.mirror[address] = value
+            if self.cycle < self.reload_until:
+                self.emit(0xFF05, value, "timer-reload-write")
         elif address == 0xFF44:
             self.events.append(Event(self.cycle, address, self.mirror[address], "io-feedback"))
         elif address == 0xFF41:
@@ -100,6 +118,10 @@ class Peripherals:
             self.emit(address, value, "cpu-mirror")
             if was_on and not value & 128:
                 self.lcd_dot, self.ly, self.stat_line = 0, 0, False
+                self.window_line = 0
+                self.line_sprites = []
+                self.ppu_x = 0
+                self.frame_pixels = bytearray(160 * 144)
                 self.emit(0xFF44, 0, "ppu")
             if was_on != bool(value & 128):
                 self.update_stat()
@@ -129,10 +151,10 @@ class Peripherals:
 
     def update_stat(self):
         on = bool(self.mirror[0xFF40] & 128)
-        mode = 1 if self.ly >= 144 else 2 if self.lcd_dot < 80 else 3 if self.lcd_dot < 252 else 0
+        mode = 1 if self.ly >= 144 else 2 if self.lcd_dot < 80 else 3 if self.ppu_x < 160 else 0
         if not on:
             mode = 0
-        coincidence = self.ly == self.mirror[0xFF45]
+        coincidence = self.mirror[0xFF44] == self.mirror[0xFF45]
         stat = (self.mirror[0xFF41] & 0x78) | 0x80 | mode | (int(coincidence) << 2)
         self.emit(0xFF41, stat, "ppu")
         line = on and bool(
@@ -152,6 +174,7 @@ class Peripherals:
             if self.reload_delay:
                 self.reload_delay -= 1
                 if not self.reload_delay:
+                    self.reload_until = self.cycle + 4
                     self.emit(0xFF05, self.mirror[0xFF06], "timer-reload")
                     self.interrupt(2, "timer-reload")
             old = self.timer_signal()
@@ -174,90 +197,171 @@ class Peripherals:
                     self.dma_index += 1
                     self.dma_dot = 0
             if self.mirror[0xFF40] & 128:
-                self.lcd_dot += 1
-                if self.lcd_dot == 456:
-                    self.lcd_dot = 0
-                    self.ly = (self.ly + 1) % 154
-                    self.emit(0xFF44, self.ly, "ppu")
-                    if self.ly == 144:
-                        self.interrupt(0, "ppu-vblank")
-                        self.frame_hashes.append(hashlib.sha256(self.render()).hexdigest())
-                if self.lcd_dot in (0, 80, 252):
-                    self.update_stat()
+                self.tick_ppu()
         return self.events[start:]
 
-    def render(self):
-        """Return 160x144 shade indices. Only guest-written VRAM/OAM/I/O determine pixels."""
+    def bus_flags(self):
+        mode = self.mirror[0xFF41] & 3 if self.mirror[0xFF40] & 128 else 0
+        return int(self.dma_index < 160) | (int(mode == 3) << 1) | (int(mode in (2, 3)) << 2)
+
+    @staticmethod
+    def cpu_accessible(address, flags, write=False):
+        if flags & 1 and not (0xFF80 <= address < 0xFFFF or write and address == 0xFF46):
+            return False
+        return not (
+            flags & 2 and 0x8000 <= address < 0xA000 or flags & 4 and 0xFE00 <= address < 0xFF00
+        )
+
+    def objects(self, y):
+        height = 16 if self.mirror[0xFF40] & 4 else 8
+        found = []
+        for i in range(40):
+            obj = tuple(self.mirror[0xFE00 + 4 * i : 0xFE04 + 4 * i])
+            if 0 <= y - (obj[0] - 16) < height:
+                found.append((i, obj))
+                if len(found) == 10:
+                    break
+        return found
+
+    def pixel(self, x, y, objects, window_y=None):
         m = self.mirror
         lcdc = m[0xFF40]
-        if not lcdc & 128:
-            return bytes(160 * 144)
-        pixels = bytearray(160 * 144)
-
-        def tile_pixel(tile, x, y):
+        color = 0
+        if lcdc & 1:
+            window = bool(lcdc & 32 and y >= m[0xFF4A] and x >= m[0xFF4B] - 7)
+            xx, yy = (
+                (x - m[0xFF4B] + 7, y - m[0xFF4A] if window_y is None else window_y)
+                if window
+                else ((x + m[0xFF43]) & 255, (y + m[0xFF42]) & 255)
+            )
+            tile = m[
+                (0x9C00 if lcdc & (64 if window else 8) else 0x9800) + (yy // 8) * 32 + xx // 8
+            ]
             base = (
                 0x8000 + tile * 16
                 if lcdc & 16
                 else 0x9000 + (tile - 256 if tile & 128 else tile) * 16
             )
-            low, high = m[base + y * 2], m[base + y * 2 + 1]
-            bit = 7 - x
-            return ((low >> bit) & 1) | (((high >> bit) & 1) << 1)
+            low, high = m[base + (yy & 7) * 2 : base + (yy & 7) * 2 + 2]
+            bit = 7 - (xx & 7)
+            color = ((low >> bit) & 1) | (((high >> bit) & 1) << 1)
+        shade = (m[0xFF47] >> (2 * color)) & 3 if lcdc & 1 else 0
+        if lcdc & 2:
+            for _, (sy, sx, tile, attr) in sorted(objects, key=lambda o: (o[1][1], o[0])):
+                dx = x - (sx - 8)
+                dy = y - (sy - 16)
+                height = 16 if lcdc & 4 else 8
+                if not 0 <= dx < 8:
+                    continue
+                if attr & 32:
+                    dx = 7 - dx
+                if attr & 64:
+                    dy = height - 1 - dy
+                if height == 16:
+                    tile = (tile & 254) + dy // 8
+                base = 0x8000 + tile * 16 + (dy & 7) * 2
+                low, high = m[base : base + 2]
+                sprite = ((low >> (7 - dx)) & 1) | (((high >> (7 - dx)) & 1) << 1)
+                if not sprite:
+                    continue
+                if not (attr & 128 and color):
+                    shade = (m[0xFF49 if attr & 16 else 0xFF48] >> (2 * sprite)) & 3
+                break
+        return shade
 
-        for y in range(144):
-            sprites = [
-                i for i in range(40) if 0 <= y - (m[0xFE00 + 4 * i] - 16) < (16 if lcdc & 4 else 8)
-            ][:10]
-            sprites.sort(key=lambda i: (m[0xFE01 + 4 * i], i))
-            for x in range(160):
-                color = 0
-                if lcdc & 1:
-                    window = bool(lcdc & 32 and y >= m[0xFF4A] and x >= m[0xFF4B] - 7)
-                    xx, yy = (
-                        (x - m[0xFF4B] + 7, y - m[0xFF4A])
-                        if window
-                        else ((x + m[0xFF43]) & 255, (y + m[0xFF42]) & 255)
+    def tick_ppu(self):
+        self.lcd_dot += 1
+        m = self.mirror
+        if self.ly < 144:
+            if self.lcd_dot <= 80 and self.lcd_dot % 2 == 0:
+                i = self.lcd_dot // 2 - 1
+                obj = tuple(m[0xFE00 + 4 * i : 0xFE04 + 4 * i])
+                if (
+                    self.dma_index == 160
+                    and len(self.line_sprites) < 10
+                    and 0 <= self.ly - (obj[0] - 16) < (16 if m[0xFF40] & 4 else 8)
+                ):
+                    self.line_sprites.append((i, obj))
+            if self.lcd_dot == 80:
+                self.ppu_x = 0
+                self.ppu_stall = 12 + (m[0xFF43] & 7)
+                self.sprite_done = set()
+                self.considered_tiles = set()
+                self.window_started = False
+                self.update_stat()
+            elif self.lcd_dot > 80 and self.ppu_x < 160:
+                if self.ppu_stall:
+                    self.ppu_stall -= 1
+                else:
+                    stall = 0
+                    x = self.ppu_x
+                    window = bool(
+                        m[0xFF40] & 0x21 == 0x21 and self.ly >= m[0xFF4A] and x >= m[0xFF4B] - 7
                     )
-                    base = 0x9C00 if lcdc & (64 if window else 8) else 0x9800
-                    tile = m[base + (yy // 8) * 32 + xx // 8]
-                    color = tile_pixel(tile, xx & 7, yy & 7)
-                shade = (m[0xFF47] >> (2 * color)) & 3 if lcdc & 1 else 0
-                if lcdc & 2:
-                    for i in sprites:
-                        address = 0xFE00 + 4 * i
-                        sy, sx, tile, attr = m[address : address + 4]
-                        dx = x - (sx - 8)
-                        dy = y - (sy - 16)
-                        height = 16 if lcdc & 4 else 8
-                        if not 0 <= dx < 8:
-                            continue
-                        if attr & 32:
-                            dx = 7 - dx
-                        if attr & 64:
-                            dy = height - 1 - dy
-                        if height == 16:
-                            tile = (tile & 254) + (dy // 8)
-                        low, high = m[
-                            0x8000 + tile * 16 + (dy & 7) * 2 : 0x8000
-                            + tile * 16
-                            + (dy & 7) * 2
-                            + 2
-                        ]
-                        sprite = ((low >> (7 - dx)) & 1) | (((high >> (7 - dx)) & 1) << 1)
-                        if not sprite:
-                            continue
-                        if not (attr & 128 and color):
-                            palette = m[0xFF49 if attr & 16 else 0xFF48]
-                            shade = (palette >> (2 * sprite)) & 3
-                        break
-                pixels[y * 160 + x] = shade
-        return bytes(pixels)
+                    if window and not self.window_started:
+                        self.window_started = True
+                        stall += 6
+                    if m[0xFF40] & 2:
+                        for i, obj in sorted(self.line_sprites, key=lambda o: (o[1][1], o[0])):
+                            left = obj[1] - 8
+                            if i in self.sprite_done or max(0, left) != x:
+                                continue
+                            self.sprite_done.add(i)
+                            xx = left - m[0xFF4B] + 7 if window else (left + m[0xFF43]) & 255
+                            tile = (window, xx // 8)
+                            stall += (
+                                11
+                                if obj[1] == 0
+                                else 6
+                                + (max(0, 5 - (xx & 7)) if tile not in self.considered_tiles else 0)
+                            )
+                            self.considered_tiles.add(tile)
+                    if stall:
+                        self.ppu_stall = stall - 1
+                    else:
+                        self.frame_pixels[self.ly * 160 + x] = self.pixel(
+                            x, self.ly, self.line_sprites, self.window_line
+                        )
+                        self.ppu_x += 1
+                        if self.ppu_x == 160:
+                            if self.window_started:
+                                self.window_line += 1
+                            self.update_stat()
+        if self.ly == 153 and self.lcd_dot == 4:
+            self.emit(0xFF44, 0, "ppu")
+            self.update_stat()
+        if self.lcd_dot == 456:
+            self.lcd_dot = 0
+            self.ly = (self.ly + 1) % 154
+            self.emit(0xFF44, self.ly, "ppu")
+            self.line_sprites = []
+            self.ppu_x = 0
+            if self.ly == 144:
+                self.interrupt(0, "ppu-vblank")
+                self.last_frame = bytes(self.frame_pixels)
+                self.frame_hashes.append(hashlib.sha256(self.last_frame).hexdigest())
+            elif self.ly == 0:
+                self.completed_frames += 1
+                self.frame_cycles.append(self.cycle)
+                self.window_line = 0
+                self.frame_pixels = bytearray(160 * 144)
+            self.update_stat()
+
+    def render(self):
+        """Static diagnostic view, distinct from the progressively captured frame."""
+        if not self.mirror[0xFF40] & 128:
+            return bytes(160 * 144)
+        result = bytearray()
+        for y in range(144):
+            objects = self.objects(y)
+            result.extend(self.pixel(x, y, objects) for x in range(160))
+        return bytes(result)
 
     def snapshot(self):
-        return {"version": 1, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 2, "state": copy.deepcopy(self.__dict__)}
 
     def restore(self, snapshot):
-        if snapshot["version"] != 1:
+        if snapshot["version"] != 2:
             raise ValueError("incompatible peripheral snapshot")
         self.__dict__ = copy.deepcopy(snapshot["state"])
 

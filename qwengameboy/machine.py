@@ -8,14 +8,30 @@ import copy
 
 from . import core as k
 from .circuit import COMMIT, CONTROL, CYCLES, HALT, MHI, MLO, MVAL, NOVAL, STEP, TRAP, token
-from .numpy_backend import Executor
-from .peripherals import Peripherals
+from .peripherals import Event, Peripherals
 from .rom import initialize
 
 
 class Machine:
-    def __init__(self, compiled, weights, program, initial=None, memory=None, backend=Executor):
+    def __init__(
+        self,
+        compiled,
+        weights,
+        program,
+        initial=None,
+        memory=None,
+        backend=None,
+        timing="boundary",
+    ):
+        if timing not in ("boundary", "mcycle"):
+            raise ValueError("invalid bus timing")
+        self.timing = timing
+        self.bus_control = 0
         self.compiled = compiled
+        if backend is None:
+            from .native_backend import NativeExecutor
+
+            backend = NativeExecutor
         self.backend = backend(weights)
         self.host = Peripherals()
         self.input_trace = []
@@ -46,7 +62,12 @@ class Machine:
 
     def inject(self, events):
         for event in events:
-            if event.address == 0xFF0F:
+            if event.address == -1:
+                inputs = [token(k.BUS, event.value)]
+                self.bus_control = event.value
+            elif event.address == -2:
+                inputs = [k.WAKE]
+            elif event.address == 0xFF0F:
                 inputs = [token(k.IF, event.value)]
             elif event.address == 0xFFFF:
                 inputs = [token(k.IE, event.value)]
@@ -58,6 +79,17 @@ class Machine:
                 ]
             self.input_trace.append((event, tuple(inputs)))
             self.feed(inputs)
+
+    def set_buttons(self, buttons):
+        """Visible joypad input only; STOP wake is an explicit circuit input."""
+        if not 0 <= buttons <= 255:
+            raise ValueError("button mask must fit one byte")
+        old = self.host.buttons
+        start = len(self.host.events)
+        self.host.joypad(buttons)
+        self.inject(self.host.events[start:])
+        if buttons & ~old:
+            self.inject([Event(self.host.cycle, -2, 1, "joypad-wake")])
 
     def validate_dma_source(self, value, fields):
         """A reduced test circuit must never DMA bytes it does not actually store."""
@@ -82,10 +114,16 @@ class Machine:
             )
 
     def instruction(self, advance=True):
+        if not advance and self.timing == "mcycle":
+            raise RuntimeError("linked scheduling currently requires boundary write timing")
         if self.pending_events is not None:
             raise RuntimeError("finish the pending peripheral clock before another instruction")
         record = self.decoder.copy()
         if not record:
+            if self.compiled.tables and self.compiled.tables.get("bus_control"):
+                flags = self.host.bus_flags()
+                if flags != self.bus_control:
+                    self.inject([Event(self.host.cycle, -1, flags, "bus-control")])
             self.backend.forward(STEP)
         for expected in k.FIELDS[len(record) :]:
             t = self.backend.next_token
@@ -114,26 +152,36 @@ class Machine:
         start = len(self.host.events)
         if fields[CONTROL] & 16:
             self.host.write(0xFF0F, fields[k.ACK])
-        if fields[CONTROL] & 1:
-            address = fields[MLO] + 256 * fields[MHI]
+        writes = []
+        for flag, lo, hi, data in [(1, MLO, MHI, MVAL), (2, k.M2LO, k.M2HI, k.M2VAL)]:
+            if fields[CONTROL] & flag:
+                address = fields[lo] + 256 * fields[hi]
+                if not self.compiled.tables.get("bus_control") or self.host.cpu_accessible(
+                    address, self.bus_control, True
+                ):
+                    writes.append((flag, address, fields[data]))
+        elapsed = 0
+        for flag, address, value in writes:
+            if advance and self.timing == "mcycle":
+                offset = (
+                    fields[CYCLES] - (8 if flag == 1 else 4)
+                    if fields[CONTROL] & 16
+                    else fields[CYCLES] - (4 if flag == 1 and fields[CONTROL] & 2 else 0)
+                )
+                self.host.tick(offset - elapsed)
+                elapsed = offset
             if address == 0xFF46:
-                self.validate_dma_source(fields[MVAL], fields)
-            self.host.write(address, fields[MVAL])
-        if fields[CONTROL] & 2:
-            address = fields[k.M2LO] + 256 * fields[k.M2HI]
-            if address == 0xFF46:
-                self.validate_dma_source(fields[k.M2VAL], fields)
-            self.host.write(address, fields[k.M2VAL])
+                self.validate_dma_source(value, fields)
+            self.host.write(address, value)
         if len(self.program) >= 32768:
             bank = fields[k.ROMBANK] & (len(self.program) // 16384 - 1)
             self.host.mirror[0x4000:0x8000] = self.program[bank * 16384 : (bank + 1) * 16384]
         if self.compiled.tables and self.compiled.tables.get("mapper") == "mbc3":
             bank = fields[k.RAMBANK]
             enabled = bool(fields[k.RAMENABLE] & 1) and bank < 4
-            for flag, lo, hi, data in [(1, MLO, MHI, MVAL), (2, k.M2LO, k.M2HI, k.M2VAL)]:
-                address = fields[lo] + 256 * fields[hi]
-                if fields[CONTROL] & flag and enabled and 0xA000 <= address < 0xC000:
-                    self.eram[bank * 8192 + address - 0xA000] = fields[data]
+            for _, address, value in writes:
+                if enabled and 0xA000 <= address < 0xC000:
+                    self.eram[bank * 8192 + address - 0xA000] = value
             self.host.mirror[0xA000:0xC000] = (
                 self.eram[bank * 8192 : (bank + 1) * 8192] if enabled else bytes([255]) * 8192
             )
@@ -141,7 +189,7 @@ class Machine:
         self.commits.append(tuple(record))
         self.decoder = []
         if advance:
-            self.host.tick(fields[CYCLES])
+            self.host.tick(fields[CYCLES] - elapsed)
             self.flush_events()
         return fields, continuation
 
@@ -160,7 +208,9 @@ class Machine:
 
     def snapshot(self):
         return {
-            "version": 1,
+            "version": 2,
+            "timing": self.timing,
+            "bus_control": self.bus_control,
             "cpu": self.backend.snapshot(),
             "host": self.host.snapshot(),
             "inputs": copy.deepcopy(self.input_trace),
@@ -172,8 +222,10 @@ class Machine:
         }
 
     def restore(self, snapshot):
-        if snapshot["version"] != 1:
+        if snapshot["version"] != 2:
             raise ValueError("incompatible machine snapshot")
+        self.timing = snapshot["timing"]
+        self.bus_control = snapshot["bus_control"]
         self.program = snapshot["program"]
         self.eram = bytearray(snapshot["eram"])
         self.backend.restore(snapshot["cpu"])

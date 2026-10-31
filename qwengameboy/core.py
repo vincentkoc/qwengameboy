@@ -34,6 +34,7 @@ from .vendor.q35.prims import from_bits
 D, E, H, L, C, SPLO, SPHI, M2LO, M2HI, M2VAL, NO2, STATUS, IF, IE = range(15, 29)
 ACK, WAKE = 29, 4
 ROMBANK, RAMBANK, RAMENABLE = 30, 31, 32
+BUS = 33
 REGS = [B, C, D, E, H, L, None, A]
 FIELDS = [
     PCLO,
@@ -111,7 +112,7 @@ def seed(program, initial=None, memory=None):
             registers[IF if addr == 0xFF0F else IE] = value
     registers.update(initial or {})
     for fam, value in registers.items():
-        if fam not in REGISTER_FIELDS:
+        if fam not in REGISTER_FIELDS + [BUS]:
             raise ValueError("invalid initial register field")
         result.append(token(fam, value))
     for addr, value in (memory or {}).items():
@@ -119,7 +120,13 @@ def seed(program, initial=None, memory=None):
     return result + [STEP]
 
 
-def compile_core(pages=DEFAULT_PAGES, rom_size=None, mapper="none", compact_address_gates=False):
+def compile_core(
+    pages=DEFAULT_PAGES,
+    rom_size=None,
+    mapper="none",
+    compact_address_gates=False,
+    bus_control=False,
+):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
     from . import rom as packed_rom
@@ -129,12 +136,15 @@ def compile_core(pages=DEFAULT_PAGES, rom_size=None, mapper="none", compact_addr
     g = Logic(Target(key_heads=16, value_heads=32 if rom_size else 16, intermediate=3584))
     one = g.one
     const = g.const
-    fam = {i: g.token_feature(f"family{i}", lambda t, i=i: int(t // 256 == i)) for i in range(33)}
+    fam = {
+        i: g.token_feature(f"family{i}", lambda t, i=i: int(t // 256 == i))
+        for i in range(34 if bus_control else 33)
+    }
     step = g.token_feature("STEP", lambda t: int(t == STEP))
     commit = g.token_feature("COMMIT", lambda t: int(t == COMMIT))
     val = [g.token_feature(f"payload{i}", lambda t, i=i: (t >> i) & 1) for i in range(8)]
     state = {}
-    for field in REGISTER_FIELDS + [MLO, MHI]:
+    for field in REGISTER_FIELDS + [MLO, MHI] + ([BUS] if bus_control else []):
         write = fam[field]
         if field == MLO:
             write += fam[SEED_LO] + fam[M2LO]
@@ -173,8 +183,25 @@ def compile_core(pages=DEFAULT_PAGES, rom_size=None, mapper="none", compact_addr
             direct = g.and_([direct, eq(bits[5:7], 0, name + ".oam.tail")], name + ".oam")
         return direct
 
+    def allowed(bits, name, write=False):
+        if not bus_control:
+            return one
+        hram = g.and_(
+            [eq(bits[8:], 255, name + ".ff"), bits[7], one - eq(bits[:8], 255, name + ".ie")],
+            name + ".hram",
+        )
+        restart = eq(bits, 0xFF46, name + ".restart") if write else one * 0
+        dma = one - g.and_([state[BUS][0], one - hram - restart], name + ".dma")
+        vram = one - g.and_([state[BUS][1], eq(bits[13:], 4, name + ".vram.range")], name + ".vram")
+        oam = one - g.and_([state[BUS][2], eq(bits[8:], 0xFE, name + ".oam.range")], name + ".oam")
+        return g.and_([dma, vram, oam], name + ".allowed")
+
     seed_flag = fam[SEED_VAL]
     write_flag = fam[MVAL] + fam[M2VAL]
+    if bus_control:
+        write_flag = g.and_(
+            [write_flag, allowed(addr, "memory.write.bus", True)], "memory.write.allowed"
+        )
     page_writes = {}
 
     def page_match(bits, base, kind, name):
@@ -272,7 +299,12 @@ def compile_core(pages=DEFAULT_PAGES, rom_size=None, mapper="none", compact_addr
         isie = eq(bits, 0xFFFF, name + ".IE")
         # Special interrupt registers are authoritative state heads, not host responses.
         output = choose([(isif, irq), (isie, ie), (one - isif - isie, output)], 8, name + ".io")
-        return output, valid + g.and_([one - valid, isif + isie], name + ".special.valid")
+        valid += g.and_([one - valid, isif + isie], name + ".special.valid")
+        if bus_control:
+            ok = allowed(bits, name + ".bus")
+            output = choose([(ok, output), (one - ok, const(255))], 8, name + ".bus.result")
+            valid = one - g.and_([ok, one - valid], name + ".bus.valid")
+        return output, valid
 
     pc1 = increment(pc, 1, "pc+1")
     # The HALT bug suppresses exactly the opcode fetch's PC increment.
@@ -773,6 +805,9 @@ def compile_core(pages=DEFAULT_PAGES, rom_size=None, mapper="none", compact_addr
             name + ".unusable",
         )
         valid = one - g.and_([enabled, one - available - romwrite - unusable], name + ".invalid")
+        if bus_control:
+            ok = allowed(address, name + ".bus", True)
+            valid = one - g.and_([ok, one - valid], name + ".bus.valid")
         return enabled, address, value, valid
 
     w1, wa1, wv1, valid1 = emit_write(write1, "write1")
@@ -781,6 +816,9 @@ def compile_core(pages=DEFAULT_PAGES, rom_size=None, mapper="none", compact_addr
     for r, address in [(IF, 0xFF0F), (IE, 0xFFFF)]:
         first = g.and_([w1, eq(wa1, address, f"{r}.write1.addr")], f"{r}.write1")
         second = g.and_([w2, eq(wa2, address, f"{r}.write2.addr")], f"{r}.write2")
+        if bus_control:
+            first = g.and_([first, allowed(wa1, f"io{r}.bus1", True)], f"io{r}.allowed1")
+            second = g.and_([second, allowed(wa2, f"io{r}.bus2", True)], f"io{r}.allowed2")
         base = (
             select_default([(service, acknowledged)], state[r], "irq.IF") if r == IF else state[r]
         )
@@ -792,6 +830,11 @@ def compile_core(pages=DEFAULT_PAGES, rom_size=None, mapper="none", compact_addr
                 active = g.and_(
                     [enabled, eq(address[13:], region, f"mapper.{r}.{i}.region")], f"mapper.{r}.{i}"
                 )
+                if bus_control:
+                    active = g.and_(
+                        [active, allowed(address, f"mapper{r}.{i}.bus", True)],
+                        f"mapper{r}.{i}.allowed",
+                    )
                 if r == ROMBANK:
                     zero = g.zero(value[:7], f"mapper.bank.zero{i}")
                     value = [value[0] + zero] + value[1:7] + const(0, 1)
@@ -874,9 +917,15 @@ def compile_core(pages=DEFAULT_PAGES, rom_size=None, mapper="none", compact_addr
         code,
         state,
         latch,
-        vocab_size=33 * 256,
+        vocab_size=(34 if bus_control else 33) * 256,
         family_bits=family_bits,
-        tables={"rom_heads": tables, "rom_size": rom_size, "mapper": mapper, "pages": pages},
+        tables={
+            "rom_heads": tables,
+            "rom_size": rom_size,
+            "mapper": mapper,
+            "pages": pages,
+            "bus_control": bus_control,
+        },
     )
 
 

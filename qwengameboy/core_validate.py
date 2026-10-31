@@ -29,6 +29,8 @@ def oracle(program, initial=None, memory=None, mapper="none"):
             m.bus.ram[0xFF0F] = value
         elif field == k.IE:
             m.bus.ram[0xFFFF] = value
+        elif field == k.BUS:
+            m.bus.control = value
         elif field == k.STATUS:
             m.ime = bool(value & 1)
             m.ei_delay = int(bool(value & 2))

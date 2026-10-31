@@ -20,11 +20,17 @@ def main():
     compile_parser.add_argument("--output", type=Path, required=True)
     compile_parser.add_argument("--rom-size", type=lambda n: int(n, 0), default=0x100000)
     compile_parser.add_argument("--mapper", choices=["none", "mbc3"], default="mbc3")
+    compile_parser.add_argument(
+        "--legacy-bus",
+        action="store_true",
+        help="omit compiled peripheral bus gates for v1 comparison",
+    )
     run_parser = commands.add_parser("run", help="bounded execution; no ROM downloads")
     run_parser.add_argument("--checkpoint", type=Path, required=True)
     run_parser.add_argument("--rom", type=Path, required=True)
     run_parser.add_argument("--instructions", type=int, default=100)
     run_parser.add_argument("--backend", choices=["native", "numpy"], default="native")
+    run_parser.add_argument("--timing", choices=["mcycle", "boundary"], default="mcycle")
     args = parser.parse_args()
     start = time.perf_counter()
     if args.command == "compile":
@@ -55,6 +61,7 @@ def main():
             weights,
             data,
             backend=NativeExecutor if args.backend == "native" else Executor,
+            timing=args.timing,
         )
         boot_seconds = time.perf_counter() - start
         start = time.perf_counter()
