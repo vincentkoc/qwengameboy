@@ -462,3 +462,14 @@ checks pass (four tests, 6.37 s; new normalization edge test, 1.66 s). Stock HF,
 all legal paths in three timed profiles and the independent full-frame renderer
 pass six tests in 381.63 s. This optimization benefits active instructions;
 the separately disclosed fixed-point cache remains optional.
+
+## Local language controller on checked cartridge state
+The existing pinned, offline Qwen3.5-0.8B player can now select one strict action
+from a resumed cartridge's observable text shade grid. Its context remains
+separate from CPU tokens, RAM and compiled weights. The virtual CPU clock stays
+frozen during language selection; load and choice costs are recorded separately.
+The checked ordinary-input runner executes the chosen action without repeating
+its press across bounded resume. Default task explicitly asks for A/one frame;
+this is guided controller qualification, not autonomous battle strategy or vision.
+Six controller/action/boot tests pass in 10.49 s. The private actual commercial
+button-to-frame run is active; its final result will be reported separately.

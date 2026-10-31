@@ -263,6 +263,14 @@ def main():
     parser.add_argument(
         "--action", help="strict button/frame JSON; apply once, then check to its deadline"
     )
+    parser.add_argument(
+        "--local-player", type=Path, help="explicit pinned local Qwen3.5-0.8B directory"
+    )
+    parser.add_argument(
+        "--player-task",
+        default="Controller bridge qualification: press only A for exactly one frame.",
+    )
+    parser.add_argument("--player-threads", type=int, default=4)
     args = parser.parse_args()
     if args.save_every < 0 or args.save_every and not args.save_state:
         parser.error("--save-every requires --save-state and a positive interval")
@@ -271,6 +279,8 @@ def main():
     if args.stop_at_frame is not None and args.stop_at_frame < 1:
         parser.error("positive completed-frame target required")
     action = None
+    if args.local_player and (args.action or args.stop_at_frame is not None or not args.resume):
+        parser.error("--local-player requires --resume and supplies its own action/deadline")
     if args.action:
         from .player import Action
 
@@ -312,6 +322,13 @@ def main():
     machine.host.divider = 0xAB00
     reference = restore_validated(machine, data, args.resume) if args.resume else None
     setup = time.perf_counter() - start
+    player_report = None
+    if args.local_player:
+        from .playerproof import choose_local_action
+
+        action, player_report = choose_local_action(
+            machine, args.local_player, args.player_task, args.player_threads
+        )
     probe = None
     c_setup = time.perf_counter()
     if args.c_oracle:
@@ -367,6 +384,8 @@ def main():
             probe.close()
     if args.profile:
         report["tensor_profile"] = machine.backend.profile_stop()
+    if player_report is not None:
+        report["local_player"] = player_report
     report.update(
         {
             "succeeded": True,

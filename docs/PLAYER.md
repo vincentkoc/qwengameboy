@@ -114,3 +114,36 @@ generated tokens match the independent reference, and the complete 70,224-T
 frame matches both the C renderer and coordinate formula. CPU, phase and pixel
 hashes remain unchanged. This overlaps a separate checked boot run; it is
 functional evidence rather than a controlled speed comparison.
+
+## Checked private cartridge continuation
+
+The private cartridge runner can now obtain its action from the pinned local
+player and check the subsequent CPU and bus phases independently:
+
+```sh
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 uv run python -m qwengameboy.bootproof \
+  --manifest /private/path/provenance.json --name pokered.gbc \
+  --checkpoint checkpoints/dmg-1m-phased-ram.safetensors \
+  --resume /private/path/checked.safetensors \
+  --save-state /private/path/action-checked.safetensors \
+  --private-report /private/path/action-report.json \
+  --instructions 20000 --save-every 2048 --idle-cache \
+  --local-player checkpoints/qwen3.5-0.8b-player
+```
+
+The default task explicitly requests one A press for one frame. This is guided
+controller qualification, not autonomous strategy. `--player-task` changes the
+instruction; malformed model output rejects before applying buttons. The model
+receives only `observe()`'s text shade grid, completed-frame count, screen hash
+and held buttons. Its language context never receives CPU trace or hidden RAM.
+Language selection leaves the virtual CPU clock and tensor position unchanged.
+Load/choice costs, exact response and observation are recorded privately and
+separately from CPU execution. Learned and compiled weights remain separate;
+the optional fixed-point cache applies only to the standalone CPU circuit.
+
+The action is applied once. If its instruction budget expires, the checked
+snapshot retains the held button; continue to the report's absolute frame
+deadline without requesting or applying another action. Boundary controller and
+STOP wake inputs are independently checked. Controller-boundary, checked-action
+and boot regression: six tests, 10.49 s. The actual private commercial guided
+button-to-frame run is in progress; no outcome is claimed by this API gate.

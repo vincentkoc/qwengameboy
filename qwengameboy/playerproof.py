@@ -23,6 +23,42 @@ def verify_model(path):
             raise ValueError("smoke report requires the pinned public Qwen3.5-0.8B weights")
 
 
+def choose_local_action(machine, path, task, threads=4):
+    """Pinned, separate language context; the virtual machine stays frozen."""
+    import torch
+
+    if type(threads) is not int or threads < 1:
+        raise ValueError("positive language thread count required")
+    verify_model(path)
+    torch.set_num_threads(threads)
+    position = machine.backend.position, machine.host.cycle, len(machine.commits)
+    observation = observe(machine)
+    start = time.perf_counter()
+    player = LocalQwenPlayer(path, task=task)
+    load_seconds = time.perf_counter() - start
+    start = time.perf_counter()
+    action = player.choose(observation)
+    choose_seconds = time.perf_counter() - start
+    if position != (machine.backend.position, machine.host.cycle, len(machine.commits)):
+        raise AssertionError("language selection changed the compiled machine")
+    return action, {
+        "model": MODEL,
+        "revision": REVISION,
+        "weights_sha256": WEIGHTS_SHA256,
+        "license": "Apache-2.0",
+        "model_load_seconds": load_seconds,
+        "language_choose_seconds": choose_seconds,
+        "task": task,
+        "response": player.last_response,
+        "observation": observation,
+        "language_device": str(player.model.device),
+        "language_dtype": str(player.model.dtype),
+        "torch_threads": threads,
+        "pretrained_fusion": False,
+        "scope": "guided observable-text controller; no vision or autonomous strategy claim",
+    }
+
+
 def run(path, threads=4):
     import torch
 
