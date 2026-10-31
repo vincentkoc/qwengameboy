@@ -75,3 +75,12 @@ exercise the emitted CPU rather than distributing or claiming upstream ROMs.
 
 Window-Y latch research uses `Window.md` at the same pinned Pan Docs revision.
 The progressive implementation and raster/compiled fixtures are original.
+
+Owner-provided Red/Blue builds from pret/pokered revision
+`c9181e91388686b6e8618cf6bef58506d93214f8` are now used only as private validation
+inputs. The supplied manifest and independently checked ROM hashes remain in
+private state outside Git. No ROM/artwork/save/build output is copied here.
+`peanut_cartridge.c` is an original test-only adapter to the already pinned
+Peanut-GB header; it compiles without embedding cartridge bytes and never feeds
+CPU results to a production executor. Initial register values are a declared
+post-firmware test profile, not an included boot ROM or seeded logo.

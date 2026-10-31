@@ -25,6 +25,17 @@ class Bus:
     control: int = 0
     dmg_io: bool = False
 
+    def idle(self, cycles):
+        """Optional timing observer; ordinary semantic checks need no clock."""
+
+    def padding_read(self, address):
+        return self.read(address)
+
+    def acknowledge(self, value):
+        # IF acknowledgement is internal, including while DMA owns the bus.
+        self.accesses.append(("write", 0xFF0F, value & 255))
+        self.ram[0xFF0F] = value & 255
+
     @staticmethod
     def unused_io(a):
         return (
@@ -208,6 +219,7 @@ class CPU:
         return lo | self.fetch() << 8
 
     def push(self, v):
+        self.bus.idle(4)
         self.sp = (self.sp - 1) & 65535
         self.bus.write(self.sp, v >> 8)
         self.sp = (self.sp - 1) & 65535
@@ -269,7 +281,8 @@ class CPU:
         elif pending and self.ime:
             bit = (pending & -pending).bit_length() - 1
             self.ime, self.halted, self.halt_bug = False, False, False
-            self.bus.write(0xFF0F, self.bus.ram[0xFF0F] & ~(1 << bit))
+            self.bus.acknowledge(self.bus.ram[0xFF0F] & ~(1 << bit))
+            self.bus.idle(4)
             self.push(self.pc)
             self.pc, cycles, kind = 0x40 + bit * 8, 20, "interrupt"
         elif self.halted and not pending:
@@ -315,7 +328,8 @@ class CPU:
                     self.bus.write(addr + 1, self.sp >> 8)
                     return 20
                 if y == 2:
-                    self.fetch()  # STOP's padding byte; wake is a host joypad event.
+                    self.bus.padding_read(self.pc)
+                    self.pc = (self.pc + 1) & 65535
                     self.stopped = True
                     return 4
                 offset = self.fetch()
@@ -379,6 +393,7 @@ class CPU:
             return 4
         if z == 0:
             if y < 4:
+                self.bus.idle(4)
                 if self.cond(y):
                     self.pc = self.pop()
                     return 20

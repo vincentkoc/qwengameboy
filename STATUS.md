@@ -12,8 +12,8 @@ checkpoints, credentials or private receipts are committed.
 
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
-implemented and tested. Commercial Pokémon boot/battle/evolution/trade gates
-remain blocked on the owner's ROM/save. This is a staged DMG implementation,
+implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
+validation is active. Battle/evolution/trade acceptance has not yet run. This is a staged DMG implementation,
 not a hardware-completeness or commercial-compatibility claim.
 
 ## CPU and memory evidence
@@ -155,11 +155,24 @@ oscillator behavior and serial divider-phase alignment are unqualified. RTC,
 CGB and audio are unsupported. No idle skipping is implemented. The completed
 homebrew gates do not establish full hardware or commercial compatibility.
 
-M4 Pokémon boot/battle and M5 authentic evolution/trade require an owner-supplied
-lawful ROM and suitable save in an explicitly relevant private location. None
-was supplied in the project; no commercial ROM/assets were downloaded. Record
-ROM hash/version privately before comparing the same inputs against a reference.
-That is the next external acceptance gate. Independent CPU/compiler, capacity,
-peripheral/frame, asymmetric serial and pretrained homebrew gates above have
-continued despite its absence. Retain the owning checkout and ignored local
-proof checkpoints; no unrelated checkout, process or tmux pane was changed.
+Owner-provided verified 1 MiB Red and Blue builds are now available privately.
+Both hashes match the supplied provenance manifest; DMG/MBC3/32 KiB RAM headers
+match the compiled profile. No ROM, artwork, save or private receipt is in Git.
+The obsolete missing-ROM blocker is removed. Private bounded boot/reference
+validation is active from a declared post-firmware cartridge entry, with no
+boot firmware/logo assets seeded. It does not yet establish commercial boot,
+frame, battle or trade compatibility. Suitable prepared saves are not supplied.
+Retain the owning checkout and ignored local proof checkpoints; preserve other
+checkouts, processes and tmux panes.
+
+## Owner-cartridge validation started
+Both privately verified 1 MiB builds pass the first 64 emitted cartridge-entry
+instructions against the independent CPU and its bus timing checker. Each:
+684 T-cycles, 2,361 generated tokens, zero complete frames. Red setup/execution:
+24.857445 / 29.259406 s; Blue: 3.654760 / 28.846417 s. The first creates the
+reusable full-memory phased checkpoint; the second loads it. No complete boot,
+firmware, battle or title-screen claim. Initial state, private-only report rules
+and limits: `docs/BOOT_PROOF.md`. Separate pinned C comparison is next.
+
+The independent timing/private-input regression gate passes 31 tests in 76.58 s,
+including 501 legal base/CB paths and the existing C semantics oracle.

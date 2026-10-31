@@ -1,0 +1,223 @@
+"""Bounded private cartridge validation from a declared post-firmware state."""
+
+import argparse
+import hashlib
+import json
+import resource
+import time
+from pathlib import Path
+
+from . import checkpoint
+from . import core as k
+from .core_validate import compare, oracle
+from .machine import Machine
+from .phase_reference import PhaseBus
+from .sparse_weights import emit
+
+
+def post_firmware():
+    # Declared deterministic DMG entry. No boot firmware/logo/assets are seeded.
+    initial = {
+        k.PCLO: 0,
+        k.PCHI: 1,
+        k.A: 1,
+        k.F: 0xB0,
+        k.B: 0,
+        k.C: 0x13,
+        k.D: 0,
+        k.E: 0xD8,
+        k.H: 1,
+        k.L: 0x4D,
+        k.SPLO: 0xFE,
+        k.SPHI: 0xFF,
+        k.IF: 1,
+        k.IE: 0,
+    }
+    memory = {
+        0xFF00: 0xCF,
+        0xFF02: 0x7E,
+        0xFF04: 0xAB,
+        0xFF07: 0xF8,
+        0xFF10: 0x80,
+        0xFF11: 0xBF,
+        0xFF12: 0xF3,
+        0xFF14: 0xBF,
+        0xFF16: 0x3F,
+        0xFF19: 0xBF,
+        0xFF1A: 0x7F,
+        0xFF1B: 0xFF,
+        0xFF1C: 0x9F,
+        0xFF1E: 0xBF,
+        0xFF20: 0xFF,
+        0xFF23: 0xBF,
+        0xFF24: 0x77,
+        0xFF25: 0xF3,
+        0xFF26: 0xF1,
+        0xFF40: 0x91,
+        0xFF41: 0x86,
+        0xFF47: 0xFC,
+        0xFF48: 0xFF,
+        0xFF49: 0xFF,
+        0xFF50: 1,
+    }
+    return initial, memory
+
+
+def verified_input(manifest, name):
+    item = json.loads(Path(manifest).read_text())[name]
+    data = Path(item["path"]).read_bytes()
+    if len(data) != item["bytes"] or hashlib.sha1(data).hexdigest() != item["sha1"]:
+        raise ValueError("private cartridge does not match supplied provenance")
+    if data[0x147] != 0x13 or data[0x149] != 3 or len(data) != 32768 << data[0x148]:
+        raise ValueError("proof requires MBC3 without RTC, 32 KiB RAM and matching ROM capacity")
+    return data
+
+
+def validate(machine, data, instructions, progress=None, c_oracle=None):
+    initial, memory = post_firmware()
+    reference = oracle(data, initial, memory, mapper="mbc3", dmg_io=True)
+    old = reference.bus
+    bus = PhaseBus(data, "mbc3", dmg_io=True)
+    bus.ram, bus.eram = old.ram, old.eram
+    reference.bus = bus
+    for event, _ in machine.input_trace:
+        if event.address >= 0:
+            bus.ram[event.address] = event.value
+    start = time.perf_counter()
+    for n in range(instructions):
+        offset, cycle = len(machine.input_trace), machine.host.cycle
+        fields, _ = machine.instruction()
+        bus.begin(machine.input_trace[offset:], cycle)
+        compare(list(machine.commits[-1]), reference)
+        bus.finish(fields[k.CYCLES])
+        if c_oracle:
+            c_oracle.check(fields)
+        if progress and (n + 1) % 64 == 0:
+            progress(n + 1, time.perf_counter() - start)
+        if fields[k.STATUS] & 8:
+            break
+    trace = b"".join(t.to_bytes(2, "little") for r in machine.commits for t in r)
+    phases = b"".join(
+        c.to_bytes(8, "little") + t.to_bytes(2, "little") for c, t in machine.phase_tokens
+    )
+    return {
+        "execution_seconds": time.perf_counter() - start,
+        "instructions": len(machine.commits),
+        "cpu_record_tokens": len(trace) // 2,
+        "bus_phase_tokens": len(machine.phase_tokens),
+        "generated_tokens": len(trace) // 2 + len(machine.phase_tokens),
+        "input_tokens": sum(len(t) for _, t in machine.input_trace),
+        "t_cycles": machine.host.cycle,
+        "pc": reference.pc,
+        "trace_sha256": hashlib.sha256(trace).hexdigest(),
+        "phase_trace_sha256": hashlib.sha256(phases).hexdigest(),
+        "completed_frames": machine.host.completed_frames,
+        "frame_hashes": machine.host.frame_hashes,
+        "cpu_reference": "every commit; independent bus access timing, visible peripheral replay",
+        "firmware": "bypassed; declared post-firmware state, zero VRAM/WRAM, no seeded logo",
+        "ppu": "disclosed host; image/commercial compatibility not established",
+        "idle_skipping": False,
+        "independent_c_commits": c_oracle.checked if c_oracle else 0,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--name", required=True)
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--private-report", type=Path, required=True)
+    parser.add_argument("--instructions", type=int, default=64)
+    parser.add_argument(
+        "--c-oracle", action="store_true", help="also compare pinned independent C CPU/peripherals"
+    )
+    args = parser.parse_args()
+    if args.instructions <= 0:
+        parser.error("positive instruction budget required")
+    if args.private_report.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
+        parser.error("private cartridge receipts must be outside the repository")
+    data = verified_input(args.manifest, args.name)
+    start = time.perf_counter()
+    if args.checkpoint.exists():
+        weights = checkpoint.load(args.checkpoint)
+        c = checkpoint.descriptor(weights)
+    else:
+        c = k.compile_core(k.dmg_pages(), len(data), "mbc3", True, True, True, True, True, True)
+        weights = emit(c)
+        args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        checkpoint.save(weights, args.checkpoint)
+    if not c.tables.get("timed_writes") or not c.tables.get("dmg_io"):
+        raise ValueError("proof requires full emitted bus phases and DMG I/O")
+    initial, memory = post_firmware()
+    machine = Machine(c, weights, data, initial, memory, timing="reads")
+    machine.host.divider = 0xAB00
+    setup = time.perf_counter() - start
+    probe = None
+    c_setup = time.perf_counter()
+    if args.c_oracle:
+        from .cartridge_oracle import CartridgeOracle
+
+        probe = CartridgeOracle(data, memory)
+    c_setup = time.perf_counter() - c_setup
+    validation_start = time.perf_counter()
+    try:
+        report = validate(
+            machine,
+            data,
+            args.instructions,
+            lambda n, s: print(f"checked {n} instructions in {s:.3f}s", flush=True),
+            c_oracle=probe,
+        )
+    except (AssertionError, RuntimeError, ValueError) as error:
+        failure = {
+            "succeeded": False,
+            "error": str(error),
+            "error_type": type(error).__name__,
+            "attempted_commits": len(machine.commits),
+            "t_cycles": machine.host.cycle,
+            "setup_seconds": setup,
+            "c_reference_setup_seconds": c_setup,
+            "execution_seconds": time.perf_counter() - validation_start,
+            "independent_c_commits": probe.checked if probe else 0,
+            "rom_sha1": hashlib.sha1(data).hexdigest(),
+        }
+        args.private_report.parent.mkdir(parents=True, exist_ok=True)
+        args.private_report.write_text(json.dumps(failure, indent=2) + "\n")
+        args.private_report.chmod(0o600)
+        raise SystemExit("validation failed; exact comparison is in the private report") from None
+    finally:
+        if probe:
+            probe.close()
+    report.update(
+        {
+            "succeeded": True,
+            "setup_seconds": setup,
+            "c_reference_setup_seconds": c_setup,
+            "rom_sha1": hashlib.sha1(data).hexdigest(),
+            "rom_sha256": hashlib.sha256(data).hexdigest(),
+            "checkpoint_bytes": args.checkpoint.stat().st_size,
+            "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+        }
+    )
+    args.private_report.parent.mkdir(parents=True, exist_ok=True)
+    args.private_report.write_text(json.dumps(report, indent=2) + "\n")
+    args.private_report.chmod(0o600)
+    print(
+        json.dumps(
+            {
+                key: report[key]
+                for key in (
+                    "setup_seconds",
+                    "execution_seconds",
+                    "instructions",
+                    "generated_tokens",
+                    "t_cycles",
+                    "completed_frames",
+                )
+            }
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

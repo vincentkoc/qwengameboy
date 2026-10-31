@@ -52,3 +52,7 @@ independent references and an in-flight cable snapshot replay.
 
 The full-phase link also supports independently generated peer schedules, with
 394/468-instruction homebrew streams and mid-instruction cable disk replay.
+
+[Private cartridge-entry validation](docs/BOOT_PROOF.md) now checks owner-supplied
+Red/Blue inputs. ROM hashes and receipts remain outside Git; no complete boot
+or commercial compatibility result is claimed yet.

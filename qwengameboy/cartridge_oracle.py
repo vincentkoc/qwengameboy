@@ -1,0 +1,65 @@
+"""Test-only pinned C checker for explicitly provided private cartridges.
+
+It is not imported by any emitted-tensor backend or production Machine.
+"""
+
+import ctypes
+import subprocess
+import tempfile
+from pathlib import Path
+
+from . import core as k
+
+
+class CartridgeOracle:
+    def __init__(self, data, memory):
+        self.directory = tempfile.TemporaryDirectory(prefix="qgb-cartridge-oracle-")
+        library = Path(self.directory.name) / "probe.dylib"
+        source = Path(__file__).resolve().parents[1] / "tests/oracles/peanut_cartridge.c"
+        subprocess.run(
+            ["cc", "-O2", "-shared", "-fPIC", str(source), "-o", str(library)],
+            check=True,
+            capture_output=True,
+        )
+        self.library = ctypes.CDLL(str(library))
+        self.library.cartridge_create.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p]
+        self.library.cartridge_create.restype = ctypes.c_void_p
+        self.library.cartridge_step.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.library.cartridge_destroy.argtypes = [ctypes.c_void_p]
+        self.data = ctypes.create_string_buffer(data)
+        io = bytearray(256)
+        for address, value in memory.items():
+            if address >= 0xFF00:
+                io[address - 0xFF00] = value
+        io[15] = 1
+        self.context = self.library.cartridge_create(self.data, len(data), bytes(io))
+        if not self.context:
+            raise ValueError("independent C oracle rejected cartridge header")
+        self.checked = 0
+
+    def check(self, fields):
+        out = (ctypes.c_uint32 * 15)()
+        error = self.library.cartridge_step(self.context, out)
+        if error:
+            raise AssertionError(f"independent C cartridge error {error}")
+        expected = [fields[r] for r in (k.A, k.F, k.B, k.C, k.D, k.E, k.H, k.L)]
+        expected += [
+            fields[k.SPLO] + 256 * fields[k.SPHI],
+            fields[k.PCLO] + 256 * fields[k.PCHI],
+            fields[k.CYCLES],
+            fields[k.IF] & 31,
+            fields[k.IE] & 31,
+            fields[k.ROMBANK],
+            fields[k.RAMBANK],
+        ]
+        if list(out) != expected:
+            raise AssertionError(
+                f"C CPU/peripheral comparison differs at instruction {self.checked + 1}: {list(out)} != {expected}"
+            )
+        self.checked += 1
+
+    def close(self):
+        if self.context:
+            self.library.cartridge_destroy(self.context)
+            self.context = None
+        self.directory.cleanup()
