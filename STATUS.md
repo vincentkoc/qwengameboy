@@ -238,7 +238,12 @@ reference checks remain unchanged. Same private Red64: 12.899705 s, versus
 15.615839 s preceding, excluding setup. `docs/PERFORMANCE.md` separates costs.
 Native/cache/signed-zero/all-bf16 gate: 3 tests, 4.53 s. Continued Red128->512:
 384 new checked instructions in 71.388063 s; totals 18,489 generated tokens /
-5,464 T-cycles. Blue512 and stock-HF/phase/full-frame checks are still running.
+5,464 T-cycles. Blue512 also passes. Stock-HF/phase qualification passes five
+tests in 105.42 s, including 501 legal instruction paths. The independent
+actual full-frame proof passes in 100.07 s: 2,985 CPU instructions, 125,076
+generated tokens, 70,724 total T-cycles / 70,224 complete-frame interval;
+setup 3.229654 s and checked execution 94.695362 s. Exact CPU/phase/pixel hashes
+remain unchanged. These overlapping test times are not speed comparisons.
 No commercial frame/title/gameplay claim follows from these bounded segments.
 
 
@@ -259,3 +264,12 @@ schema-5 Red/Blue512 proofs remain historical evidence. Fresh commercial boot
 segments will use schema 6. Both old-profile builds passed 512 instructions /
 18,489 generated tokens / 5,464 T-cycles; Blue setup/execution 2.933628 /
 90.827571 s. No full commercial frame or title is claimed.
+
+## Checked boot progress retention
+Periodic private snapshots now preserve every requested fully checked interval;
+optional guest LCD-disable stopping executes the polling loop normally. Snapshot
+I/O is excluded from reported execution time. The original split/periodic-save/
+guest-stop fixtures pass in the combined private-boot/player/reference gate:
+9 tests, 19.72 s. A fresh schema-6 Red run is executing with 512-instruction
+saved intervals and every CPU commit and bus phase independently checked.
+No boot-to-title result is claimed while that run remains in progress.

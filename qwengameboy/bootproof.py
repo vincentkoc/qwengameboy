@@ -88,13 +88,24 @@ def new_reference(machine, data):
 
 
 def validate(
-    machine, data, instructions, progress=None, c_oracle=None, reference=None, save_path=None
+    machine,
+    data,
+    instructions,
+    progress=None,
+    c_oracle=None,
+    reference=None,
+    save_path=None,
+    save_every=0,
+    stop_on_lcd_off=False,
 ):
     if reference is None:
         reference = new_reference(machine, data)
     bus = reference.bus
     prefix, start_cycle = len(machine.commits), machine.host.cycle
     start = time.perf_counter()
+    save_seconds, last_saved = 0.0, None
+    stop_reason = "instruction_budget"
+    seen_lcd_on = bool(machine.host.mirror[0xFF40] & 128)
     for n in range(instructions):
         offset, cycle = len(machine.input_trace), machine.host.cycle
         fields, _ = machine.instruction()
@@ -103,11 +114,21 @@ def validate(
         bus.finish(fields[k.CYCLES])
         if c_oracle:
             c_oracle.check(fields)
+        if save_path and save_every and (n + 1) % save_every == 0:
+            io_start = time.perf_counter()
+            save_validated(machine, reference, data, save_path)
+            save_seconds += time.perf_counter() - io_start
+            last_saved = len(machine.commits)
         if progress and (n + 1) % 64 == 0:
             progress(n + 1, time.perf_counter() - start)
         if fields[k.STATUS] & 8:
+            stop_reason = "guest_stop"
             break
-    execution_seconds = time.perf_counter() - start
+        if stop_on_lcd_off and seen_lcd_on and not machine.host.mirror[0xFF40] & 128:
+            stop_reason = "guest_lcd_disabled"
+            break
+        seen_lcd_on |= bool(machine.host.mirror[0xFF40] & 128)
+    execution_seconds = time.perf_counter() - start - save_seconds
     trace = b"".join(t.to_bytes(2, "little") for r in machine.commits for t in r)
     phases = b"".join(
         c.to_bytes(8, "little") + t.to_bytes(2, "little") for c, t in machine.phase_tokens
@@ -116,6 +137,8 @@ def validate(
         "execution_seconds": execution_seconds,
         "resumed_from_instructions": prefix,
         "new_instructions": len(machine.commits) - prefix,
+        "stop_reason": stop_reason,
+        "lcd_enabled": bool(machine.host.mirror[0xFF40] & 128),
         "start_t_cycles": start_cycle,
         "instructions": len(machine.commits),
         "cpu_record_tokens": len(trace) // 2,
@@ -136,9 +159,12 @@ def validate(
     }
 
     if save_path:
-        start = time.perf_counter()
-        save_validated(machine, reference, data, save_path)
-        report["save_seconds"] = time.perf_counter() - start
+        if last_saved != len(machine.commits):
+            start = time.perf_counter()
+            save_validated(machine, reference, data, save_path)
+            save_seconds += time.perf_counter() - start
+        report["save_seconds"] = save_seconds
+        report["last_saved_commits"] = len(machine.commits)
     return report
 
 
@@ -157,7 +183,15 @@ def main():
     )
     parser.add_argument("--save-state", type=Path, help="private checked-boundary snapshot")
     parser.add_argument("--resume", type=Path, help="resume model and independent reference")
+    parser.add_argument(
+        "--save-every", type=int, default=0, help="checked instructions per private snapshot"
+    )
+    parser.add_argument(
+        "--stop-on-lcd-off", action="store_true", help="stop after a guest LCD-disable transition"
+    )
     args = parser.parse_args()
+    if args.save_every < 0 or args.save_every and not args.save_state:
+        parser.error("--save-every requires --save-state and a positive interval")
     if args.instructions <= 0:
         parser.error("positive instruction budget required")
     try:
@@ -211,6 +245,8 @@ def main():
             c_oracle=probe,
             reference=reference,
             save_path=args.save_state,
+            save_every=args.save_every,
+            stop_on_lcd_off=args.stop_on_lcd_off,
         )
     except (AssertionError, RuntimeError, ValueError) as error:
         failure = {
@@ -257,6 +293,7 @@ def main():
                     "execution_seconds",
                     "instructions",
                     "new_instructions",
+                    "stop_reason",
                     "generated_tokens",
                     "t_cycles",
                     "completed_frames",

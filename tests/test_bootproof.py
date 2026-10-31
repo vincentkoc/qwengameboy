@@ -168,3 +168,20 @@ def test_private_checked_snapshot_resumes_model_and_independent_reference(tmp_pa
         restore_validated(resumed, bytes(len(data)), path)
     with pytest.raises(ValueError, match="outside"):
         private_path(__file__)
+
+    # Reuse the coefficients with a second original cartridge: the guest, not
+    # the validator, disables the LCD. Save every two checked instructions.
+    from qwengameboy.bootproof import validate
+
+    lcd_data = bytearray(data)
+    lcd_data[0x150:0x155] = bytes([0x3E, 0, 0xE0, 0x40, 0x76])
+    lcd_data = bytes(lcd_data)
+    lcd = Machine(c, weights, lcd_data, initial, memory, timing="reads")
+    lcd.host.divider = 0xAB00
+    report = validate(lcd, lcd_data, 16, save_path=path, save_every=2, stop_on_lcd_off=True)
+    assert report["new_instructions"] == 4 and report["t_cycles"] == 40
+    assert report["stop_reason"] == "guest_lcd_disabled" and not report["lcd_enabled"]
+    assert report["last_saved_commits"] == 4 and report["save_seconds"] > 0
+    restored_lcd = Machine(c, weights, lcd_data, initial, memory, timing="reads")
+    independent = restore_validated(restored_lcd, lcd_data, path)
+    assert independent.cycles == 40 and not restored_lcd.host.mirror[0xFF40] & 128

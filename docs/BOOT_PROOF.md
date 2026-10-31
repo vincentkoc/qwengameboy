@@ -106,3 +106,11 @@ save: 3.335936 / 15.723074 / 0.191844 s. Resumed64: 4.344693 / 15.993140 /
 snapshot is 238,140,280 bytes. The scoped original-cartridge/provenance/C/
 snapshot gate passes 4 tests in 6.60 s. This is continuation evidence, not a
 commercial boot-to-title or gameplay claim.
+
+`--save-every 512 --save-state /private/path/checked.safetensors` preserves
+progress at each fully checked interval. A failed later segment leaves that
+boundary available. Reports separate total snapshot I/O from checked execution;
+progress messages include elapsed I/O. `--stop-on-lcd-off` stops after an actual
+guest instruction transitions the LCD from enabled to disabled. It does not
+skip the initial LY polling loop or supply CPU results. An original cartridge
+verifies periodic saves and the guest-driven stop at four instructions / 40 T.
