@@ -123,6 +123,42 @@ restore also pass (2 tests, 5.81 s). A pending generated record is neither
 recomputed nor retired early on restore. All production CPU datapath logic
 remains in the same emitted weights; the new scheduler only drives their ABI.
 
+## Beginning-of-M-cycle linked integration
+
+Both schedulers now follow the checkpoint's sampling profile. Shared `Machine`
+profile constants specify fetch edges and permitted generated read/write offsets.
+The host still follows actual emitted schedules and never decodes instructions.
+`PhasedPair` rejects mixed sampling profiles before forwarding either model;
+`PhasedLinkedMachines` schedules each peer's own fetch edge independently.
+
+Both end-of-M and start-of-M profiles pass matching and asymmetric serial
+exchange, in-flight disk replay, IRQ/stack service, timer/HALT wake, pending
+clock tails and failure recovery. The serial checkers now derive every access
+clock from the independent scalar CPU, rather than applying all peripheral
+feedback before the instruction. Two CLI profiles also serialize their
+coefficient metadata and execute a four-record / 147-token / 36-T original
+program in a fresh process, with full DMG address capacity and 32 KiB ROM.
+The combined run passes 24 tests in 783.24 s. A strengthened paired IRQ access
+checker passes both profiles separately (2, 28.73 s).
+
+Start-of-M matching streams retain 394/394 records and 4,196 common T-cycles;
+asymmetric streams retain 394/468 records and 4,212 T-cycles. Both receive
+69/96 after eight cable edges. Their first execution including setup/snapshot
+takes 68.309595 / 73.555475 s during concurrent functional/reference work;
+these are not isolated throughput comparisons. The asymmetric receiver's
+intermediate CPU trace changes with the sampling edge, as independently checked:
+`6f4349b39747c2a7946e3cf49a29f4e273fb10fe5eb1c9bb158fd7c826f97a26`.
+Exact replay comparisons are within each profile, not between different clocks.
+
+An additional mixed-profile probe sets the disclosed initial DIV phase so it
+changes at T=10. The two actual CPUs sample at T=8 and T=12 and store 0 and 1,
+respectively, matching independent access timing in both peer orientations.
+A disk snapshot taken inside the other CPU's instruction reproduces every
+numeric model-state bit, position, commit, phase token, input and host state.
+This qualifies selected mixed-profile scheduling, not a mixed-profile commercial
+serial session or an authentic Pokémon trade. Silicon serial divider phase and
+STOP oscillator behavior remain unqualified.
+
 ## Disconnected transfers
 
 A standalone `Machine` now advances an internal-clock serial transfer without

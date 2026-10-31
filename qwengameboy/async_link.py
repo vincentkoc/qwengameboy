@@ -20,8 +20,6 @@ class PhasedLinkedMachines:
         for m in (left, right):
             if m.timing != "reads" or not m.compiled.tables.get("timed_writes"):
                 raise ValueError("asynchronous phased link requires full emitted bus profiles")
-            if m.compiled.tables.get("bus_start"):
-                raise ValueError("start-of-M linked scheduling is not yet qualified")
             if m.pending_events is not None or m.decoder or m.read_elapsed:
                 raise ValueError("attach peers at complete instruction boundaries")
         self.machines = (left, right)
@@ -83,7 +81,7 @@ class PhasedLinkedMachines:
             self.inputs(i, bus=True)
             self.command(i, k.BOUNDARY)
             if m.phase_output(k.FETCH_STATE, (0, 1)):
-                self.schedule(i, "opcode", 4)
+                self.schedule(i, "opcode", m.fetch_edge)
             else:
                 state["stage"] = "prepare"
         elif stage in ("opcode", "operand", "high"):
@@ -96,19 +94,17 @@ class PhasedLinkedMachines:
             if stage == "opcode":
                 state["length"] = m.phase_output(k.FETCH_LENGTH, range(4))
             if stage == "opcode" and state["length"] >= 2:
-                self.schedule(i, "operand", 8)
+                self.schedule(i, "operand", m.fetch_edge + 4)
             elif stage == "operand" and state["length"] >= 3:
-                self.schedule(i, "high", 12)
+                self.schedule(i, "high", m.fetch_edge + 8)
             else:
                 state["stage"] = "prepare"
         elif stage == "prepare":
             self.command(i, k.PREPARE)
-            reads = [m.phase_output(f, (0, 8, 12, 16)) for f in (k.READ_TIME, k.READ2_TIME)]
+            reads = [m.phase_output(f, m.read_offsets) for f in (k.READ_TIME, k.READ2_TIME)]
             if reads[1] and (not reads[0] or reads[1] != reads[0] + 4):
                 raise RuntimeError("invalid asynchronous second read schedule")
-            writes = [
-                m.phase_output(f, (0, 8, 12, 16, 20, 24)) for f in (k.WRITE_TIME, k.WRITE2_TIME)
-            ]
+            writes = [m.phase_output(f, m.write_offsets) for f in (k.WRITE_TIME, k.WRITE2_TIME)]
             ack = m.backend.next_token
             if ack // 256 not in (k.PHASE_ACK, k.NO_ACK):
                 raise RuntimeError("invalid asynchronous IRQ acknowledge")

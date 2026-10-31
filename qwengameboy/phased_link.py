@@ -15,8 +15,8 @@ class PhasedPair:
         for m in (left, right):
             if m.timing != "reads" or not m.compiled.tables.get("timed_writes"):
                 raise ValueError("phased pair requires emitted fetch/read/write profiles")
-            if m.compiled.tables.get("bus_start"):
-                raise ValueError("start-of-M linked scheduling is not yet qualified")
+        if left.fetch_edge != right.fetch_edge:
+            raise ValueError("paired sampling profiles must match; use asynchronous scheduling")
         self.machines = (left, right)
         self.link = Link(left.host, right.host)
         self.failed = False
@@ -75,21 +75,22 @@ class PhasedPair:
                 m.inject([Event(m.host.cycle, -1, flags, "bus-control")])
         self.command(k.BOUNDARY)
         if self.outputs(k.FETCH_STATE, (0, 1), same=True)[0]:
-            self.phase(4, k.FETCH_OPCODE)
+            edge = self.machines[0].fetch_edge
+            self.phase(edge, k.FETCH_OPCODE)
             length = self.outputs(k.FETCH_LENGTH, range(4), same=True)[0]
             if length >= 2:
-                self.phase(8, k.FETCH_OPERAND)
+                self.phase(edge + 4, k.FETCH_OPERAND)
             if length >= 3:
-                self.phase(12, k.FETCH_HIGH)
+                self.phase(edge + 8, k.FETCH_HIGH)
         self.command(k.PREPARE)
         reads = [
-            self.outputs(family, (0, 8, 12, 16), same=True)[0]
+            self.outputs(family, self.machines[0].read_offsets, same=True)[0]
             for family in (k.READ_TIME, k.READ2_TIME)
         ]
         if reads[1] and (not reads[0] or reads[1] != reads[0] + 4):
             raise RuntimeError("invalid compiled paired second read")
         writes = [
-            self.outputs(family, (0, 8, 12, 16, 20, 24), same=True)[0]
+            self.outputs(family, self.machines[0].write_offsets, same=True)[0]
             for family in (k.WRITE_TIME, k.WRITE2_TIME)
         ]
         for m in self.machines:

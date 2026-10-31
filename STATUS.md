@@ -925,3 +925,32 @@ executor setup, ROM reset, seed and instrumented profiling are separate in
 The maintained kernel already passed the 13-test stock-HF/native/reference and
 full-frame qualification. Controlled measurement is complete; next work resumes
 the uninterrupted boot and qualifies the new bus profile in linked execution.
+
+
+## Linked sampling profiles and fresh-process proof
+The new sampling profile now works in both serial schedulers. Matching-schedule
+pairing requires equal profile edges; asynchronous pairing follows each peer's
+own fetch/read/write schedule. Mixed pairing is rejected by the former before
+either model advances. The common host clock relays bits and peripheral events;
+every CPU result still comes from actual emitted tensors.
+
+Twenty-four tests pass in 783.24 s across both profiles: matching/asymmetric
+serial exchange and in-flight disk replay, fetch lengths, IRQ/stack, timer/HALT,
+pending clock tails, failure recovery, mixed-profile DIV reads and serialized
+CLI execution. The two CLI probes use full DMG address capacity and 32 KiB ROM,
+not a new 1 MiB commercial proof. A stronger independent paired IRQ access
+checker additionally passes both profiles (2, 28.73 s). All linked CPU access
+clocks are checked independently. Mixed-profile replay compares every numeric
+model-state bit and position as well as transcripts and host state.
+
+New-profile serial results retain expected opposite bytes 69/96, eight edges,
+394/394 records at 4,196 T (matching) and 394/468 at 4,212 T (asymmetric).
+Different sampling profiles may have different intermediate CPU traces; exact
+replay is required within each profile. No commercial trade or silicon serial
+divider-phase claim follows. Details are in `docs/PHASED_LINK.md`.
+
+Controlled residual timing and the linked gate are complete. The uninterrupted
+commercial boot next resumes its original end-of-M checked state under the
+maintained sparse-residual kernel; it will not silently change bus profiles.
+Ordinary-input reference preparation has reached Mt. Moon's basement with the
+authentically levelled party, but no Kadabra or emitted trade is claimed.

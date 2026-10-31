@@ -8,18 +8,22 @@ from qwengameboy import checkpoint
 from qwengameboy import core as k
 from qwengameboy.async_link import PhasedLinkedMachines
 from qwengameboy.core_validate import compare, oracle
+from qwengameboy.idle_cache import same_state
 from qwengameboy.machine import Machine
+from qwengameboy.phase_reference import PhaseBus
+from qwengameboy.phased_link import PhasedPair
 from qwengameboy.sparse_weights import emit
 
 
-@pytest.fixture(scope="module")
-def compiled():
+@pytest.fixture(scope="module", params=[False, True], ids=("end-of-M", "start-of-M"))
+def compiled(request):
     c = k.compile_core(
         bus_control=True,
         timed_reads=True,
         timed_fetches=True,
         timed_writes=True,
         dmg_io=True,
+        bus_start=request.param,
     )
     return c, emit(c)
 
@@ -29,6 +33,11 @@ def checked_driver(scheduler, programs, initials=None, memories=None):
         oracle(p, initial, memory, dmg_io=True)
         for p, initial, memory in zip(programs, initials or [None, None], memories or [None, None])
     ]
+    for m, ref in zip(scheduler.machines, references):
+        old = ref.bus
+        bus = PhaseBus(old.rom, dmg_io=True, bus_start=m.compiled.tables.get("bus_start", False))
+        bus.__dict__.update(old.__dict__)
+        ref.bus = bus
     cursors = [0, 0]
     log = []
 
@@ -37,15 +46,9 @@ def checked_driver(scheduler, programs, initials=None, memories=None):
         for i, fields, _ in completed:
             m, ref = scheduler.machines[i], references[i]
             inputs = m.input_trace[cursors[i] :]
-            when = max(e.cycle for e, _ in inputs if e.address == -3)
-            ref.bus.control = m.bus_control
-            for event, _ in inputs:
-                if event.address >= 0 and event.cycle <= when:
-                    ref.bus.ram[event.address] = event.value
+            ref.bus.begin(inputs, ref.cycles)
             compare(list(m.commits[-1]), ref)
-            for event, _ in inputs:
-                if event.address >= 0:
-                    ref.bus.ram[event.address] = event.value
+            ref.bus.finish(fields[k.CYCLES])
             cursors[i] = len(m.input_trace)
             log.append((i, m.host.cycle, fields[k.PCLO], fields[k.PCHI]))
         return completed
@@ -64,7 +67,10 @@ def test_different_fetch_lengths_and_mid_instruction_snapshot(compiled, tmp_path
     step, refs, cursors, log = checked_driver(scheduler, programs)
     assert step()[0][0] == 1
     assert [m.host.cycle for m in machines] == [4, 4]
-    assert scheduler.states[0]["stage"] == "operand" and machines[0].read_elapsed == 4
+    if c.tables["bus_start"]:
+        assert scheduler.states[0]["stage"] == "end" and machines[0].pending_events is not None
+    else:
+        assert scheduler.states[0]["stage"] == "operand" and machines[0].read_elapsed == 4
     path = tmp_path / "async-instruction.safetensors"
     checkpoint.save_snapshot(scheduler.snapshot(), path)
     saved = copy.deepcopy((refs, cursors, log))
@@ -85,6 +91,56 @@ def test_different_fetch_lengths_and_mid_instruction_snapshot(compiled, tmp_path
     else:
         raise AssertionError("asynchronous fetch replay budget exceeded")
     for m, expected in zip(machines, wanted["machines"]):
+        assert m.commits == expected["commits"] and m.input_trace == expected["inputs"]
+        assert m.phase_tokens == expected["phase_tokens"] and m.host.snapshot() == expected["host"]
+
+
+def test_mixed_sampling_reads_div_edge_and_replays_complete_numeric_state(compiled, tmp_path):
+    c, w = compiled
+    other = k.compile_core(
+        bus_control=True,
+        timed_reads=True,
+        timed_fetches=True,
+        timed_writes=True,
+        dmg_io=True,
+        bus_start=not c.tables["bus_start"],
+    )
+    programs = [b"\xf0\x04\xea\x00\xc0\x10\0", b"\xf0\x04\0\xea\x00\xc0\x10\0"]
+    machines = [
+        Machine(c, w, programs[0], timing="reads"),
+        Machine(other, emit(other), programs[1], timing="reads"),
+    ]
+    for m in machines:
+        m.host.divider = 246  # DIV changes at T=10, between the two read edges.
+    positions = [m.backend.position for m in machines]
+    with pytest.raises(ValueError, match="sampling profiles must match"):
+        PhasedPair(*machines)
+    assert [m.backend.position for m in machines] == positions
+    scheduler = PhasedLinkedMachines(*machines)
+    step, refs, cursors, log = checked_driver(scheduler, programs)
+    step()
+    step()
+    assert machines[0].host.cycle == 16 and machines[0].pending_events is None
+    assert scheduler.states[0]["stage"] != "boundary"
+    path = tmp_path / "mixed-profile.safetensors"
+    checkpoint.save_snapshot(scheduler.snapshot(), path)
+    saved = copy.deepcopy((refs, cursors, log))
+
+    def finish():
+        for _ in range(10):
+            if not step():
+                return
+        raise AssertionError("mixed-profile fixture budget exceeded")
+
+    finish()
+    assert [m.host.mirror[0xC000] for m in machines] == [int(bool(m.fetch_edge)) for m in machines]
+    wanted = scheduler.snapshot()
+    numeric = [m.backend.snapshot() for m in machines]
+    scheduler.restore(checkpoint.load_snapshot(path))
+    refs[:], cursors[:], log[:] = copy.deepcopy(saved)
+    finish()
+    for m, expected, state in zip(machines, wanted["machines"], numeric):
+        assert same_state(state, m.backend) and m.backend.position == state["position"]
         assert m.commits == expected["commits"] and m.input_trace == expected["inputs"]
         assert m.phase_tokens == expected["phase_tokens"] and m.host.snapshot() == expected["host"]
 
@@ -183,6 +239,7 @@ def test_asymmetric_actual_serial_and_mid_instruction_cable_disk_replay(compiled
         assert m.phase_tokens == expected["phase_tokens"] and m.host.snapshot() == expected["host"]
     print(
         {
+            "bus_sampling": "start-of-M" if c.tables["bus_start"] else "end-of-M",
             "first_run_seconds_including_machine_setup_and_snapshot": first_seconds,
             "cable_edges": scheduler.link.edges,
             "total_t_cycles": machines[0].host.cycle,

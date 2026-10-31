@@ -147,9 +147,10 @@ pending-transfer disk replay fixtures also pass. In particular the rapid-toggle
 experiment now produces hardware BC=`FFD9`; the older profile's strict expected
 failure remains BC=`FFD8`. These observations qualify selected access edges,
 not all silicon T-phases or general hardware compatibility.
-The two link schedulers currently reject this new profile explicitly; their
-qualified end-of-M routes remain available. Linked start-of-M access scheduling
-is a separate next gate.
+Both link schedulers also support this profile with independently checked
+access clocks and disk replay. The matching-schedule driver requires the same
+sampling profile on both peers; the asynchronous driver follows each peer's
+own profile. Mixed-profile DIV-edge reads and full numeric replay pass separately.
 
 ```sh
 uv run python -m qwengameboy compile --bus-start --dmg-io \

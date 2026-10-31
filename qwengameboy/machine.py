@@ -33,6 +33,10 @@ class Machine:
         self.timing = timing
         self.bus_control = 0
         self.compiled = compiled
+        start = bool(compiled.tables.get("bus_start"))
+        self.fetch_edge = 0 if start else 4
+        self.read_offsets = (0, 4, 8, 12, 16) if start else (0, 8, 12, 16)
+        self.write_offsets = (0, 4, 8, 12, 16, 20, 24) if start else (0, 8, 12, 16, 20, 24)
         if backend is None:
             from .native_backend import NativeExecutor
 
@@ -297,10 +301,9 @@ class Machine:
             self.prepare_fetches()
         self.inject([Event(self.host.cycle, -3, k.PREPARE, "compiled-read-phase")])
         times = []
-        read_times = (0, 4, 8, 12, 16) if self.compiled.tables.get("bus_start") else (0, 8, 12, 16)
         for family in (k.READ_TIME, k.READ2_TIME):
             output = self.backend.next_token
-            if output // 256 != family or output % 256 not in read_times:
+            if output // 256 != family or output % 256 not in self.read_offsets:
                 raise RuntimeError("invalid compiled read schedule")
             self.phase_tokens.append((self.host.cycle, output))
             times.append(output % 256)
@@ -309,11 +312,8 @@ class Machine:
             raise RuntimeError("invalid compiled second read schedule")
         writes = []
         if self.compiled.tables.get("timed_writes"):
-            write_times = (0, 8, 12, 16, 20, 24)
-            if self.compiled.tables.get("bus_start"):
-                write_times = (0, 4, 8, 12, 16, 20, 24)
             for family in (k.WRITE_TIME, k.WRITE2_TIME):
-                writes.append(self.phase_output(family, write_times))
+                writes.append(self.phase_output(family, self.write_offsets))
             ack = self.backend.next_token
             if ack // 256 not in (k.PHASE_ACK, k.NO_ACK):
                 raise RuntimeError("invalid compiled early IRQ acknowledge")
@@ -372,7 +372,7 @@ class Machine:
         self.inject([Event(self.host.cycle, -3, k.BOUNDARY, "compiled-read-phase")])
         if not self.phase_output(k.FETCH_STATE, (0, 1)):
             return
-        edge = 0 if self.compiled.tables.get("bus_start") else 4
+        edge = self.fetch_edge
         self.read_phase(edge, k.FETCH_OPCODE)
         length = self.phase_output(k.FETCH_LENGTH, range(4))
         if length >= 2:
