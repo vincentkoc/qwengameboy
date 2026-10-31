@@ -98,6 +98,7 @@ def validate(
     save_every=0,
     stop_on_lcd_off=False,
     idle_cache=False,
+    loop_cache=False,
     stop_at_frame=None,
     initial_input_offset=None,
 ):
@@ -113,7 +114,11 @@ def validate(
     save_seconds, last_saved = 0.0, None
     stop_reason = "instruction_budget"
     seen_lcd_on = bool(machine.host.mirror[0xFF40] & 128)
-    if idle_cache:
+    if loop_cache:
+        from .periodic_cache import PeriodicCache
+
+        runner = PeriodicCache(machine).step
+    elif idle_cache:
         from .idle_cache import IdleCache
 
         runner = IdleCache(machine).step
@@ -188,6 +193,11 @@ def validate(
         "initial_condition": "resumed checked snapshot" if prefix else "caller-declared state",
         "ppu": "disclosed host; image/commercial compatibility not established",
         "idle_skipping": bool(machine.memoized_instructions),
+        "reuse_policy": "numeric_periods"
+        if loop_cache
+        else "fixed_point"
+        if idle_cache
+        else "none",
         "memoized_instructions": machine.memoized_instructions,
         "memoized_forward_tokens": machine.memoized_forwards,
         "actual_forward_tokens": machine.backend.position - machine.memoized_forwards,
@@ -254,6 +264,9 @@ def main():
     )
     parser.add_argument(
         "--idle-cache", action="store_true", help="opt-in bit-proved fixed-point memoization"
+    )
+    parser.add_argument(
+        "--loop-cache", action="store_true", help="opt-in bit-proved periods of up to eight records"
     )
     parser.add_argument(
         "--stop-at-frame",
@@ -360,6 +373,7 @@ def main():
             save_every=args.save_every,
             stop_on_lcd_off=args.stop_on_lcd_off,
             idle_cache=args.idle_cache,
+            loop_cache=args.loop_cache,
             **options,
         )
     except (AssertionError, RuntimeError, ValueError) as error:

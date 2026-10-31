@@ -9,7 +9,7 @@ an opcode, or selects a guest address. The ordinary no-cache runner remains
 available for comparison.
 
 Repeated generated PCs only nominate a candidate for this exact comparison.
-No opcode is inspected. Multi-instruction loops are not cached, and a candidate
+No opcode is inspected. `--idle-cache` does not cache multi-instruction loops, and a candidate
 whose numeric state has not settled always executes physically.
 
 Reuse is restricted to the standalone linear executor with its inert final
@@ -66,3 +66,50 @@ Use `--wait self_branch` for the separate original `JR -2` cartridge. It isolate
 three physical qualification records before the same steady-state comparison;
 each record is 12 T rather than the HALT workload's 4 T. Compare cached and
 uncached runs of the same program, not the two programs against each other.
+
+## Short numeric periods
+
+`--loop-cache` additionally permits periods of two to eight records. It is also
+off by default. Two repeated sequences of generated PCs nominate a period;
+another complete period executes physically. Every recurrent/history bit and
+the next token must return exactly to the starting state. A changing counter
+therefore rejects even when PCs repeat. Qualified periods retain only literal
+record/input/phase templates and changed uint32 bits, rather than one complete
+full-memory snapshot per intermediate record. Replaying those bits preserves
+the exact numeric state at every instruction boundary, including mid-period
+snapshot or interruption. There is no instruction decoder or CPU arithmetic.
+
+Every T-cycle still executes. Writes, enabled pending interrupts and external
+inputs prevent qualification. Peripheral events or transient access changes
+cancel reuse before the next physical instruction. Native projection and
+convolution caches are then invalidated lazily, retaining coefficient adjacency
+and profiling counters. These derived caches are not authoritative model state.
+The tensor arithmetic and compiled coefficients are unchanged.
+
+Six original polling-program cases compare every intermediate numeric state,
+CPU record and bus phase with physical inference and independent scalar execution:
+quiet, timer IRQ, fast timer, joypad IRQ, DMA and PPU. They include disk restore
+and genuine IRQ-driven loop exit. A fast timer prevents periodic reuse. An
+incrementing/wrapping counter also remains physical. Separate stock HF inference
+physically replays every token of eight records of a two-instruction loop; its
+unique greedy outputs match the cached/native trace. Qualification across focused
+runs: seven initial tests in 73.15 s, changing counter in 9.87 s, stock HF in
+228.86 s; three native-cache tests in 8.71 s.
+
+The actual full-memory 1 MiB polling fixture also agrees in every final model
+bit, complete host state and input/CPU/phase transcript: 41 records, 380 T,
+22 reused records / 879 reused forwards, 772 physical forwards versus 1,651.
+This initial functional qualification overlapped another test; its timings are
+not a controlled performance result. Reproduce a longer paired benchmark with:
+
+```sh
+uv run python -m qwengameboy.idle_benchmark \
+  --checkpoint checkpoints/dmg-1m-phased-ram.safetensors \
+  --wait poll --periodic --instructions 128 --repeat 2
+```
+
+The first nine physical records are reported separately from steady execution.
+Use `--loop-cache` on the private prepared/boot validator to opt in; reports
+identify `reuse_policy` and disclose reused versus actual forward counts. Cached
+proofs remain local and must qualify again after restore. These are bounded
+waiting-loop results, with no active-gameplay FPS claim.

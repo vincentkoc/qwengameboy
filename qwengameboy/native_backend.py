@@ -154,6 +154,18 @@ def matrix(m):
     )
 
 
+def convolution_support(layer, state):
+    return np.unique(
+        np.concatenate(
+            (
+                layer["maps"]["in_proj_qkv"].rows,
+                np.flatnonzero(np.any(state["history"].view(np.uint32) != 0, axis=1)),
+                np.flatnonzero(np.any(~np.isfinite(layer["conv"]), axis=1)),
+            )
+        )
+    ).astype(np.int32)
+
+
 class NativeExecutor(Executor):
     def __init__(self, weights):
         self.lib = library()
@@ -163,6 +175,8 @@ class NativeExecutor(Executor):
     def bind(self):
         self.c_layers = (Layer * len(self.layers))()
         self.references = []
+        self.convolutions = []
+        self.state_dirty = False
         names = (
             "in_proj_qkv",
             "in_proj_z",
@@ -180,23 +194,22 @@ class NativeExecutor(Executor):
             active = np.array(layer["active"], np.int32)
             # An absent projection row always yields +0. Its zero convolution
             # history stays zero for finite taps. Restore admits arbitrary history.
-            conv_active = np.unique(
-                np.concatenate(
-                    (
-                        layer["maps"]["in_proj_qkv"].rows,
-                        np.flatnonzero(np.any(state["history"].view(np.uint32) != 0, axis=1)),
-                        np.flatnonzero(np.any(~np.isfinite(layer["conv"]), axis=1)),
-                    )
-                )
-            ).astype(np.int32)
+            conv_active = convolution_support(layer, state)
             conv_cached = np.zeros(len(layer["conv"]), np.float32)
             conv_valid = np.zeros(len(layer["conv"]), np.uint8)
             conv_pending = np.empty(len(layer["conv"]), np.int32)
             conv_pending[: len(conv_active)] = conv_active
             conv_marked = np.zeros(len(layer["conv"]), np.uint8)
             conv_marked[conv_active] = 1
-            self.references.extend(
-                [pointers, active, conv_active, conv_cached, conv_valid, conv_pending, conv_marked]
+            self.references.extend([pointers, active])
+            self.convolutions.append(
+                {
+                    "active": conv_active,
+                    "cached": conv_cached,
+                    "valid": conv_valid,
+                    "pending": conv_pending,
+                    "marked": conv_marked,
+                }
             )
             self.c_layers[i] = Layer(
                 (Matrix * 8)(*[matrix(layer["maps"][n]) for n in names]),
@@ -237,6 +250,30 @@ class NativeExecutor(Executor):
         super().restore(snapshot)
         self.bind()
 
+    def numeric_state_changed(self):
+        """In-place numeric replay invalidates derived operator caches lazily."""
+        self.state_dirty = True
+
+    def invalidate_state_caches(self):
+        # Coefficients, adjacency and profiling counters stay intact. Rebuild
+        # only derived values and the support of possibly restored history.
+        self.model.head.valid = 0
+        for layer, state, native, conv in zip(
+            self.layers, self.state, self.c_layers, self.convolutions, strict=True
+        ):
+            for m in native.maps:
+                m.valid = 0
+            support = convolution_support(layer, state)
+            conv["active"] = support
+            conv["cached"].fill(0)
+            conv["valid"].fill(0)
+            conv["marked"].fill(0)
+            conv["marked"][support] = 1
+            conv["pending"][: len(support)] = support
+            native.conv_active = support.ctypes.data_as(I)
+            native.conv_count = native.conv_pending_count = len(support)
+        self.state_dirty = False
+
     def profile_start(self):
         for m in [self.head] + [m for l in self.layers for m in l["maps"].values()]:
             m.native_cache[3].fill(0)
@@ -276,6 +313,8 @@ class NativeExecutor(Executor):
     def forward(self, token):
         if not 0 <= token < len(self.embedding):
             raise ValueError("invalid model token")
+        if self.state_dirty:
+            self.invalidate_state_caches()
         result = self.lib.qgb_forward(c.byref(self.model), token)
         if result == -2:
             raise MemoryError("native tensor workspace allocation failed")

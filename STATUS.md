@@ -633,7 +633,7 @@ PCs only nominate candidates; no opcode is inspected. Every T-cycle of the
 proved duration still executes, and transient bus flags cancel reuse. A fast
 16-T timer deliberately prevents branch reuse; slower timer/IRQ, joypad, DMA,
 PPU and disk restore cases retain exact no-cache state and independent CPU/bus
-comparisons. Multi-instruction loops remain uncached.
+comparisons. At this checkpoint, multi-instruction loops remained uncached.
 
 Both waiting programs pass five-record stock-HF physical replay, without
 skipping HF inference. The complete qualification covers twelve differential
@@ -681,3 +681,24 @@ emitted homebrew also checks successful export, rejection of a failed transition
 and rejection of a changed trace hash without replacing the preceding PNG:
 two integration tests pass in 233.55 s. A separate actual post-evolution stats
 frame remains in progress; no visible commercial-frame result is claimed yet.
+
+## Exact short-period numeric reuse
+The new, optional `--loop-cache` qualifies two-to-eight-record periods through
+physical inference and complete recurrent/history/next-token equality. It replays
+literal numeric deltas and transcripts at each intermediate boundary; it computes
+no guest opcode result. Every peripheral T-cycle still runs. External events,
+access changes and restore invalidate reuse. Native operator caches are lazily
+invalidated before physical inference resumes; coefficients and tensor arithmetic
+are unchanged. `--idle-cache` retains its preceding single-record behavior and
+both options remain off by default.
+
+Six polling-program differentials cover every intermediate model bit and CPU/bus
+record under timer/joypad IRQ exit, DMA, PPU, quiet waits and a fast timer that
+prevents reuse. Initial tests: seven passed in 73.15 s; a changing/wrapping counter
+rejects false PC-only reuse in 9.87 s. Eight-record stock-HF physical replay
+passes in 228.86 s. Native numeric-cache/profile/restore checks: three in 8.71 s.
+
+The actual 1 MiB recurrent-memory poll also matches complete state and transcripts:
+41 records / 380 T, 22 reused records / 879 forwards, 772 actual forwards versus
+1,651. This first functional qualification overlaps the existing commercial-frame
+run; a controlled longer paired measurement remains next. See `docs/IDLE_CACHE.md`.

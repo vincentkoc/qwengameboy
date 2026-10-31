@@ -73,6 +73,7 @@ def main():
     parser.add_argument("--save-state", type=Path)
     parser.add_argument("--instructions", type=int, default=64)
     parser.add_argument("--idle-cache", action="store_true")
+    parser.add_argument("--loop-cache", action="store_true")
     parser.add_argument("--stop-at-frame", type=int)
     parser.add_argument("--save-every", type=int, default=0)
     args = parser.parse_args()
@@ -100,6 +101,7 @@ def main():
         save_path=args.save_state,
         save_every=args.save_every,
         idle_cache=args.idle_cache,
+        loop_cache=args.loop_cache,
         stop_at_frame=args.stop_at_frame,
         progress=lambda n, s: print(
             f"checked {n} prepared instructions in {s:.3f}s; T={machine.host.cycle}, "

@@ -48,3 +48,44 @@ def test_pruned_convolution_restores_unprojected_history_including_signed_zero()
         assert native.forward(token) == numpy.forward(token)
         for a, b in zip(numpy.state, native.state):
             assert np.array_equal(a["history"].view(np.uint32), b["history"].view(np.uint32))
+
+
+def test_in_place_numeric_replay_invalidates_derived_caches_without_losing_profile():
+    weights = emit(compile_spike())
+    replay, rebuilt = NativeExecutor(weights), NativeExecutor(weights)
+    replay.profile_start()
+    prompt = seed_tokens(HOME_BREW) + [STEP]
+    for token in prompt:
+        replay.forward(token)
+    saved = replay.snapshot()
+    for _ in range(31):
+        replay.forward(replay.next_token)
+    # Rewind numeric arrays in place, leaving cached projections/convolutions
+    # from the later state deliberately stale. Include previously absent rows.
+    for layer, state in zip(replay.layers, saved["state"], strict=True):
+        absent = np.setdiff1d(np.arange(len(layer["conv"])), layer["maps"]["in_proj_qkv"].rows)
+        state["history"][absent[0]] = [1, -0.0, -2, 3]
+        state["history"][absent[1]] = -0.0
+    rebuilt.restore(saved)
+    for target, source in zip(replay.state, saved["state"], strict=True):
+        np.copyto(target["history"], source["history"])
+        for h in target["recurrent"]:
+            np.copyto(target["recurrent"][h], source["recurrent"][h])
+    replay.position, replay.next_token = saved["position"], saved["next_token"]
+    replay.numeric_state_changed()
+    assert replay.state_dirty
+    for _ in range(8):
+        token = replay.next_token
+        assert replay.forward(token) == rebuilt.forward(token)
+        assert not replay.state_dirty
+        for a, b in zip(replay.state, rebuilt.state, strict=True):
+            assert np.array_equal(a["history"].view(np.uint32), b["history"].view(np.uint32))
+            for h in a["recurrent"]:
+                assert np.array_equal(
+                    a["recurrent"][h].view(np.uint32), b["recurrent"][h].view(np.uint32)
+                )
+    # Profiling is process-global; both physical executors contributed eight
+    # calls, and invalidation must retain the earlier physical-call counters.
+    profile = replay.profile_stop()
+    assert profile["forward_calls"] == len(prompt) + 31 + 16
+    assert next(m for m in profile["matrices"] if m["name"] == "head")["calls"] == len(prompt) + 39
