@@ -77,3 +77,22 @@ def test_original_cartridge_pinned_c_checker_matches_post_firmware_cpu():
         assert probe.checked == 4 and reference.bus.ram[0xC000] == 42
     finally:
         probe.close()
+
+
+def test_pinned_c_checker_samples_ly_before_instruction_clock_advance():
+    # Original cartridge: jump past header, 108 NOPs, LDH A,(LY).
+    data = bytearray(cartridge())
+    data[0x100:0x104] = bytes([0xC3, 0x50, 1, 0])
+    data[0x150:0x1C0] = bytes(108) + bytes([0xF0, 0x44, 0, 0])
+    _, memory = post_firmware()
+    probe = CartridgeOracle(bytes(data), memory)
+    try:
+        for _ in range(109):
+            probe.step()
+        assert probe.clock() == {"t_cycles": 448, "ly": 0, "dot": 448}
+        record = probe.step()
+        assert record[0] == 0  # C reads before crossing the line at T=456.
+        assert probe.clock() == {"t_cycles": 460, "ly": 1, "dot": 0}
+        # The adapter preserves upstream behavior: even 4 overshoot T are lost.
+    finally:
+        probe.close()

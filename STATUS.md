@@ -172,7 +172,23 @@ instructions against the independent CPU and its bus timing checker. Each:
 24.857445 / 29.259406 s; Blue: 3.654760 / 28.846417 s. The first creates the
 reusable full-memory phased checkpoint; the second loads it. No complete boot,
 firmware, battle or title-screen claim. Initial state, private-only report rules
-and limits: `docs/BOOT_PROOF.md`. Separate pinned C comparison is next.
+and limits: `docs/BOOT_PROOF.md`. The separate pinned C comparison agrees for 128 commits; qualification follows.
 
 The independent timing/private-input regression gate passes 31 tests in 76.58 s,
 including 501 legal base/CB paths and the existing C semantics oracle.
+
+
+## Independent cartridge checker qualification
+The longer private Red run matched the separate C CPU/peripherals for 128
+commits. Instruction 129 exposes its LY sampling limitation: C reads before
+instruction clock advancement and loses scanline overshoot. At T=1368 it still
+has LY=2/dot=448; at T=1380 it has LY=3/dot=0 but returns the earlier value 2.
+The emitted T=1380 read returns 3 and agrees with independently timed scalar
+execution. An original synthetic cartridge reproduces both C behaviors without
+commercial bytes. No vendor code was modified to manufacture agreement.
+The private failed 256-budget run records 129 commits / 1,380 T-cycles in
+52.060754 s, setup 3.795704 s and C setup 0.552085 s. Detailed failure stays private.
+The reference bus now also checks every generated read/fetch time, so unchanged
+read values cannot conceal a phase error. No complete commercial boot is claimed.
+The strengthened timing/C-qualification gate passes 7 tests in 74.52 s,
+including all 501 legal decode paths and rejection of a mistimed unchanged read.

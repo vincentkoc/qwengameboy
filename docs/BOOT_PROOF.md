@@ -5,8 +5,8 @@ its unchanged cartridge once into recurrent ROM, and compares every emitted CPU
 commit against the independent scalar reference. The new reference bus derives
 access timing from its own CPU access order and internal cycles. Only disclosed
 peripheral inputs are replayed; model register/load/ALU values never supply the
-reference result. Generated write phases must agree with independently derived
-write times. The checker is not imported by the tensor executor.
+reference result. Generated fetch, operand, data-read and write phases must agree with
+independently derived access times. The checker is not imported by the tensor executor.
 
 The declared post-firmware profile starts at PC=0100 with AF=01B0, BC=0013,
 DE=00D8, HL=014D, SP=FFFE, IME off, raw IF=1 and IE=0. DIV starts at AB00; LCDC=91,
@@ -50,7 +50,8 @@ generated tokens. No complete frame or boot-to-title is established.
 The first setup includes compiling, emitting and saving the reusable full-memory
 checkpoint; the second loads it. These are end-to-end validation wall times,
 not a Red-vs-Blue speed comparison or gameplay FPS. These first runs use the
-independent scalar CPU/bus checker; the separate C comparison is the next gate.
+independent scalar CPU/bus checker; the longer separate C comparison is
+qualified below.
 No idle skipping, host opcode execution or pretrained generation is used by
 the emitted execution path.
 
@@ -59,4 +60,15 @@ including all 501 legal base/CB decode cases through actual emitted phases,
 private-manifest tamper rejection, the synthetic C-cartridge adapter, scalar
 semantics and the existing pinned C instruction/ALU oracle. Internal IRQ ACK
 now explicitly bypasses external DMA denial in the independent reference.
-A longer owner-cartridge C comparison is running separately.
+A longer owner-cartridge comparison passes 128 commits against the independent
+C CPU and its own peripherals. Instruction 129 differs on an LY read: the C
+checker starts at T=1368 with LY=2/dot=448, reads 2, then advances to T=1380 with
+LY=3/dot=0. The emitted data-read phase is T=1380, after the T=1368 line boundary,
+and reads 3, matching the scalar CPU with its independently derived access time.
+The pinned C implementation samples I/O before advancing the instruction clock
+and discards scanline overshoot. An original synthetic cartridge reproduces
+both behaviors. The vendor header is unchanged. This is an oracle qualification,
+not a claim of full hardware compliance; comparisons are not forced to pass by
+copying model registers into either reference. Private failure detail is retained.
+The attempted 256-instruction run stopped after 129 commits / 1,380 T-cycles;
+setup/C-setup/execution were 3.795704 / 0.552085 / 52.060754 s.

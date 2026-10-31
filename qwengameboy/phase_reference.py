@@ -4,6 +4,7 @@ The scalar CPU supplies its own access order and internal cycles. This bus
 replays only disclosed peripheral inputs, not generated CPU register values.
 """
 
+from .core import FETCH_HIGH, FETCH_OPCODE, FETCH_OPERAND, SAMPLE, SAMPLE2
 from .reference import Bus
 
 
@@ -16,11 +17,20 @@ class PhaseBus(Bus):
         self.cursor = 0
         self.start = 0
         self.phase_accesses = []
+        self.read_times = []
+        self.read_cursor = 0
 
     def begin(self, inputs, cycle):
         if self.clock != cycle or self.cursor != len(self.inputs):
             raise AssertionError("reference clock/input cursor is not at its boundary")
         self.inputs = [e for e, _ in inputs]
+        self.read_times = [
+            e.cycle
+            for e in self.inputs
+            if e.address == -3
+            and e.value in (FETCH_OPCODE, FETCH_OPERAND, FETCH_HIGH, SAMPLE, SAMPLE2)
+        ]
+        self.read_cursor = 0
         self.cursor = 0
         self.start = cycle
         self.pending_idle = 0
@@ -63,6 +73,12 @@ class PhaseBus(Bus):
 
     def read(self, address):
         self.advance_access()
+        if (
+            self.read_cursor >= len(self.read_times)
+            or self.read_times[self.read_cursor] != self.clock
+        ):
+            raise AssertionError("generated read phase differs from independent CPU timing")
+        self.read_cursor += 1
         value = super().read(address)
         self.phase_accesses.append((self.clock - self.start, "read", address & 65535, value))
         return value
@@ -83,5 +99,7 @@ class PhaseBus(Bus):
         self.clock = target
         self.pending_idle = 0
         self.drain(target)
+        if self.read_cursor != len(self.read_times):
+            raise AssertionError("generated read phase has no independent CPU access")
         if self.cursor != len(self.inputs):
             raise AssertionError("unconsumed peripheral input after reference instruction")

@@ -4,6 +4,7 @@ from qwengameboy import core as k
 from qwengameboy.core_validate import compare, oracle
 from qwengameboy.machine import Machine
 from qwengameboy.native_backend import NativeExecutor
+from qwengameboy.peripherals import Event
 from qwengameboy.phase_reference import PhaseBus
 from qwengameboy.sparse_weights import emit
 
@@ -65,7 +66,7 @@ def test_independent_bus_clock_matches_all_documented_base_cb_paths():
 
 def test_phase_checker_rejects_missing_write_phase():
     reference = timed_oracle(bytes([0x77]), {k.H: 0xC0})
-    reference.bus.begin([], 0)
+    reference.bus.begin([(Event(4, -3, k.FETCH_OPCODE, "compiled-read-phase"), ())], 0)
     with pytest.raises(AssertionError, match="no matching generated phase"):
         reference.step()
 
@@ -76,3 +77,10 @@ def test_internal_irq_ack_ignores_external_dma_bus_denial():
     event = reference.step()
     assert event.kind == "interrupt" and reference.bus.ram[0xFF0F] == 0
     assert reference.pc == 0x50 and event.cycles == 20
+
+
+def test_phase_checker_rejects_read_time_even_when_value_is_unchanged():
+    reference = timed_oracle(bytes([0]))
+    reference.bus.begin([(Event(8, -3, k.FETCH_OPCODE, "compiled-read-phase"), ())], 0)
+    with pytest.raises(AssertionError, match="read phase differs"):
+        reference.step()

@@ -47,4 +47,8 @@ int cartridge_step(void *context,uint32_t *out){
     out[13]=g->selected_rom_bank;out[14]=g->cart_ram_bank;
     return p->error;
 }
+void cartridge_clock(void *context,uint32_t *out){
+    struct gb_s *g=&((struct cartridge_probe *)context)->gb;
+    out[0]=g->counter.rtc_count;out[1]=g->hram_io[IO_LY];out[2]=g->counter.lcd_count;
+}
 void cartridge_destroy(void *context){free(context);}

@@ -25,6 +25,7 @@ class CartridgeOracle:
         self.library.cartridge_create.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p]
         self.library.cartridge_create.restype = ctypes.c_void_p
         self.library.cartridge_step.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.library.cartridge_clock.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         self.library.cartridge_destroy.argtypes = [ctypes.c_void_p]
         self.data = ctypes.create_string_buffer(data)
         io = bytearray(256)
@@ -37,11 +38,20 @@ class CartridgeOracle:
             raise ValueError("independent C oracle rejected cartridge header")
         self.checked = 0
 
-    def check(self, fields):
+    def step(self):
         out = (ctypes.c_uint32 * 15)()
         error = self.library.cartridge_step(self.context, out)
         if error:
             raise AssertionError(f"independent C cartridge error {error}")
+        return list(out)
+
+    def clock(self):
+        out = (ctypes.c_uint32 * 3)()
+        self.library.cartridge_clock(self.context, out)
+        return dict(zip(("t_cycles", "ly", "dot"), out))
+
+    def check(self, fields):
+        out = self.step()
         expected = [fields[r] for r in (k.A, k.F, k.B, k.C, k.D, k.E, k.H, k.L)]
         expected += [
             fields[k.SPLO] + 256 * fields[k.SPHI],
@@ -54,7 +64,8 @@ class CartridgeOracle:
         ]
         if list(out) != expected:
             raise AssertionError(
-                f"C CPU/peripheral comparison differs at instruction {self.checked + 1}: {list(out)} != {expected}"
+                f"C CPU/peripheral comparison differs at instruction {self.checked + 1}: "
+                f"{list(out)} != {expected}; C clock {self.clock()}"
             )
         self.checked += 1
 
