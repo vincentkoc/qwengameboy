@@ -54,6 +54,7 @@ class Machine:
         self.memoized_instructions = 0
         self.memoized_forwards = 0
         self.inference_epoch = 0
+        self.halt_io = None
         self.mapper_fields = {
             r: (initial or {}).get(r, 1 if r == k.ROMBANK else 0)
             for r in (k.ROMBANK, k.RAMBANK, k.RAMENABLE)
@@ -135,7 +136,26 @@ class Machine:
         for t in tokens:
             self.backend.forward(t)
 
+    def enable_halt_io(self):
+        """Coalesce host-only DIV/STAT/LY/bus changes during generated HALT."""
+        if (
+            self.halt_io is not None
+            or self.timing != "reads"
+            or not self.compiled.tables.get("timed_fetches")
+            or self.pending_events is not None
+            or self.decoder
+            or self.read_elapsed
+        ):
+            raise ValueError("HALT IO requires a fresh complete phased boundary")
+        from .halt_io import HaltIO
+
+        self.halt_io = HaltIO(self)
+        if self.commits:
+            self.halt_io.active = bool(self.commits[-1][k.FIELDS.index(k.STATUS)] % 256 & 4)
+
     def inject(self, events):
+        if self.halt_io is not None:
+            events = self.halt_io.filter(events)
         for event in events:
             if event.address == -1:
                 inputs = [token(k.BUS, event.value)]
@@ -274,6 +294,8 @@ class Machine:
         self.sync_mapper(fields, writes)
         self.pending_events = start
         self.commits.append(tuple(record))
+        if self.halt_io is not None:
+            self.halt_io.committed(fields)
         self.decoder = []
         self.read_elapsed = 0
         self.phase_writes = []
@@ -404,8 +426,8 @@ class Machine:
         raise RuntimeError("instruction budget exhausted")
 
     def snapshot(self):
-        return {
-            "version": 4,
+        result = {
+            "version": 5 if self.halt_io is not None else 4,
             "timing": self.timing,
             "bus_control": self.bus_control,
             "cpu": self.backend.snapshot(),
@@ -424,10 +446,20 @@ class Machine:
             "memoized_instructions": self.memoized_instructions,
             "memoized_forwards": self.memoized_forwards,
         }
+        if self.halt_io is not None:
+            result["halt_io"] = self.halt_io.snapshot()
+        return result
 
     def restore(self, snapshot):
-        if snapshot["version"] != 4:
+        if snapshot["version"] not in (4, 5):
             raise ValueError("incompatible machine snapshot")
+        if (snapshot["version"] == 5) != ("halt_io" in snapshot):
+            raise ValueError("incompatible HALT IO snapshot version")
+        halt_io = None
+        if snapshot["version"] == 5:
+            from .halt_io import HaltIO
+
+            halt_io = HaltIO.from_snapshot(self, snapshot["halt_io"], snapshot["commits"])
         self.host.check_snapshot(snapshot["host"])
         self.inference_epoch += 1
         self.memoized_instructions = snapshot.get("memoized_instructions", 0)
@@ -447,6 +479,7 @@ class Machine:
         self.phase_writes = snapshot["phase_writes"].copy()
         self.phase_attempts = snapshot["phase_attempts"].copy()
         self.mapper_fields = snapshot["mapper_fields"].copy()
+        self.halt_io = halt_io
 
 
 class PairedMachines:

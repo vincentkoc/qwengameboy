@@ -1006,3 +1006,33 @@ All four complete states/traces agree. Idle-policy measured times are
 loading is 0.910063 s. This noisy zero-reuse screen establishes no replay
 benefit; retain the existing boot policy. Private receipt SHA-256:
 `499d52247416b79833787caa35f6ac261d7ce749f93dd9e672379fcdb4d883a3`.
+
+### Coalesced host IO delivery during generated HALT
+
+A separate default-off policy coalesces DIV/STAT/LY and bus restrictions while
+the emitted CPU reports HALT, then flushes before possible wake execution. It
+changes the disclosed host input-delivery contract, so eager and coalesced model
+bits/input streams are not compared for equality during HALT. All six bounded
+runs do match CPU records, bus-phase outputs, complete host/ERAM/mapper state,
+reference CPU, shared scheduling and ordinary action deadlines. The four
+coalesced physical/tape runs additionally agree in every numeric bit, position,
+next token and complete input/reference/controller state after warmup and
+measurement. Every completed record/access is independently checked.
+
+This repeats the same frozen full-memory paired program and 64 combined warmup /
+512 measured records. Setup, warmup, verification and loading are separate.
+
+| Trial / policy | Setup s | Warmup s | Measured wall s | Process CPU s | Physical / logical forwards |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 eager physical | 7.281264 | 3.691479 | 28.616146 | 26.867149 | 19,028 / 19,028 |
+| 0 coalesced physical | 5.339756 | 2.963339 | 26.535458 | 25.581576 | 18,944 / 18,944 |
+| 0 coalesced tape | 5.605936 | 0.438324 | 0.539760 | 0.524711 | 0 / 18,944 |
+| 1 coalesced tape | 5.903685 | 0.510017 | 0.600074 | 0.572428 | 0 / 18,944 |
+| 1 coalesced physical | 6.114553 | 3.934785 | 27.797122 | 26.812118 | 18,944 / 18,944 |
+| 1 eager physical | 6.159116 | 3.486688 | 28.862684 | 27.170046 | 19,028 / 19,028 |
+
+Physical qualification occurs during warmup; zero physical measured forwards
+means exact reuse of that proved cycle, not unqualified CPU execution. These are
+concurrent-run raw measurements, not a game FPS claim. CPU/phase hashes equal
+the preceding frozen wait. Private receipt SHA-256:
+`fa8c1d7491a9a9de454e7de3b38814b2f8c5bf5e2855daaed3ab85dadea41f93`.

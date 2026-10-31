@@ -221,3 +221,17 @@ def test_every_replayed_token_retains_exact_intermediate_numeric_state():
         machine.instruction()
         tape.end_record()
     assert calls > 500 and tape.closed_periods == 2 and tape.reused_forwards > 100
+
+
+def test_tape_late_attachment_inside_a_peer_record_remains_physical_until_capture(compiled):  # noqa: F811
+    c, weights = compiled
+    programs = [b"\x3e\x01\x76", b"\0\x76"]
+    slow, fast = [pair(c, weights, programs, [{}, {}], [{}, {}], False) for _ in range(2)]
+    assert slow.step() == fast.step()
+    equal(slow, fast)
+    assert any(s["stage"] != "boundary" for s in fast.scheduler.states)
+    fast.scheduler.enable_forward_tapes()
+    for _ in range(80):
+        assert slow.step() == fast.step()
+        equal(slow, fast)
+    assert all(t.closed_periods > 0 and t.reused_forwards > 0 for t in fast.scheduler.forward_tapes)

@@ -279,7 +279,7 @@ neither a new commercial frame nor a trade outcome.
 
 ## Opt-in literal forward tapes
 
-At complete shared boundaries, `link.enable_forward_tapes()` enables bounded
+At any healthy phase, `link.enable_forward_tapes()` enables bounded
 numeric-cycle qualification independently for each native tensor CPU. It never
 skips a host phase or T-cycle. Repeated complete generated records nominate a
 period; they do not prove one. An additional physical period must return every
@@ -305,3 +305,35 @@ sampling profiles, asymmetric partial records, disk restore, changed ordinary
 input, timer IRQ, actual cable IRQ and every intermediate numeric state. A small
 physical token sequence also matches unmodified stock HF. The bounded
 full-memory comparison and remaining performance limits are in PERFORMANCE.md.
+
+## Opt-in host IO delivery during emitted HALT
+
+`machine.enable_halt_io()` enables a distinct delivery contract at a complete
+phased boundary. A generated HALT status permits coalescing host DIV, STAT, LY
+and bus-control updates. The host still advances every timer, DMA, pixel and
+cable tick. Interrupt, serial, joypad and DMA-memory inputs keep ordinary delivery.
+Before a possible interrupt wake boundary or explicit wake input, queued values
+flush from the current host state. No CPU opcode, register update, address or
+result is computed by this policy. Weights still generate every CPU record;
+optional forward-tape reuse still requires full numeric closure.
+
+During HALT the numeric CPU mirror of those three host-owned IO registers may
+lag the live peripherals. This is deliberate and disclosed. Eager and coalesced
+input traces and numeric states therefore need not agree during that interval.
+The admission tests instead require identical CPU records, bus-phase outputs,
+complete host state and wake-time IO readback. Physical and replayed execution
+of the same coalesced input contract must agree in every numeric bit, token,
+position and trace. The independent scalar CPU/access checker remains active.
+
+Enabled machine snapshots use version 5 and retain the pending delivery set and
+active mode. Older runtimes reject that version. Default eager snapshots remain
+version 4; restoring one disables coalescing. Unknown pending addresses, Boolean
+counters, inconsistent active state and a forged legacy version reject before
+numeric restoration. This does not change PPU/timer/cable hardware fidelity.
+
+The private paired proof CLI exposes `--coalesce-halt-io` and `--forward-tape`.
+The first delivery-policy admission requires complete peer boundaries; version-5
+resumes retain it without repeating that flag. Forward tapes are rebuilt locally
+and can attach after an asymmetric partial-record restore. Reports distinguish
+session tape qualification/reuse, total memoized forwards and pending host IO.
+These flags do not establish a commercial boot, frame or trade gate by themselves.

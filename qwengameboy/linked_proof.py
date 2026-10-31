@@ -38,7 +38,7 @@ def save_private(driver, path, controller=None):
 
 def summary(driver):
     peers = []
-    for m, checked in zip(driver.scheduler.machines, driver.checked):
+    for index, (m, checked) in enumerate(zip(driver.scheduler.machines, driver.checked)):
         trace = hashlib.sha256()
         for record in m.commits[:checked]:
             for token in record:
@@ -57,6 +57,14 @@ def summary(driver):
                 "input_tokens": sum(len(t) for _, t in m.input_trace),
                 "actual_forward_tokens": m.backend.position - m.memoized_forwards,
                 "memoized_records": m.memoized_instructions,
+                "memoized_forward_tokens": m.memoized_forwards,
+                "halt_io_delivery": m.halt_io.snapshot() if m.halt_io is not None else None,
+                "session_forward_tape": {
+                    name: getattr(driver.scheduler.forward_tapes[index], name)
+                    for name in ("attempts", "closed_periods", "reused_forwards", "input_misses")
+                }
+                if driver.scheduler.forward_tapes is not None
+                else None,
                 "completed_host_frames": m.host.completed_frames,
             }
         )
@@ -81,6 +89,14 @@ def main():
     p.add_argument("--resume", type=Path)
     p.add_argument("--actions", type=Path)
     p.add_argument("--continue-actions", action="store_true")
+    p.add_argument(
+        "--forward-tape", action="store_true", help="opt-in proved per-token numeric replay"
+    )
+    p.add_argument(
+        "--coalesce-halt-io",
+        action="store_true",
+        help="opt-in host IO delivery during emitted HALT",
+    )
     p.add_argument("--private-report", type=Path, required=True)
     p.add_argument("--save-state", type=Path, required=True)
     p.add_argument("--records", type=int, default=512)
@@ -139,6 +155,14 @@ def main():
         if actions is not None
         else None
     )
+    if args.coalesce_halt_io:
+        for m, state in zip(machines, driver.scheduler.states):
+            if m.halt_io is None:
+                if state["stage"] != "boundary":
+                    p.error("first HALT IO admission requires complete peer boundaries")
+                m.enable_halt_io()
+    if args.forward_tape:
+        driver.scheduler.enable_forward_tapes()
     setup = time.perf_counter() - start
     prefix, start_cycle = driver.checked.copy(), machines[0].host.cycle
     start, saves, last_saved = time.perf_counter(), 0.0, None
@@ -179,6 +203,9 @@ def main():
                 "linked_validation.py",
                 "linked_actions.py",
                 "async_link.py",
+                "machine.py",
+                "halt_io.py",
+                "forward_tape.py",
                 "native_backend.py",
                 "tensor_kernel.c",
             )

@@ -1526,3 +1526,53 @@ It is not implemented or admitted by this checkpoint.
 Final retained-support qualification passes all sixteen tape cases, including
 stock HF, in 307.66 s. Native arithmetic and the additional admitted-row
 regression remain exact. This qualifies the opt-in paired optimization only.
+
+A default-off HALT delivery policy now coalesces only host DIV/STAT/LY and bus
+restrictions. Every CPU record still comes from weights or proved numeric replay;
+every peripheral/cable tick continues. Interrupt/serial/DMA-memory inputs remain
+immediate, with queued host IO flushed before possible wake execution. Eager
+and coalesced CPU/host/phase outputs agree; their IO input streams and numeric
+mirrors intentionally differ during HALT. Four timer/checkpoint cases pass in
+42.86 s; six joypad/serial/VBlank cases pass in 185.04 s across both sampling
+profiles. Pending delivery survives disk replay; enabled machine snapshots use
+version 5, while default eager snapshots retain version 4.
+
+Six full-memory frozen wait runs match CPU/host/scheduler outputs, and all four
+coalesced physical/replay runs match complete numeric and input/reference state.
+For the same 512 measured records, eager physical execution is 28.616146 /
+28.862684 s; coalesced physical 26.535458 / 27.797122 s; coalesced tape 0.539760 /
+0.600074 s. All 18,944 measured coalesced forwards reuse a cycle physically
+qualified during warmup. Loading/setup/warmup are separate in PERFORMANCE.md.
+These bounded concurrent measurements establish no commercial trade completion.
+
+The new original guest performs its tile drawing, WRAM initialization, HRAM DMA,
+OAM recurrent readback, LCD enable and HALT through actual weights. Both full
+70,224-T display intervals match every independent C/coordinate pixel, frame
+SHA-256 `66cf926a9839876b9d5f6d78856dc03da48cc5f6350651130480941328dc669c`.
+The two cases pass in 48.43 s. End-of-M: 18,214 checked records, 75,612 T,
+6.061267 s setup / 15.144036 s execution, 649,350 reused / 27,358 physical
+forwards. Start-of-M: 18,213 records, 75,608 T, 5.499845 / 17.264562 s,
+649,313 reused / 27,358 physical forwards. Both guest-read transferred OAM byte
+16 back into recurrent WRAM. The C renderer uses a larger explicit test budget
+for HALT and remains a pixel oracle, not the PPU edge-timing oracle. Stock-HF
+wake qualification is still running; long commercial budgets remain untouched.
+
+Stock HF now passes the coalesced HALT/wake/IO-readback sequence (one case,
+239.01 s), with exact physical/tape state and scalar access checking. Six
+checked-pair/schema regressions pass in 26.59 s; three default checkpoint/boot
+restores pass in 19.00 s. Two late tape-attachment cases pass in 19.98 s: an
+asymmetric peer may already be inside a record; qualification starts at its
+next boundary. The paired CLI exposes `--coalesce-halt-io` and `--forward-tape`,
+records delivery state and reuse counters, and pins all involved runtime sources.
+First coalescing admission requires complete peer boundaries; saved version-5
+pending delivery then persists automatically on resume.
+
+The private actual full-memory CLI executes two bounded 128-combined-record
+budgets, reaching 6,560 then 6,624 checked records per peer / 56,464 then 56,720 T.
+Each session physically requalifies a cycle and reuses 2,257 forwards per peer;
+no cable edge or new commercial gate occurs. First setup/execution/snapshots:
+7.240326 / 0.541013 / 1.930098 s; disk continuation:
+7.912661 / 0.525112 / 2.152708 s. The held ordinary A input, original deadline and
+queued DIV/STAT/LY/bus values survive without reapplying the action. The active
+legacy commercial budgets continue; their next safe continuation can use this
+qualified route. No uninterrupted boot-image or compiled trade is claimed.

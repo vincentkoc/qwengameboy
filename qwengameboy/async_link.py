@@ -40,13 +40,9 @@ class PhasedLinkedMachines:
         ]
 
     def enable_forward_tapes(self, **bounds):
-        """Opt in at a common complete boundary; tapes are never serialized."""
-        if (
-            self.failed
-            or self.forward_tapes is not None
-            or any(s["stage"] != "boundary" for s in self.states)
-        ):
-            raise ValueError("forward tapes require healthy complete boundaries")
+        """Opt in at any healthy phase; capture starts at each next boundary."""
+        if self.failed or self.forward_tapes is not None:
+            raise ValueError("forward tapes require a healthy unwrapped scheduler")
         from .forward_tape import ForwardTape
 
         tapes = []
