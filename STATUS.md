@@ -1502,3 +1502,27 @@ in 22.74 s. A separate 512-record instrumented paired screen identifies
 physical forwards (4.057490 s total wall time). These nested diagnostic times
 are not a second throughput comparison. Reducing safe invalidation cost is the
 next performance gate; complete numeric comparisons remain mandatory.
+
+The next replay optimization retains the binding's conservatively admitted
+convolution rows. External mutation still scans; scans retain old rows because
+a valid older journal may restore their nonzero history. The new regression
+covers both shifted-out history and a pending external mutation; it passes in
+2.85 s. Fifteen native/journal/arithmetic cases pass in 11.72 s before that new
+case. Four alternating full-memory paired runs remain exact: original full-scan
+invalidation takes 4.110146 / 4.309659 s, retained rows 3.059900 / 2.832889 s for
+the same 512 records / 19,028 forwards / 17,464 reuses. Setup and warmup are
+separate in PERFORMANCE.md. Whole asynchronous/HF qualification and a distinct
+uninterrupted boot screen continue before enabling this policy in long jobs.
+
+The separate frozen uninterrupted-boot screen matches all four complete states
+and traces but has zero nominations/reuses across 128 measured records / 5,038
+forwards. It establishes no tape benefit; that active run retains its existing
+policy. The paired held-input wait, by contrast, is dominated by generated HALT
+records interrupted by PPU/DIV input traffic. The next candidate is explicitly
+coalescing unobservable host-only IO changes during emitted HALT, with all
+interrupts/cable/PPU ticks retained and a complete flush before wake execution.
+It is not implemented or admitted by this checkpoint.
+
+Final retained-support qualification passes all sixteen tape cases, including
+stock HF, in 307.66 s. Native arithmetic and the additional admitted-row
+regression remain exact. This qualifies the opt-in paired optimization only.

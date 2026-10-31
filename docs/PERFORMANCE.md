@@ -961,3 +961,48 @@ Private measured receipt SHA-256:
 `e6a917c8afeb8aca93884335602b4fa3fe589a004963a2f4cbb7e224d9d9e3da`.
 The receipt pins the exact runtime source hashes; source and commercial inputs
 remain outside Git. No commercial trade gate follows from this wait benchmark.
+
+### Retaining admitted convolution support during literal replay
+
+A diagnostic 512-record tape run spent 1.287436 s in twenty derived-cache
+invalidations, with 2.097048 s inside 1,564 physical forwards and 4.057490 s
+wall time. The nested method measurements overlap and are diagnostic only.
+
+Journal writes target only numeric cells physically visited by that executor
+binding. Its admitted convolution rows can therefore be retained during replay.
+Arbitrary external numeric mutation still scans history. Such scans union new
+rows with previously admitted rows, since a still-valid older journal can make
+a row nonzero after its history had shifted out. Rebind/restore starts a fresh
+admission set and expires all old journals. Projections, convolution values and
+key/query support are still invalidated before physical inference.
+
+The same frozen full-memory paired wait compares the three original invalidation
+methods from commit `21600891be2395f90edcd530ed15e7ce133ed7ef` against retained
+support. Four alternating runs again match every numeric bit and complete
+host/controller/reference, input/CPU/phase and scheduler state after 64 warmup
+and 512 measured combined records. Every measured row has 19,028 logical
+forwards, of which 17,464 replay and 1,564 execute physically.
+
+| Trial / invalidation | Setup s | Warmup s | Measured wall s | Process CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| 0 full scan | 5.234226 | 2.072461 | 4.110146 | 4.103238 |
+| 0 retained rows | 4.841874 | 2.090239 | 3.059900 | 2.935598 |
+| 1 retained rows | 4.605218 | 2.671269 | 2.832889 | 2.802146 |
+| 1 full scan | 4.766396 | 2.194211 | 4.309659 | 4.256673 |
+
+These are separate concurrent-run measurements; do not compound their ratios
+with previous experiments. File loading, setup, warmup and full-state comparison
+are outside measured execution. No guest frame rate or trade completion follows.
+
+Support-retention private receipt SHA-256:
+`c66cd7b51df1fea9e7125effd3ab5936bf40fe9e713875932cd3439571a6a4a2`.
+
+The distinct uninterrupted-boot screen has no reusable period: 16 warmup and
+128 measured records / 5,038 physical forwards, with zero nominations or reuses.
+All four complete states/traces agree. Idle-policy measured times are
+6.555964 / 6.395242 s; tape times 6.318964 / 6.237450 s. Setup is
+18.658483 / 17.437231 s versus 19.241267 / 18.187712 s; warmup is
+0.805226 / 0.798387 s versus 0.939394 / 0.933169 s. Shared weight/ROM
+loading is 0.910063 s. This noisy zero-reuse screen establishes no replay
+benefit; retain the existing boot policy. Private receipt SHA-256:
+`499d52247416b79833787caa35f6ac261d7ce749f93dd9e672379fcdb4d883a3`.

@@ -113,3 +113,40 @@ def test_journal_covers_dense_delta_update_and_decay_without_cpu_assumptions():
     rewind_arrays(recorded, before)
     recorded.replay_numeric_writes(writes)
     assert same_state(after, recorded)
+
+
+def test_journal_retains_admitted_history_rows_after_their_values_shift_out():
+    weights = emit(compile_spike())
+    native = NativeExecutor(weights)
+    layer, state = native.layers[0], native.state[0]
+    absent = np.setdiff1d(np.arange(len(layer["conv"])), layer["maps"]["in_proj_qkv"].rows)
+    row = int(absent[0])
+    state["history"][row] = [1, -0.0, 2, 3]
+    native.restore(native.snapshot())
+    token = seed_tokens(HOME_BREW)[0]
+    _, writes = native.capture_forward(token)
+    assert writes is not None
+    for _ in range(5):
+        native.forward(token)
+    assert not np.any(native.state[0]["history"][row].view(np.uint32))
+    native.numeric_state_changed()
+    native.forward(token)  # Full invalidation must retain previously admitted rows.
+    assert row in native.convolutions[0]["active"]
+    native.replay_numeric_writes(writes)
+    assert np.any(native.state[0]["history"][row].view(np.uint32))
+    assert not native.support_dirty
+    rebuilt = NativeExecutor(weights)
+    rebuilt.restore(native.snapshot())
+    assert native.forward(token) == rebuilt.forward(token)
+    assert same_state(rebuilt.snapshot(), native)
+
+    # A pending arbitrary mutation must still scan, even if a journal follows.
+    new_row = int(absent[1])
+    native.state[0]["history"][new_row] = [3, 2, 1, -0.0]
+    native.numeric_state_changed()
+    native.replay_numeric_writes(writes)
+    assert native.support_dirty
+    rebuilt.restore(native.snapshot())
+    assert native.forward(token) == rebuilt.forward(token)
+    assert same_state(rebuilt.snapshot(), native)
+    assert new_row in native.convolutions[0]["active"]

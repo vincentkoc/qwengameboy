@@ -266,6 +266,7 @@ class NativeExecutor(Executor):
         self.references = []
         self.convolutions = []
         self.state_dirty = False
+        self.support_dirty = False
         names = (
             "in_proj_qkv",
             "in_proj_z",
@@ -391,7 +392,11 @@ class NativeExecutor(Executor):
             writes.values.ctypes.data_as(c.POINTER(c.c_uint32)),
             len(writes.values),
         )
-        self.numeric_state_changed()
+        # Physical journals write only rows admitted by this binding's native
+        # convolution support. Keep that conservative support across replay;
+        # external numeric mutations still demand a complete history scan.
+        self.numeric_epoch += 1
+        self.state_dirty = True
 
     def reset(self):
         super().reset()
@@ -433,6 +438,7 @@ class NativeExecutor(Executor):
         """In-place numeric replay invalidates derived operator caches lazily."""
         self.numeric_epoch += 1
         self.state_dirty = True
+        self.support_dirty = True
 
     def invalidate_state_caches(self):
         # Coefficients, adjacency and profiling counters stay intact. Rebuild
@@ -446,8 +452,12 @@ class NativeExecutor(Executor):
             # Rewind can remove the last unprojected history row in a head.
             # That head then has no pending convolution to invalidate it.
             c.memset(native.support, 0, c.sizeof(Support) * self.nk)
-            support = convolution_support(layer, state)
-            conv["active"] = support
+            support = conv["active"]
+            if self.support_dirty:
+                # Never forget an admitted row: an older journal from this
+                # binding may make its history nonzero again after replay.
+                support = np.union1d(support, convolution_support(layer, state)).astype(np.int32)
+                conv["active"] = support
             conv["cached"].fill(0)
             conv["valid"].fill(0)
             conv["marked"].fill(0)
@@ -455,7 +465,7 @@ class NativeExecutor(Executor):
             conv["pending"][: len(support)] = support
             native.conv_active = support.ctypes.data_as(I)
             native.conv_count = native.conv_pending_count = len(support)
-        self.state_dirty = False
+        self.state_dirty = self.support_dirty = False
 
     def profile_start(self):
         for m in [self.head] + [m for l in self.layers for m in l["maps"].values()]:
