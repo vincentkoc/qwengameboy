@@ -15,7 +15,7 @@ The independently recorded expectations come from
 [DIV-triggered increments](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tim01_div_trigger.s),
 and [rapid timer toggling](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/rapid_toggle.s).
 
-## DMA corrections
+## Legacy DMA corrections
 
 The previous host implementation immediately replaced a DMA transfer on FF46
 write. This was wrong: the first machine cycle remains accessible on a fresh
@@ -124,3 +124,48 @@ edge observations remain the separately pinned hardware fixtures above.
 ```sh
 uv run pytest tests/test_dma_frame.py -q -s
 ```
+
+## Independent raw-OAM timing profile
+
+`Machine(..., timing="reads", dma_timing="dmg")` opts into a separately
+qualified data pipeline. It requires emitted write phases and a reset entry;
+prepared RAM/host-clock adapters reject rather than guessing an in-flight DMA
+state. The default is still `legacy`, including existing commercial proofs.
+
+The new profile copies byte zero at FF46+8 T and byte 159 at +644 T. Its bus
+remains occupied for four further T, preserving the independently specified
++644 blocked / +648 accessible guest-read observations. A restart cancels old
+data copies immediately, preserves an already occupied bus during warmup, and
+starts the replacement data at +8 T. Snapshot schema 11 stores the selected
+profile, pending restart latch and final bus tail. Prior v6–v10 snapshots migrate
+to legacy DMA; ambiguous or malformed pipeline states reject before mutation.
+
+`tests/test_sameboy_dma.py` supplies two original valid cartridges. Ordinary
+guest instructions fill two WRAM pages, copy an HRAM routine and execute fresh
+or restarted DMA. HALT occurs only after transfer completion. A test-only pinned
+SameBoy observer returns unblocked raw OAM/cursors without advancing clocks or
+performing CPU reads. Every actual instruction still independently checks its
+CPU result/access schedule; the reference clock equals twice host T throughout.
+No raw reference bytes become CPU or peripheral inputs.
+
+| Start-of-M guest | Records / T | Active independent samples | Raw OAM mismatches | Setup / execution s |
+|---|---|---:|---:|---|
+| Fresh DMA | 765 / 6,148 | 81 | 0 | 3.061916 / 11.445423 |
+| Restart | 796 / 6,372 | 90 | 0 | 2.872225 / 12.285593 |
+
+Both pending-transfer/restart disk replays preserve complete numeric state,
+next token, position, host and CPU/access/input histories. CPU hashes are
+`4226d4316f3936747d6318c037aae9b8ccf0eb6c7ae0c35c83e107d979cc0195`
+and `ad6a94fefab85101c7974bd4f4a4ce7917d082f3dad7a4b69023fa6ebeead169`.
+Start-of-M phase hashes are
+`746cbae019b9e9a4f0866d092f6ea33ad216c4f59c344dbfaa73e9c0080cf8b8`
+and `9a4d50e9c875f2703b6dc2bc5ff7b60ddb45e9c6df3eed27e1085649d81ae066`.
+
+The new profile's end-of-M samples remain four T late (80/88 mismatched
+boundaries). Legacy fresh end/start has 81/80 mismatches; restart has 90/88.
+These six cases check exact known mismatch counts before explicitly xfail-ing;
+CPU/access/final-byte/replay errors still fail. The independent ten-case
+selection reports four passes and six expected failures in 127.55 s. Forty-nine
+DMA hardware/source/replay and host regressions pass in 122.00 s; eight strengthened
+schema/profile cases pass in 0.31 s. These are concurrent functional timings.
+This is not a halted-DMA, OAM-corruption, collision-pixel or sub-T proof.

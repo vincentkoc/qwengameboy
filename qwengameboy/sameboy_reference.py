@@ -110,6 +110,8 @@ def library(root):
             lib.qgb_sameboy_step.restype = c.c_uint
             for name in ("connect", "stats", "memory", "pixels"):
                 getattr(lib, "qgb_sameboy_" + name).argtypes = [c.c_void_p] * 2
+            lib.qgb_sameboy_dma.argtypes = [c.c_void_p] * 3
+            lib.qgb_sameboy_dma.restype = None
             lib.qgb_sameboy_buttons.argtypes = [c.c_void_p, c.c_uint8]
             lib.qgb_sameboy_destroy.argtypes = [c.c_void_p]
             lib.qgb_sameboy_halted_ppu_trace.argtypes = [c.c_void_p, c.c_uint, c.c_void_p]
@@ -231,6 +233,18 @@ class SameBoyReference:
         if self.lib.qgb_sameboy_halted_ppu_trace(self.context, t_cycles, out):
             raise ValueError("peripheral trace requires genuine guest HALT with IE=0")
         return [tuple(out[i * 4 : i * 4 + 4]) for i in range(t_cycles)]
+
+    def dma_state(self):
+        """Test-only raw OAM/cursors; observe without CPU bus blocking or clocks."""
+        self.check_open()
+        state, oam = (c.c_uint16 * 3)(), (c.c_uint8 * 160)()
+        self.lib.qgb_sameboy_dma(self.context, state, oam)
+        return {
+            "source_cursor": int(state[0]),
+            "destination_cursor": int(state[1]),
+            "active": bool(state[2]),
+            "oam": bytes(oam),
+        }
 
     def halted_serial_trace(self, m_cycles):
         """Test-only SB/SC/IF/divider/clock/count samples at four-T boundaries.

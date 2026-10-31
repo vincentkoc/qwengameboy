@@ -292,3 +292,24 @@ Phase SHA-256:
 `a88fbb68c51785c4394b1da19392fa074ddb36265f4c512a3af6fbf6b3f17f5f`.
 This qualifies stable object compositing/selection; dynamic FIFO edges, OAM
 corruption and DMA collision pixels remain outside this proof.
+
+## Separate DMA data-pipeline profile
+
+The original independent DMA cartridge also runs with `dma_timing="dmg"` in
+both emitted sampling profiles. All CPU/access checks, guest DMA readback and
+23,040 SameBoy/formula pixels agree. The CPU and phase hashes are unchanged from
+the legacy-profile cartridge above, as is frame hash
+`66cf926a9839876b9d5f6d78856dc03da48cc5f6350651130480941328dc669c`.
+The full-frame display interval remains exactly 70,224 T.
+
+| Sampling | Setup / execution s | Checked records / T | Actual / reused forwards |
+|---|---|---|---|
+| End of M | 6.051257 / 12.711501 | 18,219 / 75,660 | 27,347 / 649,350 |
+| Start of M | 5.450992 / 12.880154 | 18,218 / 75,656 | 27,347 / 649,313 |
+
+Both cases pass in 42.85 s during concurrent project work. The independent
+reference runs six stable callbacks (703,984 half-T clock units), separately
+from the host's frame-edge contract. The start-of-M profile's additional live
+OAM-copy/restart proof and the known end-of-M raw-clock offset are recorded in
+[DMA timing](DMA_TIMER.md). Stable pixel agreement does not qualify LCD startup
+or DMA/PPU collision pixels.

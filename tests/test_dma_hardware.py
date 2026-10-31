@@ -35,7 +35,11 @@ def test_delayed_start_restart_and_pending_snapshot():
     assert p.dma_index == 160 and p.mirror[0xFE00:0xFEA0] == bytes([0x31]) * 160
 
 
-@pytest.fixture(scope="module", params=[False, True], ids=("end-of-M", "start-of-M"))
+@pytest.fixture(
+    scope="module",
+    params=[(False, "legacy"), (False, "dmg"), (True, "legacy"), (True, "dmg")],
+    ids=("end-of-M-legacy", "end-of-M-dmg", "start-of-M-legacy", "start-of-M-dmg"),
+)
 def compiled(request):
     c = k.compile_core(
         k.DEFAULT_PAGES
@@ -45,9 +49,9 @@ def compiled(request):
         timed_fetches=True,
         timed_writes=True,
         dmg_io=True,
-        bus_start=request.param,
+        bus_start=request.param[0],
     )
-    return c, emit(c)
+    return c, emit(c), request.param[1]
 
 
 @pytest.mark.parametrize("restart", [False, True])
@@ -55,12 +59,12 @@ def compiled(request):
 def test_actual_dma_end_boundary_matches_hardware_observations(
     compiled, restart, extra_nop, expected
 ):
-    c, w = compiled
+    c, w, dma_timing = compiled
     code = b"\xe0\x46" + (bytes(7) + b"\xe0\x46" if restart else b"")
     code += b"\x05\x20\xfd" + (b"\0" if extra_nop else b"") + b"\x7e\x10\0"
     memory = dict(enumerate(code, 0xFF80)) | {0xC000 + i: 1 for i in range(160)}
     initial = {k.PCHI: 0xFF, k.PCLO: 0x80, k.H: 0xFE, k.B: 40, k.A: 0xC0}
-    m = Machine(c, w, b"", initial=initial, memory=memory, timing="reads")
+    m = Machine(c, w, b"", initial=initial, memory=memory, timing="reads", dma_timing=dma_timing)
     reference = oracle(b"", initial, memory, dmg_io=True)
     bus = PhaseBus(reference.bus.rom, dmg_io=True, bus_start=c.tables["bus_start"])
     bus.__dict__.update(reference.bus.__dict__)
@@ -86,7 +90,7 @@ def test_actual_dma_end_boundary_matches_hardware_observations(
 
 @pytest.mark.parametrize("page", [0xFE, 0xFF])
 def test_actual_high_dma_sources_use_wram_and_require_compiled_storage(compiled, page):
-    c, w = compiled
+    c, w, dma_timing = compiled
     code = bytes([0xE0, 0x46, 0x05, 0x20, 0xFD, 0, 0x7E, 0x10, 0])
     source = (page - 0x20) << 8
     memory = dict(enumerate(code, 0xFF80)) | {source + i: (i + 1) & 255 for i in range(160)}
@@ -97,6 +101,7 @@ def test_actual_high_dma_sources_use_wram_and_require_compiled_storage(compiled,
         initial={k.PCHI: 0xFF, k.PCLO: 0x80, k.H: 0xFE, k.B: 40, k.A: page},
         memory=memory,
         timing="reads",
+        dma_timing=dma_timing,
     )
     fields = m.run(100)
     assert fields[k.A] == 1
@@ -107,7 +112,7 @@ def test_actual_high_dma_sources_use_wram_and_require_compiled_storage(compiled,
 
 
 def test_actual_pending_dma_disk_snapshot(compiled, tmp_path):
-    c, w = compiled
+    c, w, dma_timing = compiled
     code = bytes([0xE0, 0x46, 0, 0, 0x7E, 0x10, 0])
     m = Machine(
         c,
@@ -116,6 +121,7 @@ def test_actual_pending_dma_disk_snapshot(compiled, tmp_path):
         initial={k.PCHI: 0xFF, k.PCLO: 0x80, k.H: 0xFE, k.A: 0xC0},
         memory=dict(enumerate(code, 0xFF80)) | {0xC000: 42},
         timing="reads",
+        dma_timing=dma_timing,
     )
     m.instruction()
     assert m.host.dma_pending_source == 0xC000

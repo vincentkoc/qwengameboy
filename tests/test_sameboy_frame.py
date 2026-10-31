@@ -29,8 +29,13 @@ def cartridge():
     return bytes(data)
 
 
+@pytest.mark.parametrize("dma_timing", ["legacy", "dmg"])
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
-def test_actual_cartridge_dma_frame_matches_sameboy_and_all_guest_markers(sources, bus_start):  # noqa: F811
+def test_actual_cartridge_dma_frame_matches_sameboy_and_all_guest_markers(
+    sources,  # noqa: F811
+    bus_start,
+    dma_timing,
+):
     data, expected = cartridge(), expected_frame()
     source = bytes([16, 8, 0, 0, 16, 16]) + bytes(154)
     independent = SameBoyReference(data, sources)
@@ -59,7 +64,7 @@ def test_actual_cartridge_dma_frame_matches_sameboy_and_all_guest_markers(source
         bus_start=bus_start,
     )
     initial, memory = post_firmware()
-    m = Machine(c, emit(c), data, initial, memory, timing="reads")
+    m = Machine(c, emit(c), data, initial, memory, timing="reads", dma_timing=dma_timing)
     m.enable_halt_io()
     tape = ForwardTape(m, atomic=True)
     ref = oracle(data, initial, memory, dmg_io=True)
@@ -96,6 +101,7 @@ def test_actual_cartridge_dma_frame_matches_sameboy_and_all_guest_markers(source
     print(
         {
             "bus_start": bus_start,
+            "dma_timing": dma_timing,
             "setup_seconds": setup,
             "execution_seconds": execution,
             "checked_records": len(m.commits),

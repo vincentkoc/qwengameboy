@@ -38,6 +38,9 @@ class Peripherals:
     dma_dot: int = 0
     dma_pending_source: int | None = None
     dma_start_cycle: int = 0
+    dma_timing: str = "legacy"
+    dma_tail: int = 0
+    dma_wait_active: bool = False
     serial_bits: int = 0
     serial_dot: int = 0
     serial_timing: str = "fixed"
@@ -63,6 +66,8 @@ class Peripherals:
     def __post_init__(self):
         if self.serial_timing not in ("fixed", "divider"):
             raise ValueError("invalid serial timing profile")
+        if self.dma_timing not in ("legacy", "dmg"):
+            raise ValueError("invalid DMA timing profile")
 
     @staticmethod
     def unused_io(address):
@@ -184,7 +189,17 @@ class Peripherals:
                 self.update_stat()
         elif address == 0xFF46:
             self.mirror[address] = value
-            # M=1 retains the old bus/transfer. The new DMA starts at M=2.
+            if self.dma_timing == "dmg":
+                # Restart replaces the data pipeline immediately while keeping
+                # an already occupied bus blocked during the new warmup.
+                self.dma_wait_active = bool(
+                    self.dma_index < 160
+                    or self.dma_tail
+                    or self.dma_wait_active
+                    or self.dma_pending_source is not None
+                )
+                self.dma_index, self.dma_dot, self.dma_tail = 160, 0, 0
+            # Bus activation begins at M=2. Legacy data copies begin at M=3.
             self.dma_pending_source = value << 8
             self.dma_start_cycle = self.cycle + 8
         elif address == 0xFF02:
@@ -289,19 +304,18 @@ class Peripherals:
             self.emit(0xFF04, self.divider >> 8, "timer")
             if old and not self.timer_signal():
                 self.increment_timer()
+            if self.dma_tail:
+                self.dma_tail -= 1
             if self.dma_index < 160:
                 self.dma_dot += 1
                 if self.dma_dot == 4:
-                    self.emit(
-                        0xFE00 + self.dma_index,
-                        self.mirror[self.dma_address(self.dma_source, self.dma_index)],
-                        "dma",
-                    )
-                    self.dma_index += 1
-                    self.dma_dot = 0
+                    self.dma_copy()
             if self.dma_pending_source is not None and self.cycle == self.dma_start_cycle:
                 self.dma_source, self.dma_index, self.dma_dot = self.dma_pending_source, 0, 0
                 self.dma_pending_source = None
+                self.dma_wait_active = False
+                if self.dma_timing == "dmg":
+                    self.dma_copy()
             if self.stat_write_until and self.cycle >= self.stat_write_until:
                 self.stat_write_until = 0
                 self.update_stat()
@@ -318,7 +332,19 @@ class Peripherals:
 
     def bus_flags(self):
         mode = self.mirror[0xFF41] & 3 if self.mirror[0xFF40] & 128 else 0
-        return int(self.dma_index < 160) | (int(mode == 3) << 1) | (int(mode in (2, 3)) << 2)
+        dma = self.dma_index < 160 or self.dma_tail > 0 or self.dma_wait_active
+        return int(dma) | (int(mode == 3) << 1) | (int(mode in (2, 3)) << 2)
+
+    def dma_copy(self):
+        self.emit(
+            0xFE00 + self.dma_index,
+            self.mirror[self.dma_address(self.dma_source, self.dma_index)],
+            "dma",
+        )
+        self.dma_index += 1
+        self.dma_dot = 0
+        if self.dma_timing == "dmg" and self.dma_index == 160:
+            self.dma_tail = 4
 
     @staticmethod
     def dma_address(source, index):
@@ -502,7 +528,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 10, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 11, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -525,7 +551,7 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
@@ -547,7 +573,7 @@ class Peripherals:
                 raise ValueError("snapshot is missing the active LYC latch")
         elif type(state["lyc_line"]) is not bool:
             raise ValueError("invalid LYC latch")
-        if snapshot["version"] == 10:
+        if snapshot["version"] >= 10:
             if state.get("serial_timing") not in ("fixed", "divider"):
                 raise ValueError("invalid serial timing profile")
             if type(state.get("serial_master_clock")) is not bool:
@@ -557,6 +583,27 @@ class Peripherals:
             or state.get("serial_master_clock", False) is not False
         ):
             raise ValueError("legacy snapshot cannot carry divider serial timing")
+        if snapshot["version"] == 11:
+            if state.get("dma_timing") not in ("legacy", "dmg"):
+                raise ValueError("invalid DMA timing profile")
+            if type(state.get("dma_tail")) is not int or not 0 <= state["dma_tail"] <= 4:
+                raise ValueError("invalid DMA bus tail")
+            if type(state.get("dma_wait_active")) is not bool:
+                raise ValueError("invalid DMA restart latch")
+            if state["dma_timing"] == "legacy" and (state["dma_tail"] or state["dma_wait_active"]):
+                raise ValueError("legacy DMA profile cannot carry a new pipeline latch")
+            if state["dma_wait_active"] and state["dma_pending_source"] is None:
+                raise ValueError("DMA restart latch requires a pending source")
+            if state["dma_tail"] and (
+                state["dma_index"] != 160 or state["dma_pending_source"] is not None
+            ):
+                raise ValueError("DMA bus tail requires a completed copy")
+        elif (
+            state.get("dma_timing", "legacy") != "legacy"
+            or state.get("dma_tail", 0) != 0
+            or state.get("dma_wait_active", False) is not False
+        ):
+            raise ValueError("legacy snapshot cannot carry DMG DMA timing")
 
     def restore(self, snapshot):
         self.check_snapshot(snapshot)
@@ -566,6 +613,9 @@ class Peripherals:
         self.__dict__.setdefault("lyc_line", self.mirror[0xFF44] == self.mirror[0xFF45])
         self.__dict__.setdefault("serial_timing", "fixed")
         self.__dict__.setdefault("serial_master_clock", False)
+        self.__dict__.setdefault("dma_timing", "legacy")
+        self.__dict__.setdefault("dma_tail", 0)
+        self.__dict__.setdefault("dma_wait_active", False)
 
 
 @dataclass

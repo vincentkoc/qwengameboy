@@ -40,7 +40,7 @@ not a hardware-completeness or commercial-compatibility claim.
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
   mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
-  peripherals 10. Serial-idle
+  peripherals 11. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
@@ -1944,3 +1944,30 @@ state/trace comparisons: steady process CPU rises 5.622078→7.012347 s and
 6.152732→8.190119 s on the same full-memory busy prefix. PERFORMANCE.md records
 setup, warmup, load and inference separately. The candidate stays temporary;
 production retains the qualified contiguous-span implementation.
+
+
+An opt-in `dma_timing="dmg"` profile now separates OAM data-copy timing from
+bus release. It copies at +8 through +644 T after FF46, retains the bus through
++648 T, and cancels the old data pipeline during restart while retaining the
+occupied bus. The default legacy profile and active commercial routes remain
+unchanged. Peripheral schema 11 persists the profile, restart latch and bus
+tail; v6–v10 snapshots retain legacy DMA under their existing serial/PPU guards.
+Ambiguous prepared entries and malformed new pipeline states reject explicitly.
+
+Original HRAM cartridges compare raw OAM at every independent SameBoy instruction
+boundary, in addition to every scalar CPU/access check. Start-of-M fresh/restart
+runs match all 160 bytes at every boundary: 765/796 records, 6,148/6,372 T and
+81/90 independent active samples. Pending-transfer/restart disk replay preserves
+all numeric state, next token, position and histories. End-of-M retains a four-T
+alignment gap; legacy copy progress also remains explicitly unqualified. The
+ten-case independent selection reports four passes and six guarded expected
+failures in 127.55 s. No reference data is supplied to CPU execution.
+
+Forty-nine DMA boundary/source/disk and host regression cases pass in 122.00 s;
+eight strengthened malformed-state/profile cases pass in 0.31 s. Both new-profile
+full-frame DMA cartridges pass every CPU/access check and all 23,040 independent
+SameBoy/formula pixels in 42.85 s, with unchanged CPU/phase/frame hashes. These
+are functional timings during concurrent project work. Full-frame startup,
+DMA/PPU collision pixels, halted-DMA behavior and silicon sub-T edges remain
+outside this qualification. The commercial boot, full-turn and Kadabra-pair
+controllers continue their existing exact checked states; none is complete yet.

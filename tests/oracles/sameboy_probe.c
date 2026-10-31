@@ -71,6 +71,13 @@ void qgb_sameboy_memory(void *context,uint8_t *out){
     struct qgb_sameboy *p=context;
     for(unsigned i=0;i<65536;i++)out[i]=GB_read_memory(&p->gb,i);
 }
+/* Unblocked test observation, not a CPU bus read or execution input. */
+void qgb_sameboy_dma(void *context,uint16_t *state,uint8_t *oam){
+    struct qgb_sameboy *p=context;
+    state[0]=p->gb.dma_current_src;state[1]=p->gb.dma_current_dest;
+    state[2]=GB_is_dma_active(&p->gb);
+    memcpy(oam,p->gb.oam,160);
+}
 void qgb_sameboy_buttons(void *context,uint8_t mask){
     GB_set_key_mask(&((struct qgb_sameboy *)context)->gb,(GB_key_mask_t)mask);
 }

@@ -27,6 +27,7 @@ class Machine:
         eram_image=None,
         host_start=None,
         serial_timing="fixed",
+        dma_timing="legacy",
     ):
         if timing not in ("boundary", "mcycle", "reads"):
             raise ValueError("invalid bus timing")
@@ -42,6 +43,16 @@ class Machine:
             )
         ):
             raise ValueError("divider serial timing requires a reset entry")
+        if dma_timing not in ("legacy", "dmg") or (
+            dma_timing == "dmg"
+            and (
+                host_start is not None
+                or ram_image is not None
+                or timing != "reads"
+                or not compiled.tables.get("timed_writes")
+            )
+        ):
+            raise ValueError("DMG DMA timing requires a reset entry with emitted write phases")
         self.timing = timing
         self.bus_control = 0
         self.compiled = compiled
@@ -55,7 +66,9 @@ class Machine:
             backend = NativeExecutor
         self.backend = backend(weights)
         self.host = Peripherals(
-            dmg_io=bool(compiled.tables.get("dmg_io")), serial_timing=serial_timing
+            dmg_io=bool(compiled.tables.get("dmg_io")),
+            serial_timing=serial_timing,
+            dma_timing=dma_timing,
         )
         self.input_trace = []
         self.commits = []
