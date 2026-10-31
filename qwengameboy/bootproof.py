@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import resource
+import subprocess
 import time
 from pathlib import Path
 
@@ -101,10 +102,22 @@ def validate(
     stop_on_lcd_off=False,
     idle_cache=False,
     loop_cache=False,
+    forward_tape=None,
     stop_at_frame=None,
     initial_input_offset=None,
     controller=None,
 ):
+    if forward_tape is not None:
+        from .forward_tape import ForwardTape
+
+        if (
+            not isinstance(forward_tape, ForwardTape)
+            or forward_tape.machine is not machine
+            or getattr(machine.backend.forward, "__self__", None) is not forward_tape
+            or idle_cache
+            or loop_cache
+        ):
+            raise ValueError("forward tape must own this machine with no other reuse policy")
     if controller is not None and (
         controller.machine is not machine
         or stop_at_frame is not None
@@ -124,7 +137,9 @@ def validate(
     save_seconds, last_saved = 0.0, None
     stop_reason = "instruction_budget"
     seen_lcd_on = bool(machine.host.mirror[0xFF40] & 128)
-    if loop_cache:
+    if forward_tape is not None:
+        runner = forward_tape.step
+    elif loop_cache:
         from .periodic_cache import PeriodicCache
 
         runner = PeriodicCache(machine).step
@@ -211,7 +226,9 @@ def validate(
         "initial_condition": "resumed checked snapshot" if prefix else "caller-declared state",
         "ppu": "disclosed host; image/commercial compatibility not established",
         "idle_skipping": bool(machine.memoized_instructions),
-        "reuse_policy": "numeric_periods"
+        "reuse_policy": ("atomic_record_and_token_tape" if forward_tape.atomic else "token_tape")
+        if forward_tape is not None
+        else "numeric_periods"
         if loop_cache
         else "fixed_point"
         if idle_cache
@@ -223,6 +240,18 @@ def validate(
         "independent_c_commits": c_oracle.checked if c_oracle else 0,
     }
 
+    if forward_tape is not None:
+        report["session_forward_tape"] = {
+            name: getattr(forward_tape, name)
+            for name in (
+                "attempts",
+                "closed_periods",
+                "reused_forwards",
+                "input_misses",
+                "atomic_records",
+            )
+        }
+    report["halt_io_delivery"] = machine.halt_io.snapshot() if machine.halt_io is not None else None
     if save_path:
         if last_saved != len(machine.commits):
             start = time.perf_counter()
@@ -286,6 +315,19 @@ def main():
         "--idle-cache", action="store_true", help="opt-in bit-proved fixed-point memoization"
     )
     parser.add_argument(
+        "--forward-tape", action="store_true", help="opt-in physically proved token replay"
+    )
+    parser.add_argument(
+        "--atomic-records",
+        action="store_true",
+        help="opt-in physically closed record replay; implies --forward-tape",
+    )
+    parser.add_argument(
+        "--coalesce-halt-io",
+        action="store_true",
+        help="opt-in host IO delivery during emitted HALT",
+    )
+    parser.add_argument(
         "--loop-cache",
         action="store_true",
         help="opt-in bit-proved periods of up to sixteen records",
@@ -313,6 +355,8 @@ def main():
     )
     parser.add_argument("--player-threads", type=int, default=4)
     args = parser.parse_args()
+    if (args.forward_tape or args.atomic_records) and (args.idle_cache or args.loop_cache):
+        parser.error("forward tape cannot combine with another reuse policy")
     if args.save_every < 0 or args.save_every and not args.save_state:
         parser.error("--save-every requires --save-state and a positive interval")
     if args.instructions <= 0:
@@ -363,6 +407,23 @@ def main():
         parser.error("the independent C checker does not support snapshot resume")
     data = verified_input(args.manifest, args.name)
     start = time.perf_counter()
+    provenance = {
+        "execution_commit": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True
+        ).strip(),
+        "runtime_source_sha256": {
+            name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+            for name in (
+                "bootproof.py",
+                "machine.py",
+                "forward_tape.py",
+                "halt_io.py",
+                "native_backend.py",
+                "tensor_kernel.c",
+            )
+        },
+    }
+    source_sha256 = hashlib.sha256(args.resume.read_bytes()).hexdigest() if args.resume else None
     if args.checkpoint.exists():
         weights = checkpoint.load(args.checkpoint)
         c = checkpoint.descriptor(weights)
@@ -405,6 +466,13 @@ def main():
         from .action_script import ActionScript
 
         controller = ActionScript(machine, actions)
+    if args.coalesce_halt_io and machine.halt_io is None:
+        machine.enable_halt_io()
+    tape = None
+    if args.forward_tape or args.atomic_records:
+        from .forward_tape import ForwardTape
+
+        tape = ForwardTape(machine, atomic=args.atomic_records)
     setup = time.perf_counter() - start
     player_report = None
     if args.local_player:
@@ -445,6 +513,7 @@ def main():
             stop_on_lcd_off=args.stop_on_lcd_off,
             idle_cache=args.idle_cache,
             loop_cache=args.loop_cache,
+            forward_tape=tape,
             controller=controller,
             **options,
         )
@@ -466,6 +535,8 @@ def main():
         args.private_report.chmod(0o600)
         raise SystemExit("validation failed; exact comparison is in the private report") from None
     finally:
+        if tape is not None:
+            tape.detach()
         if probe:
             probe.close()
     if args.profile:
@@ -475,6 +546,8 @@ def main():
     report.update(
         {
             "succeeded": True,
+            **provenance,
+            "source_sha256": source_sha256,
             "setup_seconds": setup,
             "c_reference_setup_seconds": c_setup,
             "rom_sha1": hashlib.sha1(data).hexdigest(),

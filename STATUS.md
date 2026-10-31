@@ -1605,3 +1605,31 @@ its original deadline persist. This frozen qualification branch is separate
 from the active genuine Kadabra pair. No cable edge/trade or uninterrupted
 commercial boot is established; active legacy budgets continue until safe
 natural completion before upgrade.
+
+
+The single-machine private validator now exposes the qualified token/atomic and
+HALT-delivery flags. It rejects competing reuse policies, detached tapes and
+foreign-machine tapes. Two checked original-homebrew action/restore/wake tests
+pass in 11.41 s across both profiles; four existing action/CLI/default regressions
+pass in 25.83 s. Initial fixture-only failures were an unpadded bus ROM followed
+by a default-core ROM capacity mismatch; using a proper packed MBC3 fixture
+resolves both. No runtime comparison failed.
+
+The frozen actual battle prefix matches both entire private checked snapshots
+bitwise after excluding only reuse counters: 860,288 cumulative records /
+3,837,752 T / 55 host frames. Its 128-record physical versus atomic execution is
+5.427815 versus 0.160961 s; setup 44.480045 versus 42.866459 s; snapshots
+32.677088 versus 35.103575 s. One physical cycle qualifies before 125 literal
+records / 4,625 forwards replay. These are bounded wait results, not a finished
+turn. Every record/access remains independently checked. Runtime/source identity
+now freezes at launch rather than budget completion. A private correction pins
+the earlier atomic CLI's loaded driver hash because that file changed while its
+snapshot was being serialized; no CPU, trace, timing or pixel evidence changed.
+
+The genuine Kadabra pair naturally completes its old 65,536-combined-record
+budget at 33,120 records per peer / 179,560 T, without cable edges. Old setup /
+execution / snapshots: 5.902879 / 3,005.492839 / 32.045035 s. It immediately
+resumes the exact current snapshot under published atomic/coalesced flags with
+its original ordinary-input controller and deadline. This is the active trade
+route, distinct from the frozen speed screens. Uninterrupted boot and the full
+battle script also continue; neither has reached its final commercial gate.

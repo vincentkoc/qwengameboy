@@ -356,3 +356,12 @@ and trace/reuse bookkeeping advance. Tape metadata is never persisted. Disk
 resume must physically requalify. `session_forward_tape.atomic_records` reports
 whole-record reuse separately from per-token forwards. Single-machine callers
 can use `ForwardTape.step()` at complete boundaries under the same contract.
+
+
+The single-machine `bootproof` CLI exposes the same `--coalesce-halt-io`,
+`--forward-tape` and `--atomic-records` options. Tape replay cannot combine with
+idle/periodic policies. Its validator retains the ordinary independent CPU/access
+comparison, checked action controller and full private snapshot contract. Saved
+pending IO persists; tape qualification is rebuilt after restore. Reports pin
+execution commit/source hashes at launch, before loading the emitted executor,
+so later coherent commits cannot relabel a running budget's runtime identity.

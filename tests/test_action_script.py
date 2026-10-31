@@ -147,6 +147,8 @@ def test_checked_script_resumes_released_action_without_repress_or_new_deadline(
             str(cli_report),
             "--save-state",
             str(cli_state),
+            "--coalesce-halt-io",
+            "--atomic-records",
         ]
         subprocess.run(
             common + ["--resume", str(source), "--actions", str(plan), "--instructions", "2"],

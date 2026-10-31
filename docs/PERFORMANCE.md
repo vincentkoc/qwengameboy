@@ -1066,3 +1066,22 @@ project jobs remain active. This measures a stable held-input wait; busy boot
 code has not acquired reusable closure. Do not compound separate experiment
 ratios or infer game FPS. Private receipt SHA-256:
 `cbbbea112564e0008e64bcbc4788d0350d79a7462bb72442ed8d724b17651566`.
+
+
+A separate frozen actual battle wait reaches 860,288 cumulative checked records
+with the single-machine CLI. Both 128-record runs use coalesced IO and the same
+source/controller. Complete checked snapshots agree bitwise after excluding
+only memoized record/forward counters, including pending IO, every trace, host,
+reference CPU/access state and unchanged action deadline. Each checks all newly
+completed CPU records/accesses independently. Whole-record execution qualifies
+one physical cycle, then reuses 125 records / 4,625 forwards.
+
+| Policy | Setup s | 128-record execution s | Snapshot s |
+| --- | ---: | ---: | ---: |
+| Coalesced physical | 44.480045 | 5.427815 | 32.677088 |
+| Coalesced atomic | 42.866459 | 0.160961 | 35.103575 |
+
+These short waits expose retained-trace setup/serialization cost; the execution
+ratio does not describe end-to-end resume time or whole battle completion. CPU
+trace SHA-256: `fd65c184ef5176d28abf9a0ba1c185f32d8e5eec65e3aac522566d568c997dca`;
+phase trace: `38bbb856d45e73acdaf363e0868bed97366c63de9bbad30c85d08dcc0bd7d9ae`.

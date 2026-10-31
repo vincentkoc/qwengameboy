@@ -144,6 +144,25 @@ def main():
         with path.open("rb") as handle:
             source_hashes.append(hashlib.file_digest(handle, "sha256").hexdigest())
     start = time.perf_counter()
+    provenance = {
+        "execution_commit": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True
+        ).strip(),
+        "runtime_source_sha256": {
+            name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+            for name in (
+                "linked_proof.py",
+                "linked_validation.py",
+                "linked_actions.py",
+                "async_link.py",
+                "machine.py",
+                "halt_io.py",
+                "forward_tape.py",
+                "native_backend.py",
+                "tensor_kernel.c",
+            )
+        },
+    }
     weights = checkpoint.load(args.checkpoint)
     compiled = checkpoint.descriptor(weights)
     if args.resume:
@@ -206,21 +225,7 @@ def main():
         saves += time.perf_counter() - saving
     report = dict(
         summary(driver),
-        execution_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        runtime_source_sha256={
-            name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-            for name in (
-                "linked_proof.py",
-                "linked_validation.py",
-                "linked_actions.py",
-                "async_link.py",
-                "machine.py",
-                "halt_io.py",
-                "forward_tape.py",
-                "native_backend.py",
-                "tensor_kernel.c",
-            )
-        },
+        **provenance,
         rom_sha256=[hashlib.sha256(d).hexdigest() for d in data],
         source_sha256=source_hashes,
         setup_seconds=setup,
