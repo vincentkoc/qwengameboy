@@ -141,3 +141,12 @@ prevents long checked runs from failing at the header-size ceiling. No CPU state
 trace value or numeric model bit is discarded. Sparse coefficient checkpoints
 and the inner machine/peripheral schemas are unchanged. The loader still accepts
 legacy `qwengameboy.snapshot.v1` files; old readers cannot consume new containers.
+
+Native arithmetic also reuses exact gated-delta decay operands and omits sigmoid
+outputs for heads with zero output support. A derived per-key-head support cache
+avoids rescanning unchanged query/key vectors; convolution writes invalidate it.
+Reset, restore and in-place numeric rebinding rebuild these caches. They contain
+no guest opcode, address or architectural rule, and are excluded from durable
+numeric state. Complete recurrent/history bytes and generated traces remain the
+qualification contract. Measurements and stock-HF checks are recorded separately
+in [performance evidence](PERFORMANCE.md).

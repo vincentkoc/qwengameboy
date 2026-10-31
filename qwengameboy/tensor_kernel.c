@@ -12,6 +12,15 @@ typedef struct {
     int32_t *row_ptr,*row_order,*col_ptr,*col_order;uint8_t *dirty;
     int32_t *dirty_rows;int valid,changed_rows;
 } Matrix;
+typedef struct {int valid,kn,qn,row;} Support;
+static void key_support(Support *s,const float *keys,const float *query) {
+    if(s->valid)return;
+    s->kn=s->qn=s->row=0;
+    for(int j=0;j<128;j++) {
+        if(keys[j]!=0){s->kn++;s->row=j;}if(query[j]!=0)s->qn++;
+    }
+    s->valid=1;
+}
 typedef struct {float a,log,value;int valid;} Decay;
 static float delta_decay(Decay *cache,float a,float log) {
     if(cache && cache->valid && !memcmp(&cache->a,&a,4) && !memcmp(&cache->log,&log,4))
@@ -31,6 +40,7 @@ typedef struct {
     float *conv_cached;uint8_t *conv_valid;
     int32_t *conv_pending;uint8_t *conv_marked;int conv_pending_count;
     Decay *decay_cache;
+    Support *support;
 } Layer;
 typedef struct {
     int32_t *parents,*cols;double *values,*sums;int32_t *leaves;int count;
@@ -218,6 +228,7 @@ int qgb_forward(Model *m,int token) {
         int pending=0;
         for(int ci=0;ci<la->conv_pending_count;ci++) {
             int i=la->conv_pending[ci];
+            if(la->support && i<2*nk*128)la->support[(i/128)%nk].valid=0;
             float input=projection->cached[i];
             float *hist=la->history+i*la->kernel;
             /* A zero convolution window stays exactly zero for finite taps.
@@ -257,9 +268,9 @@ int qgb_forward(Model *m,int token) {
             float a=aa[v]+la->dt[v];
             float decay=delta_decay(la->decay_cache?&la->decay_cache[v]:NULL,a,la->a_log[v]);
             if(decay!=1.0f)for(int i=0;i<16384;i++)state[i]*=decay;
-            int kn=0,qn=0,row=0;for(int j=0;j<128;j++) {
-                if(keys[j]!=0){kn++;row=j;} if(query[j]!=0)qn++;
-            }
+            Support local={0},*support=la->support?&la->support[kh]:&local;
+            key_support(support,keys,query);
+            int kn=support->kn,qn=support->qn,row=support->row;
             if(kn && beta[v]!=0) {
                 float k[128];for(int j=0;j<128;j++)tmp[j]=keys[j]*keys[j];
                 float inv=1.0f/sqrtf(sum(tmp,128)+1e-6f);

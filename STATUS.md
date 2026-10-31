@@ -1284,3 +1284,16 @@ The next continuation pins the published active-head runtime and has produced
 its first host frame with every CPU/access record checked. Independent boot
 pixel comparison and meaningful uninterrupted title output remain pending.
 Prepared compiled title/post-evolution exports retain their separate provenance.
+
+The generic key/query support cache is now qualified: eleven native/arithmetic
+cases pass in 13.01 s, ten expanded ISA/stock-HF/phase cases in 802.49 s, and both
+actual full-frame profiles in 157.87 s. The two DMA-to-frame cases above also
+pass under this candidate. Pending query/key convolution writes invalidate the
+derived support; reset/restore rebuild it. Actual values and recurrent arithmetic
+remain unchanged. Sixteen full-state original/full-memory and active-cartridge
+screens plus two diagnostics agree exactly. Active 128-record mean wall is
+10.736150 versus 9.128604 s, process CPU 10.174368 versus 8.449818 s, with setup
+and restoration excluded. Separate instrumented gated-delta time is 2.316924
+versus 0.442157 s. Concurrent work limits these to screening evidence; complete
+costs and receipt hashes are in `docs/PERFORMANCE.md`. Existing long jobs retain
+their loaded qualified runtimes until a safe continuation.

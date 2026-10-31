@@ -855,3 +855,42 @@ Receipt SHA-256 is
 `e91618fd6f4f20a6c59f7bbeb598d9577b343f0bfe0d1bf70199fe2ab1346eb2`.
 These concurrent functional screens show only a small, variable improvement;
 they do not establish isolated speedup, a combined multiplier or gameplay FPS.
+
+## Cached key/query support
+
+A derived per-layer/key-head cache retains only the count of nonzero key/query
+coordinates and the single-key row index. Pending query/key convolution writes
+invalidate it; reset, restore and numeric-state rebinding rebuild it. Value
+coordinates do not affect that support. Actual key/query values, normalization,
+recurrent updates and readout arithmetic remain unchanged. A null pointer
+recomputes support in the original loop and serves as the comparison control.
+
+The original full-memory programs run two alternating pairs, with all eight
+complete states and traces equal and original counters/hashes unchanged.
+
+| Program / trial | Recompute wall / CPU (s) | Cache wall / CPU (s) |
+|---|---:|---:|
+| Boundary / 0 | 0.972114 / 0.898302 | 0.742635 / 0.689252 |
+| Boundary / 1 | 0.942354 / 0.882540 | 0.772420 / 0.721751 |
+| Store / 0 | 0.303444 / 0.278509 | 0.217767 / 0.204773 |
+| Store / 1 | 0.274438 / 0.255917 | 0.213945 / 0.199637 |
+
+Compile/emission are 9.284858 / 28.161011 s; recompute/cache executor setup is
+2.713137 / 1.723322 s. Cold setup, per-run ROM reset and seeding are outside
+steady execution. Raw separated costs remain in the private receipt, SHA-256
+`75d338f84b3a8de9c16f78d74e962aae2846f37900e2655512dfbbc70d79d373`.
+
+Four alternating active-cartridge pairs each execute the same 128 records /
+5,238 physical forwards, with no idle reuse. All eight complete numeric,
+host, scalar CPU/bus and trace states agree. Mean wall is 10.736150 versus
+9.128604 s, process CPU 10.174368 versus 8.449818 s. Source load 0.691582 s,
+setup 4.918643 s and each restoration are outside execution. Two separate
+instrumented passes also agree; gated-delta time is 2.316924 versus 0.442157 s,
+with forward totals 12.048429 versus 10.051994 s. These diagnostic totals are
+separate from the uninstrumented means.
+
+The private active receipt including diagnostics has SHA-256
+`c7a707763d0cd5b13ecbffedaaea74b8b129140db7aa51d6d5a867dd5fc22ae7`.
+The frozen source is the same checked damage-calculation checkpoint used above.
+All measurements overlap functional jobs. They are exactness and screening
+evidence, not isolated causal speedups, compounded multipliers or gameplay FPS.
