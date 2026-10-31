@@ -119,3 +119,11 @@ including one entirely new 70,224-T interval; it is not emitted boot-to-battle
 or a complete turn. Commercial recipe, initial condition, checked state and
 exact comparison remain private. No state editing or synthetic battle result
 is used. Measured setup/execution/snapshot costs are recorded in `STATUS.md`.
+
+To require an actual state change, add `--transition c000:00:01` to the frame
+checker. All three fields are hexadecimal: ordinary WRAM address, expected
+initial byte and expected final byte. The checker verifies the source and all
+three final views (emitted mirror, independent scalar CPU and separate C replay).
+An unchanged guest can pass pixels and stable markers but fails this transition
+gate. Duplicate addresses, unchanged expectations and non-WRAM locations reject.
+These are read-only validation assertions; they never edit the running game.

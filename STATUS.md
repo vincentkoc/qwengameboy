@@ -543,3 +543,14 @@ include inputs/prefill. Setup 3.033676 s, execution 710.103140 s, snapshot I/O
 speed comparison. Complete checked state, replay recipe and comparisons remain
 private. This is a reference-prepared initial condition, not emitted boot to
 battle. Normal evolution and authentic trade are still open gates.
+
+## Explicit state-transition assertions
+The prepared-frame checker can now require declared before/after WRAM bytes,
+in addition to pixel and stable-marker agreement. It verifies the initial
+reference-derived condition and all three final views without feeding data to
+production execution. A waiting homebrew deliberately fails a requested change
+while its pixels and markers still agree. This actual emitted full-frame and
+argument-rejection gate passes two tests in 69.99 s. The private commercial HP
+proof also passes the explicit 20-to-17 assertion. All commercial offsets and
+artifacts remain private. Reference-only ordinary-input preparation has won the
+rival battle and reached level 6; that result is not an emitted victory claim.

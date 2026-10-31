@@ -5,7 +5,7 @@ from test_reference_play import original_cartridge
 
 from qwengameboy import checkpoint, core
 from qwengameboy.bootproof import validate
-from qwengameboy.frame_compare import compare_frame
+from qwengameboy.frame_compare import compare_frame, parse_transition
 from qwengameboy.player import Action
 from qwengameboy.prepared import create
 from qwengameboy.reference_play import ReferencePlay
@@ -62,8 +62,12 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
         changed["state"]["memory"][0xC000] = 98
         with pytest.raises(ValueError, match="provenance"):
             compare_frame(data, changed, checked, play)
-        comparison = compare_frame(data, source, checked, play, (0xC000,))
+        comparison = compare_frame(data, source, checked, play, (0xC000,), ((0xC000, 99, 100),))
         assert comparison["pixel_match"] and comparison["markers_match"]
+        # A waiting guest agrees across all three views but did not make the
+        # requested transition. Pixel/marker agreement alone must not pass it.
+        assert not comparison["transitions_match"]
+        assert comparison["transitions"]["c000"]["before"] == 99
         assert comparison["markers"]["c000"] == {
             "emitted": 99,
             "independent_cpu": 99,
@@ -74,3 +78,21 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
     finally:
         play.close()
     print({"execution": result, "comparison": comparison})
+
+
+def test_transition_arguments_reject_before_replaying_a_reference():
+    for transitions in (
+        ((0xBFFF, 0, 1),),
+        ((0xE000, 0, 1),),
+        ((0xC000, 0, 256),),
+        ((0xC000, -1, 1),),
+        ((0xC000, 1, 1),),
+        ((0xC000, False, 1),),
+        ((0xC000, 0),),
+        ((0xC000, 0, 1), (0xC000, 1, 2)),
+    ):
+        with pytest.raises(ValueError, match="transitions require"):
+            compare_frame(b"", {}, {}, None, transitions=transitions)
+    assert parse_transition("c000:00:ff") == (0xC000, 0, 255)
+    with pytest.raises(ValueError, match="transitions require"):
+        compare_frame(b"", {}, {}, None, transitions=((0xC000, 1, 1),))

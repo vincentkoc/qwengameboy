@@ -17,7 +17,37 @@ from .player import Action
 from .reference_play import ReferencePlay, write_private
 
 
-def compare_frame(data, source, checked, play, addresses=()):
+def check_transitions(transitions):
+    addresses = set()
+    for entry in transitions:
+        if (
+            not isinstance(entry, (tuple, list))
+            or len(entry) != 3
+            or any(type(v) is not int for v in entry)
+            or not 0xC000 <= entry[0] <= 0xDFFF
+            or not 0 <= entry[1] <= 255
+            or not 0 <= entry[2] <= 255
+            or entry[1] == entry[2]
+            or entry[0] in addresses
+        ):
+            raise ValueError(
+                "transitions require unique WRAM address and distinct before/after bytes"
+            )
+        addresses.add(entry[0])
+
+
+def parse_transition(value):
+    try:
+        entry = tuple(int(part, 16) for part in value.split(":"))
+        check_transitions((entry,))
+        return entry
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("expected hexadecimal WRAM:BEFORE:AFTER") from error
+
+
+def compare_frame(data, source, checked, play, addresses=(), transitions=()):
+    addresses, transitions = tuple(addresses), tuple(transitions)
+    check_transitions(transitions)
     digest = hashlib.sha256(data).hexdigest()
     if (
         source.get("format") != "qwengameboy.reference-start.v1"
@@ -44,6 +74,7 @@ def compare_frame(data, source, checked, play, addresses=()):
         raise ValueError("requires the first complete new prepared LY=0-to-LY=0 frame")
     if any(type(a) is not int or not 0xC000 <= a <= 0xDFFF for a in addresses):
         raise ValueError("comparison markers must be ordinary WRAM bytes")
+    addresses = tuple(dict.fromkeys((*addresses, *(a for a, _, _ in transitions))))
     # One reference frame advances from the source VBlank to the next VBlank.
     # The emitted first complete LY=0-to-LY=0 interval encloses those same
     # newly rendered visible lines. Its initial partial VBlank is excluded.
@@ -62,6 +93,15 @@ def compare_frame(data, source, checked, play, addresses=()):
         }
         for a in addresses
     }
+    changes = {
+        f"{a:04x}": {
+            "expected_before": before,
+            "expected_after": after,
+            "before": source["state"]["memory"][a],
+            "after": markers[f"{a:04x}"],
+        }
+        for a, before, after in transitions
+    }
     return {
         "pixel_match": not differences,
         "different_pixels": len(differences),
@@ -70,6 +110,12 @@ def compare_frame(data, source, checked, play, addresses=()):
         ],
         "markers": markers,
         "markers_match": all(len(set(values.values())) == 1 for values in markers.values()),
+        "transitions": changes,
+        "transitions_match": all(
+            change["before"] == change["expected_before"]
+            and all(v == change["expected_after"] for v in change["after"].values())
+            for change in changes.values()
+        ),
         "emitted_frame_sha256": hashlib.sha256(actual).hexdigest(),
         "reference_frame_sha256": hashlib.sha256(expected).hexdigest(),
         "source_frame_sha256": hashlib.sha256(source["pixels"]).hexdigest(),
@@ -99,6 +145,7 @@ def main():
     )
     p.add_argument("--private-report", type=Path, required=True)
     p.add_argument("--marker", type=lambda v: int(v, 16), action="append", default=[])
+    p.add_argument("--transition", type=parse_transition, action="append", default=[])
     args = p.parse_args()
     for path in (args.source, args.checked, args.recipe, args.private_report):
         if path is not None:
@@ -111,16 +158,19 @@ def main():
         else ReferencePlay.replay(data, source["recipe"])
     )
     try:
-        result = compare_frame(data, source, checked, play, args.marker)
+        result = compare_frame(data, source, checked, play, args.marker, args.transition)
     finally:
         play.close()
     write_private(args.private_report, (json.dumps(result, indent=2) + "\n").encode())
     print(
         json.dumps(
-            {key: result[key] for key in ("pixel_match", "different_pixels", "markers_match")}
+            {
+                key: result[key]
+                for key in ("pixel_match", "different_pixels", "markers_match", "transitions_match")
+            }
         )
     )
-    if not result["pixel_match"] or not result["markers_match"]:
+    if not result["pixel_match"] or not result["markers_match"] or not result["transitions_match"]:
         raise SystemExit(1)
 
 
