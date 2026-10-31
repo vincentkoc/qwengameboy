@@ -451,6 +451,22 @@ class Machine:
             result["halt_io"] = self.halt_io.snapshot()
         return result
 
+    def enable_packed_histories(self):
+        """Losslessly replace CPU/phase storage; model and host state are untouched."""
+        from .packed_history import PackedHistory
+
+        commits = (
+            self.commits
+            if type(self.commits) is PackedHistory
+            else PackedHistory(len(k.FIELDS) + 2, self.commits)
+        )
+        phases = (
+            self.phase_tokens
+            if type(self.phase_tokens) is PackedHistory
+            else PackedHistory(2, self.phase_tokens)
+        )
+        self.commits, self.phase_tokens = commits, phases
+
     def restore(self, snapshot):
         if snapshot["version"] not in (4, 5):
             raise ValueError("incompatible machine snapshot")

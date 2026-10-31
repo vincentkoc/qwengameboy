@@ -27,11 +27,19 @@ def test_strict_paired_action_contract():
             parse_actions(value)
 
 
-def test_paired_script_disk_continuation_keeps_pending_buttons_and_exact_state(compiled, tmp_path):  # noqa: F811
+@pytest.mark.parametrize("packed", [False, True], ids=("list", "packed"))
+def test_paired_script_disk_continuation_keeps_pending_buttons_and_exact_state(
+    compiled,  # noqa: F811
+    tmp_path,
+    packed,
+):
     c, weights = compiled
     programs = [b"\xf0\0\xea\0\xc0\x18\xf9", b"\0\xf0\0\xea\0\xc0\x18\xf8"]
     memory = [{0xFF00: 0x20}, {0xFF00: 0x20}]
     machines = [Machine(c, weights, p, memory=m, timing="reads") for p, m in zip(programs, memory)]
+    if packed:
+        for m in machines:
+            m.enable_packed_histories()
     scheduler = PhasedLinkedMachines(*machines)
     _, refs, _, _ = checked_driver(scheduler, programs, memories=memory)
     driver = LinkedValidation(scheduler, refs)

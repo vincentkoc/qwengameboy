@@ -2,6 +2,7 @@
 
 import copy
 
+from .packed_history import PackedHistory
 from .peripherals import Event
 
 _ATOMS = frozenset((int, str, bytes, float, bool, type(None)))
@@ -19,6 +20,8 @@ def immutable(value):
 
 
 def copy_history(value):
+    if type(value) is PackedHistory:
+        return value.copy()
     if type(value) is not list:
         return copy.deepcopy(value)
     result = []

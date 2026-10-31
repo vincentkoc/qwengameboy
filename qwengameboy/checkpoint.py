@@ -76,7 +76,8 @@ def descriptor(circuit):
     return SimpleNamespace(tables=tables)
 
 
-SNAPSHOT_FORMAT = "qwengameboy.snapshot.v4"
+SNAPSHOT_FORMAT = "qwengameboy.snapshot.v5"
+COMPRESSED_INTEGER_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v4"
 PACKED_EVENT_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v3"
 PREVIOUS_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v2"
 LEGACY_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v1"
@@ -86,6 +87,7 @@ def save_snapshot(snapshot, path):
     """One safe numeric file for full recurrent, convolution, host and decoder state."""
     import numpy as np
 
+    from .packed_history import PackedHistory
     from .peripherals import Event
 
     tensors = {}
@@ -188,6 +190,14 @@ def save_snapshot(snapshot, path):
         }
 
     def encode(value):
+        if type(value) is PackedHistory:
+            chunks, tail = value.encoded()
+            return {
+                "type": "chunked_integer_history",
+                "width": value.width,
+                "chunks": [encode(payload) for payload in chunks],
+                "tail": encode(tail),
+            }
         if isinstance(value, (np.ndarray, bytes, bytearray)):
             name = f"array{len(tensors)}"
             array = (
@@ -245,12 +255,14 @@ def save_snapshot(snapshot, path):
 
 
 def load_snapshot(path):
+    from .packed_history import PackedHistory
     from .peripherals import Event
 
     with safe_open(str(path), framework="pt") as handle:
         metadata = handle.metadata()
     if not metadata or metadata.get("format") not in (
         SNAPSHOT_FORMAT,
+        COMPRESSED_INTEGER_SNAPSHOT_FORMAT,
         PACKED_EVENT_SNAPSHOT_FORMAT,
         PREVIOUS_SNAPSHOT_FORMAT,
         LEGACY_SNAPSHOT_FORMAT,
@@ -262,6 +274,12 @@ def load_snapshot(path):
         if not isinstance(value, dict):
             return value
         kind = value["type"]
+        if kind == "chunked_integer_history":
+            if metadata["format"] != SNAPSHOT_FORMAT or type(value["chunks"]) is not list:
+                raise ValueError("invalid chunked integer history format")
+            return PackedHistory.from_encoded(
+                value["width"], [decode(p) for p in value["chunks"]], decode(value["tail"])
+            )
         if kind in ("ndarray", "bytes", "bytearray"):
             array = tensors[value["tensor"]].numpy().copy()
             return (
@@ -280,7 +298,12 @@ def load_snapshot(path):
             )
             paired = kind == "event_token_sequence"
             if (
-                metadata["format"] not in (SNAPSHOT_FORMAT, PACKED_EVENT_SNAPSHOT_FORMAT)
+                metadata["format"]
+                not in (
+                    SNAPSHOT_FORMAT,
+                    COMPRESSED_INTEGER_SNAPSHOT_FORMAT,
+                    PACKED_EVENT_SNAPSHOT_FORMAT,
+                )
                 or array.dtype != torch.uint8
                 or array.ndim != 1
                 or type(rows) is not int
@@ -341,7 +364,7 @@ def load_snapshot(path):
 
                 shape = value.get("shape")
                 if (
-                    metadata["format"] != SNAPSHOT_FORMAT
+                    metadata["format"] not in (SNAPSHOT_FORMAT, COMPRESSED_INTEGER_SNAPSHOT_FORMAT)
                     or array.dtype != torch.uint8
                     or array.ndim != 1
                     or type(shape) is not list

@@ -1822,3 +1822,25 @@ This reduces temporary report encoding and reporting time; full histories
 remain retained and no CPU execution speedup is claimed. The active commercial
 boot, pending full-turn controller and prepared Kadabra pair continue without
 interruption; their completion gates remain open.
+
+
+Opt-in `--packed-histories` now retains every CPU/phase row in lossless 4,096-row
+chunks rather than an unbounded number of live Python row objects. Snapshot v5
+preserves chunks and reads v1–v4. Input/peripheral histories remain unchanged;
+this does not bound total process memory. Forty-one scoped cases pass across
+three runs (10.07, 36.66 and 15.05 s), including pending linked CPU records and
+ordinary-button controller disk resumes in both bus profiles. Four full-size
+860,288-record storage comparisons and the actual 128-record full-memory emitted
+continuation preserve all numeric bytes, CPU/phase/input/reference/host/controller
+values and scalar types. Only the two declared history containers differ.
+
+PERFORMANCE.md records initial conversion, exact file sizes and separate wall /
+process CPU. Save/load times improve in both pairs; report hashing is slower
+through row decoding and remains the next bounded optimization. Functional
+setup/execution/save: 19.562068/0.206427/4.330835 s. No guest CPU/FPS claim.
+The prior Kadabra-pair budget completes naturally at 295,264 checked records per
+peer / 1,369,608 T / 20 host frames, with the second ordinary action still pending
+and no cable edges yet. Its older report sampled code provenance at completion;
+the private receipt now records the actual launch source and preserves the late
+samples separately. CPU/traces/controller/timings are untouched. Continue that
+exact controller under the qualified storage/runtime; trade is not complete.

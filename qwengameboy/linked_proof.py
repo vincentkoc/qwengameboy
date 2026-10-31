@@ -92,6 +92,9 @@ def main():
     p.add_argument("--actions", type=Path)
     p.add_argument("--continue-actions", action="store_true")
     p.add_argument(
+        "--packed-histories", action="store_true", help="lossless chunked CPU/phase trace storage"
+    )
+    p.add_argument(
         "--forward-tape", action="store_true", help="opt-in proved per-token numeric replay"
     )
     p.add_argument(
@@ -153,6 +156,7 @@ def main():
                 "async_link.py",
                 "machine.py",
                 "history.py",
+                "packed_history.py",
                 "trace_hash.py",
                 "checkpoint.py",
                 "halt_io.py",
@@ -177,6 +181,9 @@ def main():
     driver = LinkedValidation(PhasedLinkedMachines(*machines), references)
     if args.resume:
         driver.restore(saved)
+    if args.packed_histories:
+        for m in machines:
+            m.enable_packed_histories()
     controller = (
         LinkedActionScript.restore(driver, saved["controller"])
         if args.continue_actions

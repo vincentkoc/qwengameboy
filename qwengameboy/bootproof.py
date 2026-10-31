@@ -305,6 +305,9 @@ def main():
     parser.add_argument("--save-state", type=Path, help="private checked-boundary snapshot")
     parser.add_argument("--resume", type=Path, help="resume model and independent reference")
     parser.add_argument(
+        "--packed-histories", action="store_true", help="lossless chunked CPU/phase trace storage"
+    )
+    parser.add_argument(
         "--save-every", type=int, default=0, help="checked instructions per private snapshot"
     )
     parser.add_argument(
@@ -416,6 +419,7 @@ def main():
                 "bootproof.py",
                 "machine.py",
                 "history.py",
+                "packed_history.py",
                 "trace_hash.py",
                 "checkpoint.py",
                 "forward_tape.py",
@@ -464,6 +468,8 @@ def main():
             parser.error("resume the pending script before starting another")
     else:
         reference = restore_validated(machine, data, args.resume) if args.resume else None
+    if args.packed_histories:
+        machine.enable_packed_histories()
     if actions is not None:
         from .action_script import ActionScript
 

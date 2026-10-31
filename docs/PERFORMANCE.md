@@ -1261,3 +1261,42 @@ phase prefix, as before. Seven hash contract cases and fourteen checked
 boot/linked action/disk cases pass in 61.16 s, including block boundaries,
 unsigned limits, invalid widths/types and partial prefixes. No tensor arithmetic
 or guest execution rule changes.
+
+
+## Lossless live CPU/phase history chunks
+
+`--packed-histories` opts either checked proof CLI into append-only signed-int64
+row storage. Sealed 4,096-row blocks are losslessly compressed; one decoded
+block and an unfinished tail remain available for indexing and slices. Every
+CPU/phase row remains retained. Snapshot v5 preserves this representation,
+validates every chunk before admission and continues to read v1–v4. Model,
+reference, peripheral and input-event storage/semantics are unchanged.
+
+The same 860,288-record full-memory snapshot is compared four times, including
+every numeric bit, scalar type, input, reference, controller and host value.
+Only the two disclosed list-to-packed history container types differ. Initial
+source loading is 7.080419 s; initial conversion is 4.536930 s wall / 4.265326 s
+process CPU, separate from save/load/hash measurements.
+
+| Trial | CPU/phase storage | Save wall / CPU (s) | Load wall / CPU (s) | Hash wall / CPU (s) | File bytes |
+|---|---|---|---|---|---:|
+| 0 | chunks | 2.955900 / 2.770282 | 4.922984 / 4.084204 | 3.317402 / 3.184568 | 257,582,690 |
+| 0 | lists | 5.904632 / 5.663640 | 6.635701 / 5.846956 | 1.183697 / 1.161690 | 257,413,755 |
+| 1 | lists | 5.775193 / 5.616159 | 7.600928 / 6.511383 | 1.188129 / 1.125242 | 257,413,755 |
+| 1 | chunks | 2.607713 / 2.461690 | 5.469233 / 4.534122 | 2.975476 / 2.895157 | 257,582,690 |
+
+Comparisons and GC are outside measurements; project proofs overlap, with warm
+filesystem caches. Saves/loads improve in both pairs. Hashing regresses because
+it decodes Python rows before re-encoding; this remains a reporting cost to
+address. Files grow by 168,935 bytes because chunks compress independently.
+This is not total RSS, a CPU arithmetic speedup or a steady guest FPS claim.
+
+An actual 128-record emitted continuation from the preceding frozen source
+preserves every full decoded value/type/numeric byte and both exact CPU/phase
+hashes, except those two declared history container substitutions. Setup /
+execution / save are 19.562068 / 0.206427 / 4.330835 s; initial conversion is
+included in setup. It checks 860,288 cumulative records / 3,837,752 T / 55 frames
+and 125 atomic records / 4,625 reused forwards. Thirty-nine codec/history,
+checked boot and pending linked disk cases pass in 10.07 + 36.66 s; two additional
+packed-controller pending-button cases pass in 15.05 s. Signed bounds, malformed
+streams, block boundaries, copy isolation and legacy v4 lists are covered.
