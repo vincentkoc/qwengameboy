@@ -114,3 +114,41 @@ progress messages include elapsed I/O. `--stop-on-lcd-off` stops after an actual
 guest instruction transitions the LCD from enabled to disabled. It does not
 skip the initial LY polling loop or supply CPU results. An original cartridge
 verifies periodic saves and the guest-driven stop at four instructions / 40 T.
+
+## Full-capacity beginning-of-M title interval
+
+The optional beginning-of-M checkpoint now covers the complete 1 MiB MBC3
+cartridge, banked RAM and DMG address space. Its 176-layer sparse serialization
+is 446,800,176 bytes; dense bf16 estimate 68,998,283,264 bytes. Local compilation,
+emission and saving take 31.502811 s, with peak process RSS 3,353,362,432 bytes.
+The generated checkpoint stays ignored and contains no initialized cartridge.
+
+An ordinary-input C-reference recipe reaches the title at frame 1,380. From
+that explicitly prepared starting condition, actual emitted execution produces
+an entire new LY=0-to-LY=0 interval. All 16,820 CPU records and ordered bus-access
+phases match the independent scalar reference. Frame boundaries 4,476 / 74,700
+are exactly 70,224 T apart; the final record ends at T=74,708. Every one of the
+23,040 new pixels agrees with independent C replay, as does the title Pokémon
+marker. The source image is excluded from this new-frame comparison.
+
+CPU trace SHA-256:
+`a0b0dd964339d20514b4cc52ee2b9bef44c969aab82b04601da82c6a082fd5e9`.
+Phase trace SHA-256:
+`459f12c81884d43b8c9e0fdaa7eab3fc69a516526b6212b6c0c6fda61d912ea5`.
+Completed frame SHA-256:
+`9e5abc9ea992de28a14f47dc49601b3952b2798b2f0d5d32a0eee07f8da0fd6c`.
+
+There are 591,490 logical generated tokens and 39,836 input tokens; proved
+fixed-point reuse covers 13,434 records / 497,058 forwards. Actual forward
+count including input/prefill is 134,286. Setup/execution/save: 3.883112 /
+224.547175 / 0.963913 s during functional work. No host opcode execution or
+game-state edits supply CPU work. C early-I/O/line-overshoot timing is not a
+cycle-aligned PPU oracle; the separate scalar access checks and pixel comparison
+have distinct scopes.
+
+The checked private snapshot exports a visible PNG with hash-bound provenance.
+It is a verified compiled **reference-prepared title display interval**, with
+the host PPU disclosed. It is not uninterrupted compiled boot. That separate
+boot retains its original sampling coefficients and currently reaches 36,926
+exact records / 311,976 T, still LCD off. A preceding logo-bounce transition
+also matches all C pixels, but is not the selected visible export.

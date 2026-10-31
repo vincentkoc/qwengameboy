@@ -998,3 +998,34 @@ above remains historical evidence for its earlier kernel.
 Compiled boot now resumes the same checked 28,734-record state with an 8,192
 record budget. A separate full-capacity start-of-M checkpoint is being emitted;
 the uninterrupted boot retains its original coefficient sampling profile.
+
+## Full-capacity title display proof
+A new beginning-of-M checkpoint covers the full 1 MiB MBC3 cartridge and DMG
+memory. It has 176 layers, 5,813,310 nonzero parameters, 446,800,176 serialized
+bytes and a 68,998,283,264-byte dense bf16 estimate. Local compile/emission/save
+takes 31.502811 s with measured peak process RSS 3,353,362,432 bytes. Generated
+coefficients and all commercial state remain ignored/private.
+
+The first actual title transition interval passes all CPU/access checks and all
+23,040 independent C pixels. A later, visibly complete title display interval
+also passes: 16,820 records, 591,490 generated tokens, 39,836 input tokens and
+74,708 T total. Frame boundaries are 4,476 / 74,700, exactly 70,224 T apart.
+All new pixels and the stable title-Pokémon byte agree across emitted execution,
+independent scalar CPU and C replay. Setup/execution/save take 3.883112 /
+224.547175 / 0.963913 s during functional work, not a controlled benchmark.
+There are 13,434 proved fixed-point records, 497,058 reused forward tokens and
+134,286 actual forwards including input/prefill. No host opcode executes CPU
+work. The disclosed host PPU supplies rendering.
+
+This is an actual compiled title display interval from an ordinary-input,
+reference-prepared start at reference frame 1,380. It is not uninterrupted
+compiled boot. Private `latest-compiled-title.png` and adjacent provenance are
+exported from the checked model snapshot; the visible Charmeleon export remains.
+The separate uninterrupted boot reaches 36,926 records / 311,976 T, PC=1F80,
+LCD off and zero completed frames after its 8,192-record budget. Every CPU/access
+check passes; execution/save cost 571.657732 / 23.603106 s overlaps functional
+work. Its state and exact proof hashes remain private for continuation.
+
+Ordinary-input trade preparation has beaten both Mt. Moon exit trainers,
+collected a fossil and reached Route 4 with the authentically levelled party.
+No Kadabra, commercial serial exchange or Alakazam proof is claimed yet.
