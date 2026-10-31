@@ -84,7 +84,7 @@ static void mat(Matrix *m, const float *x, float *y, double *scratch) {
         }
         m->cached[row]=bf((float)value);m->dirty[row]=0;
     }
-    m->valid=1;memcpy(y,m->cached,m->height*sizeof(float));
+    m->valid=1;if(y)memcpy(y,m->cached,m->height*sizeof(float));
     if(profiling)m->profile[3]+=now_ns()-start;
 }
 static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch,
@@ -107,13 +107,22 @@ static void norm(const float *x,const float *w,float *y,int n,float eps,float *s
 
 /* Fuse exact input-change detection with the existing residual update. No
    cached input copy, extra scan, or changed reduction order is needed. */
-static int residual(float *x,const float *delta,int n) {
-    uint32_t changed=0;
-    for(int i=0;i<n;i++) {
+static int residual(float *x,const Matrix *m,int n,int *safe) {
+    const float *delta=m->cached;
+    uint32_t changed=0,exceptional=0;
+    /* Outside the coefficient row support, the projection is exactly +0.
+       Once x is rounded, finite and free of -0, adding +0 is bit-inert.
+       Unrounded embeddings and exceptional results always take a full pass. */
+    int sparse=*safe;
+    for(int at=0;at<(sparse?m->n:n);) {
+        int i=sparse?m->rows[m->row_order[at]]:at;
+        at=sparse?m->row_ptr[i+1]:at+1;
         uint32_t before,after;memcpy(&before,&x[i],4);
         float value=bf(x[i]+delta[i]);memcpy(&after,&value,4);
         changed|=before^after;x[i]=value;
+        exceptional|=(after&0x7f800000U)==0x7f800000U || after==0x80000000U;
     }
+    *safe=!exceptional;
     return changed==0;
 }
 
@@ -131,7 +140,7 @@ int qgb_forward(Model *m,int token) {
     float *out=z+nv*128,*aa=out+nv*128,*beta=aa+nv,*tmp=beta+nv;
     float *gate=tmp+max,*up=gate+max,*result=up+max;
     memcpy(x,m->embedding+(size_t)token*h,h*sizeof(float));
-    float inverse=0;int norm_valid=0;
+    float inverse=0;int norm_valid=0,residual_safe=0;
     for(int l=0;l<m->layers;l++) {
         Layer *la=&m->layer[l];
         uint64_t stage=profiling?now_ns():0;
@@ -216,8 +225,8 @@ int qgb_forward(Model *m,int token) {
             for(int j=0;j<128;j++)out[v*128+j]=bf(bf(bf(r[j]*inv)*la->gated_norm[j])*silu(z[v*128+j]));
         }
         if(profiling)gdn_ns+=now_ns()-stage;
-        mat(&la->maps[4],out,delta,scratch);
-        norm_valid&=residual(x,delta,h);
+        mat(&la->maps[4],out,NULL,scratch);
+        norm_valid&=residual(x,&la->maps[4],h,&residual_safe);
         if(profiling)stage=now_ns();
         norm(x,la->norm2,y,h,m->eps,tmp,la->maps+5,2,&inverse,&norm_valid);
         if(profiling)norm_ns+=now_ns()-stage;
@@ -226,8 +235,8 @@ int qgb_forward(Model *m,int token) {
             int i=la->maps[7].used[j];
             gate[i]=bf(bf(gate[i]==0.0f?gate[i]:silu(gate[i]))*up[i]);
         }
-        mat(&la->maps[7],gate,delta,scratch);
-        norm_valid&=residual(x,delta,h);
+        mat(&la->maps[7],gate,NULL,scratch);
+        norm_valid&=residual(x,&la->maps[7],h,&residual_safe);
     }
     norm(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid);mat(&m->head,y,result,scratch);
     int best=0;float runner=-INFINITY;

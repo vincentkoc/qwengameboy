@@ -464,3 +464,47 @@ steady execution. Four native/NumPy tests pass in 6.74 s. Eight expanded tests
 pass in 486.12 s: arithmetic edges, two separate stock-HF checks, all base/CB
 opcode paths and both actual full-frame homebrew profiles against the unchanged
 independent C renderer. The candidate is retained as the maintained kernel.
+
+
+## Structural-zero residual work
+
+The phased full-memory checkpoint has 176 executed layers with 7,168 hidden
+columns. The two residual projections together address 43,532 distinct output
+rows across layers, versus 2,523,136 rows in full scans. Their absent coefficient
+rows are exactly +0. Once every current residual input is rounded, finite and
+free of negative zero, adding +0 cannot change its bits. The kernel then visits
+only structural output rows, using existing stable row adjacency. It reads the
+projection cache directly, avoiding a full output copy into a transient buffer.
+The first residual always scans/rounds every input. Infinity, NaN or negative
+zero results disable sparse traversal until a complete pass establishes the
+precondition again. Changes still invalidate the exact RMS scalar. No guest
+register, instruction or address is used to choose this path.
+
+Two alternating screening pairs compare the published `4ddf6da` kernel with
+this candidate on the same original full-memory programs. All complete model
+state bits, positions, instruction/token/cycle counts and CPU trace hashes agree.
+The uninterrupted boot proof overlaps these measurements; unrelated host load
+is uncontrolled. These are screening observations, not isolated speedup claims.
+
+| Program / kernel | Steady wall s | Steady process CPU s |
+|---|---:|---:|
+| boundary17 / published | 1.595909 | 1.452022 |
+| boundary17 / sparse residual | 1.179479 | 1.103488 |
+| store5 / published | 0.453688 | 0.422432 |
+| store5 / sparse residual | 0.313216 | 0.303588 |
+
+Compilation takes 9.060577 s, emission 24.157342 s and executor setup
+1.492896 / 1.384368 s. Each ROM reset and seed is timed separately in the
+private report, outside steady execution. A new direct arithmetic fixture
+compares every residual bit and input-change decision against full evaluation,
+including unrounded inputs, duplicate/unsorted support, signed zero, infinity
+and NaN. Thirteen qualification tests pass in 474.06 s: four native/NumPy checks,
+four direct arithmetic checks, two stock-HF comparisons, every base/CB path
+and both actual full-frame homebrew profiles against the independent C renderer.
+The optimization is retained; an isolated paired timing remains pending until
+the uninterrupted boot budget completes. No gameplay FPS is inferred.
+
+A preceding four-column grouped matrix-change check is rejected: mixed pairs
+and small noisy differences do not justify retaining that extra path. Its
+complete states/traces match and seven focused checks pass, but the published
+individual-column check remains the baseline.

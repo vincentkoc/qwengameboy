@@ -154,7 +154,8 @@ rerun after every checkpoint. Ruff and whitespace checks pass. Exact hashes,
 commands, source pins and earlier measurements remain in the linked reports.
 Commits publish incrementally through the repository's verified publisher.
 
-Remaining accuracy limits: complete tile-fetch FIFO, WX glitches, OAM corruption,
+Remaining accuracy limits: rapid-toggle timer IRQ/write-edge mismatch, complete
+tile-fetch FIFO, WX glitches, OAM corruption,
 DMA collision pixels, LCD startup blanking, silicon sub-cycle races, STOP
 oscillator behavior and serial divider-phase alignment are unqualified. RTC,
 CGB and audio are unsupported. Optional bit-proved idle reuse is qualified below. The completed
@@ -842,3 +843,28 @@ independent uninterrupted boot continuation remains active.
 Ordinary-input private reference preparation has beaten Brock, obtained the
 badge/TM and healed the level-18 Charmeleon. This prepares later authentic trade
 inputs only; it does not claim emitted navigation or trade.
+
+
+## Exact sparse residual traversal
+The native tensor kernel now omits structural +0 residual rows only after a full
+pass proves all current inputs rounded, finite and free of negative zero. Any
+exceptional result restores full traversal. Existing matrix row adjacency
+selects coefficient support; no CPU opcode, address or guest state controls the
+optimization. Residual projections also avoid copying their entire output into
+a disposable buffer. A direct arithmetic probe checks every output bit and
+change decision, including exceptional and unrounded inputs.
+
+All 13 qualification tests pass in 474.06 s: native/NumPy state replay, arithmetic
+edges, two stock-HF paths, every base/CB path and both compiled full-frame
+homebrew profiles against the independent C renderer and coordinate formula.
+Two alternating full-memory screening pairs preserve complete numeric state and
+CPU traces. Mean steady CPU costs are 1.452022 / 1.103488 s for boundary17 and
+0.422432 / 0.303588 s for store5 (published / candidate); setup is separate. The
+uninterrupted boot overlaps screening, so no isolated speedup is claimed yet.
+Raw wall costs, setup and the deferred controlled comparison are in
+`docs/PERFORMANCE.md`. The candidate is retained after functional qualification.
+
+The separate uninterrupted boot still uses its frozen earlier kernel and has
+passed 19,000 total checked records with zero complete frames. Its next budget
+completion will permit isolated timing of the new kernel before continuation.
+The verified visible Charmeleon export is unchanged.

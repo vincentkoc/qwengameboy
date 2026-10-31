@@ -7,6 +7,84 @@ from pathlib import Path
 import numpy as np
 
 
+def test_sparse_residual_preserves_rounding_and_exceptional_bits(tmp_path):
+    from types import SimpleNamespace
+
+    from qwengameboy.native_backend import Matrix, fp, matrix
+
+    source = tmp_path / "residual.c"
+    source.write_text("""#include "tensor_kernel.c"
+int residuals(float *x,float *original,Matrix *m,int *safe,int *unchanged) {
+    int equal=1;
+    for(int i=0;i<m->height;i++) {
+        uint32_t before,after;memcpy(&before,&original[i],4);
+        original[i]=bf(original[i]+m->cached[i]);memcpy(&after,&original[i],4);
+        equal&=before==after;
+    }
+    *unchanged=residual(x,m,m->height,safe);return equal;
+}
+""")
+    library = tmp_path / "residual.dylib"
+    subprocess.run(
+        [
+            "cc",
+            "-O3",
+            "-ffp-contract=off",
+            "-shared",
+            "-fPIC",
+            "-I",
+            str(Path(__file__).parents[1] / "qwengameboy"),
+            str(source),
+            "-lm",
+            "-o",
+            str(library),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    function = ctypes.CDLL(str(library)).residuals
+    integer = ctypes.POINTER(ctypes.c_int)
+    function.argtypes = [ctypes.POINTER(ctypes.c_float)] * 2 + [
+        ctypes.POINTER(Matrix),
+        integer,
+        integer,
+    ]
+    rng = np.random.default_rng(71286)
+    for rows in ([], [7, 1, 7, 14], list(range(17))):
+        sparse = SimpleNamespace(
+            rows=np.array(rows, np.int32),
+            cols=np.zeros(len(rows), np.int32),
+            values=np.ones(len(rows), np.float64),
+            shape=(17, 1),
+        )
+        bound = matrix(sparse)
+        delta = sparse.native_cache[2]
+        x = rng.standard_normal(17).astype(np.float32)  # Initially unrounded.
+        x[0] = -0.0
+        original, safe, unchanged = x.copy(), ctypes.c_int(0), ctypes.c_int()
+        for step in range(32):
+            delta.fill(0)
+            if rows:
+                delta[rows] = rng.standard_normal(len(rows))
+                if step == 3:
+                    delta[rows[0]] = np.inf
+                if step == 7:
+                    delta[rows[0]] = np.nan
+            actual_equal = function(
+                fp(x),
+                fp(original),
+                ctypes.byref(bound),
+                ctypes.byref(safe),
+                ctypes.byref(unchanged),
+            )
+            assert actual_equal == unchanged.value
+            assert np.array_equal(x.view(np.uint32), original.view(np.uint32))
+            bits = x.view(np.uint32)
+            assert bool(safe.value) == bool(
+                np.all((bits & 0x7F800000) != 0x7F800000) and np.all(bits != 0x80000000)
+            )
+
+
 def test_selected_normalization_preserves_full_reduction_and_output_bits(tmp_path):
     source = tmp_path / "normalization.c"
     source.write_text("""#include "tensor_kernel.c"
