@@ -26,6 +26,9 @@ class CartridgeOracle:
         self.library.cartridge_create.restype = ctypes.c_void_p
         self.library.cartridge_step.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         self.library.cartridge_clock.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.library.cartridge_frame.argtypes = [ctypes.c_void_p, ctypes.c_uint8, ctypes.c_void_p]
+        self.library.cartridge_pixels.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.library.cartridge_ram.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         self.library.cartridge_destroy.argtypes = [ctypes.c_void_p]
         self.data = ctypes.create_string_buffer(data)
         io = bytearray(256)
@@ -68,6 +71,23 @@ class CartridgeOracle:
                 f"{list(out)} != {expected}; C clock {self.clock()}"
             )
         self.checked += 1
+
+    def frame(self, buttons=0):
+        """Unchecked reference-only advancement; never an emitted CPU backend."""
+        if type(buttons) is not int or not 0 <= buttons <= 255:
+            raise ValueError("button mask must be a byte")
+        out = (ctypes.c_uint32 * 2)()
+        error = self.library.cartridge_frame(self.context, buttons, out)
+        if error:
+            raise RuntimeError(f"independent C frame error {error}")
+        pixels = (ctypes.c_uint8 * (160 * 144))()
+        self.library.cartridge_pixels(self.context, pixels)
+        return bytes(pixels), {"instructions": out[0], "t_cycles": out[1]}
+
+    def ram_bytes(self):
+        out = (ctypes.c_uint8 * 32768)()
+        self.library.cartridge_ram(self.context, out)
+        return bytes(out)
 
     def close(self):
         if self.context:

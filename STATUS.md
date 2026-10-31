@@ -285,3 +285,14 @@ hashes. Language load/choice: 4.232706 / 37.668393 s; compiled setup/execution:
 4.641184 / 117.506526 s. Overlapping project runs make this functional evidence,
 not a controlled speed comparison. Text observation and language context remain
 separate from the compiled CPU; no pretrained fusion or autonomous play claim.
+
+## Private reference preparation frontend
+A separate explicitly labeled C-reference frontend now supports strict ordinary
+button inputs, private frame inspection, deterministic provenance-checked replay
+and export of guest-written SRAM. It never supplies CPU results to the emitted
+backend. Original stripe-frame/SRAM/replay/permission/provenance tests pass in
+the nine-test gate above. Private Red reached its title and new-game menu in
+this reference frontend; this is not an emitted boot-to-title result. A genuine
+prepared battle save is still being produced through normal inputs, with no
+party-data edits. See `docs/REFERENCE_PLAY.md` for the boundary and known oracle
+timing limits. Commercial artwork, recipes and state remain outside Git.

@@ -92,3 +92,8 @@ revision. The original shared-line blocking fixture adapts
 under the already retained MIT notice. Its hardware table qualifies DMG ABC,
 MGB and later models, and explicitly fails DMG 0; the latter is not qualified
 here. No upstream ROM or commercial bytes are copied.
+
+The original `reference_play.py` and cartridge adapter frontend use that same
+unchanged pinned C reference only for explicitly labeled private preparation.
+All input recipes, cartridge-derived frames and guest-written SRAM remain
+outside Git. No new upstream source or game assets are included.
