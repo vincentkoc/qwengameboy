@@ -1029,3 +1029,10 @@ work. Its state and exact proof hashes remain private for continuation.
 Ordinary-input trade preparation has beaten both Mt. Moon exit trainers,
 collected a fossil and reached Route 4 with the authentically levelled party.
 No Kadabra, commercial serial exchange or Alakazam proof is claimed yet.
+
+A complete-normalized-output cache candidate is rejected after four controlled
+alternating pairs. All 16 states/traces and nine distinct numerical cases pass,
+but three boundary CPU pairs regress and mean store5 CPU rises 0.163924 to
+0.172877 s. Candidate code/tests are removed; the qualified cache-view kernel
+is retained. Boot resumes its checked state for another bounded 8,192 records;
+reference trade preparation continues from Route 4.

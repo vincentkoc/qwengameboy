@@ -638,3 +638,19 @@ reset/seed wall costs: boundary17 NumPy 0.155373 / 0.259672 s, native
 0.632745 / 0.025400 s. Raw process-CPU setup-stage costs and source hashes
 remain private. Native reset is slower here; it is not hidden in steady timing.
 The actual paired CLI run and Ruff checks pass.
+
+## Rejected complete-normalization reuse
+
+A subsequent candidate reuses a complete normalized vector only when the
+residual input is unchanged bit for bit and normalization weights match. Nine
+distinct native/arithmetic cases pass across two scoped runs, including partial
+consumer sets, changing weights, invalidation, signed zero and NaN. All 16
+complete states and traces in four controlled alternating pairs agree.
+No other project inference or reference advancement overlaps the measurements.
+
+Mean steady process CPU is 0.580812 to 0.566272 s for boundary17, but three of
+its four CPU pairs regress. Store5 mean CPU rises 0.163924 to 0.172877 s; mean
+wall rises 0.166235 to 0.176823 s. The isolated profiled normalization cost also
+rises for store5. This mixed result does not justify the extra path. The
+candidate and its candidate-only fixture are removed; the published cache-view
+kernel remains unchanged. Raw measurements and source hashes stay private.
