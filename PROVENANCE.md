@@ -19,7 +19,7 @@ No Pan Docs prose or external compliance suite is copied.
 
 Other research starting points, no copied code:
 `dbreunig/nesformer` `26b1b053f826154498926892815574580dc45c24`;
-Peanut-GB and pret/pokered remain potential independent validation sources.
+pret/pokered remains a potential commercial-game validation source.
 No commercial ROMs/assets or machine-local receipts are distributed.
 
 Local changes to the generic emitter: an optional zero-tensor factory supports
@@ -27,3 +27,16 @@ sparse coordinate emission; its bf16 check inspects explicit coefficients.
 The ordinary dense factory remains the default. The NumPy emitted-tensor
 executor and host peripherals are original implementations; neither embeds an
 upstream CPU. Sparse coordinate checkpoints are distinct from stock HF files.
+
+Packed ROM row-pair/byte-column storage in `rom.py` adapts the memory construction
+in Qwenputer `chipformer/rv/core.py` (same pinned commit), specifically its DROM
+row-pair query and byte-half decoding. Its MIT notice above applies. No RV CPU
+logic is included; SM83 fetch/address/bank selection are original circuit gates.
+
+Test-only independent C oracle: `tests/oracles/peanut_gb.h` is copied unchanged
+from [Peanut-GB](https://github.com/deltabeard/Peanut-GB/blob/d0bcca771c83a2638c93a9ae61f3d51f226dc905/peanut_gb.h),
+commit `d0bcca771c83a2638c93a9ae61f3d51f226dc905`. Its full MIT notices
+(Mahyar Koshkouei, 2018–2023, and included SameBoy code by Lior Halphon,
+2015–2019) are preserved in the header. The C probe adapter is original.
+It is compiled only into pytest temporary storage and never used for production
+execution. No upstream ROM, test cartridge, commercial asset or save was copied.

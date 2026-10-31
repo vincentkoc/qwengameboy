@@ -37,3 +37,19 @@ The implemented spike's exact token layout and capacity are in
 `ARCHITECTURE.md`. HALT is terminal for the spike; the reference separately models
 wake/interrupt behavior. No rendered frame or complete-Game-Boy claim follows
 from this CPU proof.
+
+## Expanded ABI
+
+Expanded `core.FIELDS` adds C/D/E/H/L/SP, second write address/value, IME/HALT/STOP
+status, IF/IE, IRQ acknowledge and MBC3 ROM/RAM/enable state. There are 27 fields,
+then COMMIT and STEP/HALT. No-write tokens use NOVAL/NO2 rather than memory-write
+families. CONTROL bits: write one, write two, halted/stopped, trap, interrupt.
+STATUS bits: IME, delayed EI, halted, stopped, HALT bug. WAKE=4 is an explicit
+host input. The instruction result latch remains immutable during the record.
+
+Initial register tokens precede memory seed tokens, so enabled cartridge RAM can
+be seeded in the selected bank. IF/IE seeds also initialize their dedicated
+register heads. All seeding assumes a fresh reset cache. Full ROM tables are
+initialized once instead of streamed through seed tokens.
+
+The integrated host driver is a separate implementation checkpoint.

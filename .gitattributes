@@ -1,0 +1,2 @@
+# Preserve the pinned upstream C oracle byte for byte.
+tests/oracles/peanut_gb.h -whitespace
