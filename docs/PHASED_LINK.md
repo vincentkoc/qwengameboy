@@ -191,3 +191,25 @@ CPU trace SHA-256:
 Standalone, snapshot-admission and peripheral checks: nine tests, 7.42 s.
 Both full-phase link schedulers, timer, DMA and STAT regressions: 28 tests,
 128.86 s. The paired and asymmetric exchange/replay traces remain unchanged.
+
+## Separate C byte oracle
+
+`ReferenceLink` builds `tests/oracles/peanut_link.c` around the unchanged pinned
+Peanut-GB CPU. Two isolated C contexts execute original guest programs, with a
+callback transport exchanging only their emitted serial bytes. Neither C CPU
+supplies results or bytes to a compiled CPU. The actual host-bit link and scalar
+phase references run separately, then compare received SB, SC, interrupt flags
+and guest WRAM markers against the C pair.
+
+The byte transport requires one internal and one external clock and completion
+on both peers before another transfer. Both-external clocks wait; dual internal
+clocks reject. Unsupported reference execution or transport errors stop further
+stepping. A no-wake HALT guard avoids a known pinned-reference fast-forward hang.
+This is a byte-level check: the pinned CPU's per-context serial counters do not
+provide shared eight-edge timing. Late-start partial bytes, silicon divider
+phase, HALT timing and commercial trade remain unqualified. The production
+bit transport retains its separately checked edge/time contract.
+
+```sh
+uv run pytest tests/test_reference_link.py -q -s
+```

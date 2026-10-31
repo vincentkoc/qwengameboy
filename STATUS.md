@@ -1228,3 +1228,15 @@ button script has passed 212,160 records / 975,432 T and fourteen host frames;
 its complete declared action plan remains pending. These are live checked
 progress observations, not completed boot or full-turn proofs. Existing runs
 retain their already loaded qualified kernel until their next safe continuation.
+
+A separate paired C byte oracle now qualifies original homebrew serial exchange
+without feeding either compiled CPU. Ten tests pass in 23.66 s: six byte/clock
+orientations, both-external waiting, dual-master rejection, no-wake HALT rejection
+and an actual emitted pair. The compiled pair executes 396 checked CPU records
+per peer through 4,232 shared T-cycles, exchanges 69/96, records eight host cable
+edges and matches separate C SB/SC/serial-IRQ/WRAM results. Every compiled CPU
+record and bus access also matches its scalar phase reference. Reference errors
+stop subsequent stepping. Byte callbacks do not establish equal edge clocks,
+late-start behavior or commercial trade; those limits remain explicit.
+The existing pinned CPU and preparation adapters are unchanged, preserving
+private recipe identity. Authentic Kadabra preparation/trade is still pending.

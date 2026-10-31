@@ -110,3 +110,10 @@ at the pinned Pan Docs revision. The pinned Mooneye
 clock-phase limit. The standalone fixture and shared serial shifter are original;
 no new upstream source or test binary is copied. Exact links and ABI limits are
 in `docs/PHASED_LINK.md`.
+
+`peanut_link.c` is an original test-only byte-callback transport around the same
+unchanged pinned CPU and read-only cartridge adapters. It adds no upstream code
+or assets. Its original homebrew checks compare separate C contexts with actual
+emitted CPU execution; the byte oracle is not a production backend or independent
+silicon edge-timing implementation. The adapter and fixture limitations are in
+`docs/PHASED_LINK.md`.
