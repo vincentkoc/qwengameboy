@@ -143,3 +143,12 @@ last visible frame and requested state. It rejects incomplete or irregular
 intervals. It reports both total new T-cycles and interval count; the known C
 boundary-timing limits still apply. The two-interval original emitted homebrew
 and waiting-guest/forged-guard rejection checks pass in 166.21 s (two tests).
+
+A separate private active-start proof begins in ordinary input handling with
+damage zero. Actual emitted execution enters the game's original critical-hit,
+damage, type-adjustment and randomization routines and produces damage 4.
+The independent scalar trace, six final state bytes and every newly rendered
+pixel match the separate C replay. All 7,853 records execute physically, with
+zero memoized forwards. The earlier HP application uses its own preparation;
+these separate intervals are not presented as a continuous full turn. Exact
+commercial entry counters and initial/result data remain in the private receipt.

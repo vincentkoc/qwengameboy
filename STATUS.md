@@ -14,7 +14,8 @@ Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
 implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
 validation is active. Prepared battle rendering and an authentic HP application
-pass below; complete damage calculation, evolution and trade remain unverified.
+pass below. A separate damage-calculation interval also passes; continuous full
+turns, evolution and trade remain unverified.
 This is a staged DMG implementation,
 not a hardware-completeness or commercial-compatibility claim.
 
@@ -583,3 +584,20 @@ evolution through normal battles, move-menu buttons and blackouts. Its full
 recipe and last eligible pre-change condition remain private. Actual emitted
 execution from that condition is active. This prepares a bounded evolution
 completion check; it does not claim emitted training or the entire animation.
+
+## Actual prepared damage calculation
+An earlier active boundary begins in the game's input routine with damage zero.
+The emitted trace enters the original critical-hit, damage, type-adjustment and
+randomization routines; no damage result is supplied by the host. Damage ends
+at 4, matching both independent scalar execution and a separate C recipe replay.
+All 23,040 newly rendered pixels and six selected state bytes agree. This is
+a separate prepared interval from the earlier 20-to-17 HP proof; a continuous
+complete turn is not claimed.
+
+All 7,853 CPU records / 287,974 output tokens / 36,035 input tokens execute
+physically: zero idle reuse, 324,027 forwards including prefill/inputs. Total
+74,788 T; boundaries 4,560 and 74,784 contain one new 70,224-T interval.
+Setup 2.949855 s; execution 757.160000 s; snapshot I/O 1.798238 s. Concurrent
+qualification makes these functional costs, not a controlled speed comparison.
+Exact routine-entry commits, commercial hashes, state and comparisons remain
+private. The host PPU and reference-prepared start remain disclosed.
