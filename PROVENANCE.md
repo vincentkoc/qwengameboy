@@ -58,3 +58,12 @@ compiler-generated CPU and does not claim pretrained Pokémon play or vision.
 The local smoke's unchanged learned tensor file has SHA-256
 `04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696`
 (1,746,942,600 bytes), matched to the pinned official repository's LFS metadata.
+
+Selected non-audio DMG I/O vectors in `tests/oracles/dmg_io_vectors.json` adapt
+[Mooneye Test Suite unused_hwio-GS.s](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/bits/unused_hwio-GS.s),
+commit `31510e12eea6286d36eea060a6adde755e1067aa`, MIT, copyright
+2014–2022 Joonas Javanainen. The full notice is in `tests/oracles/mooneye.LICENSE`.
+The original local homebrew harness checks 142 adapted cases, not the upstream
+compiled ROM. No commercial ROM or upstream test binary is included. I/O mask
+research also uses the pinned Pan Docs timer, serial, interrupt, joypad and STAT
+register documentation. Audio semantics remain outside this qualification.

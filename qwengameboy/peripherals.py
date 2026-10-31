@@ -49,6 +49,37 @@ class Peripherals:
     considered_tiles: set = field(default_factory=set)
     window_started: bool = False
     window_line: int = 0
+    dmg_io: bool = False
+
+    @staticmethod
+    def unused_io(address):
+        return (
+            address
+            in (
+                0xFF03,
+                0xFF08,
+                0xFF09,
+                0xFF0A,
+                0xFF0B,
+                0xFF0C,
+                0xFF0D,
+                0xFF0E,
+                0xFF15,
+                0xFF1F,
+                0xFF27,
+                0xFF28,
+                0xFF29,
+            )
+            or 0xFF4C <= address <= 0xFF7F
+        )
+
+    def initialize_io(self):
+        if self.dmg_io:
+            for address in range(0xFF00, 0xFF80):
+                if self.unused_io(address):
+                    self.mirror[address] = 255
+            self.joypad(self.buttons)
+            self.update_stat()
 
     def emit(self, address, value, source):
         value &= 255
@@ -87,6 +118,8 @@ class Peripherals:
     def write(self, address, value):
         """Observe one compiled CPU bus write; this never supplies a CPU result."""
         address, value = address & 65535, value & 255
+        if self.dmg_io and self.unused_io(address):
+            return
         if address < 0x8000 or 0xFEA0 <= address < 0xFF00:
             return
         if 0xE000 <= address < 0xFE00:
@@ -358,10 +391,10 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 2, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 3, "state": copy.deepcopy(self.__dict__)}
 
     def restore(self, snapshot):
-        if snapshot["version"] != 2:
+        if snapshot["version"] != 3:
             raise ValueError("incompatible peripheral snapshot")
         self.__dict__ = copy.deepcopy(snapshot["state"])
 

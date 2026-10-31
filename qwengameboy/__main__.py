@@ -34,6 +34,9 @@ def main():
     compile_parser.add_argument(
         "--timed-writes", action="store_true", help="emit all read/fetch/write bus phases"
     )
+    compile_parser.add_argument(
+        "--dmg-io", action="store_true", help="emit DMG unused I/O read masks and open bus"
+    )
     run_parser = commands.add_parser("run", help="bounded execution; no ROM downloads")
     run_parser.add_argument("--checkpoint", type=Path, required=True)
     run_parser.add_argument("--rom", type=Path, required=True)
@@ -56,6 +59,7 @@ def main():
             timed_reads=args.timed_reads or args.timed_fetches or args.timed_writes,
             timed_fetches=args.timed_fetches or args.timed_writes,
             timed_writes=args.timed_writes,
+            dmg_io=args.dmg_io,
         )
         weights = emit(compiled)
         checkpoint.save(weights, args.output)

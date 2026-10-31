@@ -23,6 +23,29 @@ class Bus:
     ram_enabled: bool = False
     accesses: list = field(default_factory=list)
     control: int = 0
+    dmg_io: bool = False
+
+    @staticmethod
+    def unused_io(a):
+        return (
+            a
+            in (
+                0xFF03,
+                0xFF08,
+                0xFF09,
+                0xFF0A,
+                0xFF0B,
+                0xFF0C,
+                0xFF0D,
+                0xFF0E,
+                0xFF15,
+                0xFF1F,
+                0xFF27,
+                0xFF28,
+                0xFF29,
+            )
+            or 0xFF4C <= a <= 0xFF7F
+        )
 
     def __post_init__(self):
         if self.mapper not in {"none", "mbc3"}:
@@ -61,6 +84,19 @@ class Bus:
             value = 0xFF
         else:
             value = self.ram[a - 0x2000 if 0xE000 <= a < 0xFE00 else a]
+        if self.dmg_io:
+            if self.unused_io(a):
+                value = 255
+            elif a == 0xFF00:
+                value |= 0xC0
+            elif a == 0xFF02:
+                value |= 0x7E
+            elif a == 0xFF07:
+                value |= 0xF8
+            elif a == 0xFF0F:
+                value |= 0xE0
+            elif a == 0xFF41:
+                value |= 0x80
         self.accesses.append(("read", a, value))
         return value
 
@@ -68,6 +104,8 @@ class Bus:
         a, v = addr & 0xFFFF, value & 0xFF
         self.accesses.append(("write", a, v))
         if not self.accessible(a, True):
+            return
+        if self.dmg_io and self.unused_io(a):
             return
         if a < 0x8000:
             if self.mapper == "mbc3":

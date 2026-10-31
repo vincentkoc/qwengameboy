@@ -35,7 +35,7 @@ class Machine:
 
             backend = NativeExecutor
         self.backend = backend(weights)
-        self.host = Peripherals()
+        self.host = Peripherals(dmg_io=bool(compiled.tables.get("dmg_io")))
         self.input_trace = []
         self.commits = []
         self.decoder = []
@@ -60,12 +60,15 @@ class Machine:
         for field, address in [(k.IF, 0xFF0F), (k.IE, 0xFFFF)]:
             self.host.mirror[address] = (initial or {}).get(field, self.host.mirror[address])
         self.sync_mapper(self.mapper_fields, [])
+        self.host.initialize_io()
         if compiled.tables and compiled.tables["rom_size"]:
             initialize(self.backend, compiled, program)
             prompt = k.seed(b"", initial, memory)
         else:
             prompt = k.seed(program, initial, memory)
         self.feed(prompt[:-1])
+        if self.host.dmg_io:
+            self.inject(self.host.events.copy())
 
     def feed(self, tokens):
         for t in tokens:

@@ -160,6 +160,7 @@ def test_stock_hf_actual_write_load_and_early_irq_ack():
         timed_reads=True,
         timed_fetches=True,
         timed_writes=True,
+        dmg_io=True,
     )
     model, _ = dense(c)
 
@@ -199,6 +200,12 @@ def test_stock_hf_actual_write_load_and_early_irq_ack():
     pair.feed(k.seed(b"\0", initial)[:-1])
     record = static_record(pair, fetches=True, writes=True)
     assert compare(record, oracle(b"\0", initial)) == 1
+    pair = Pair()
+    program, initial = bytes([0xF0, 0x0F]), {k.IF: 3}
+    pair.feed(k.seed(program, initial)[:-1])
+    record = static_record(pair, fetches=True, writes=True)
+    reference = oracle(program, initial, dmg_io=True)
+    assert compare(record, reference) == 1 and reference.a == 0xE3
 
 
 def test_phase_mapper_writes_and_initial_dma_mirror():

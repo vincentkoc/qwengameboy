@@ -36,3 +36,6 @@ and agrees with an independent C renderer. [Compiled data-read phases](docs/READ
 add timed recurrent loads. A separate [local pretrained controller smoke](docs/PLAYER.md)
 checks Qwen-generated buttons through the emitted CPU; it is text-only and not
 a Pokémon or autonomous game-play result.
+
+The optional [DMG I/O profile](docs/DMG_IO.md) is checked against 142 selected
+hardware-derived Mooneye vectors through original compiled homebrew.

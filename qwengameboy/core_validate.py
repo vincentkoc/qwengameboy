@@ -5,8 +5,8 @@ from .circuit import COMMIT, CONTROL, CYCLES, HALT, MHI, MLO, MVAL, NOVAL, PCHI,
 from .reference import CPU, Bus
 
 
-def oracle(program, initial=None, memory=None, mapper="none"):
-    m = CPU(Bus(program.ljust(0x8000, b"\0"), mapper))
+def oracle(program, initial=None, memory=None, mapper="none", dmg_io=False):
+    m = CPU(Bus(program.ljust(0x8000, b"\0"), mapper, dmg_io=dmg_io))
     names = {A: "a", B: "b", F: "f", k.C: "c", k.D: "d", k.E: "e", k.H: "h", k.L: "l"}
     for field, value in (initial or {}).items():
         if field in names:

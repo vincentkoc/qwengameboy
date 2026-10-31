@@ -144,3 +144,15 @@ uses 2,926 instructions / 122,892 generated tokens. Frame hash is unchanged;
 new CPU/phase hashes and the comparison scope are in `docs/FRAME_PROOF.md`.
 This is the staged bus profile, separate from the unchanged same-program
 full-memory acceleration benchmark. No idle skipping or host opcode execution.
+
+## DMG I/O qualification
+Optional emitted I/O masks and unmapped read/write gates pass 142 selected
+non-audio Mooneye hardware vectors via original compiled homebrew (67.42 s),
+with every CPU commit checked independently. The MIT source revision and notice
+are retained; this is not an upstream Mooneye ROM-pass claim. Stock HF matches
+the masked IF read plus write/IRQ transitions (95.37 s). Reference/peripheral/
+raster/checkpoint regressions pass (34 tests, 6.07 s), and fresh full-memory
+CLI execution with the profile passes (22.32 s). Peripheral snapshot schema 3
+retains the profile. See `docs/DMG_IO.md` for scope and audio exclusions.
+The no-backing-page I/O no-op/read case also matches stock HF and native
+(48.47 s). Next is a pretrained button-to-full-frame homebrew proof.

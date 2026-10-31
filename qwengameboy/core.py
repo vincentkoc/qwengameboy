@@ -135,6 +135,7 @@ def compile_core(
     timed_reads=False,
     timed_fetches=False,
     timed_writes=False,
+    dmg_io=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
@@ -245,11 +246,29 @@ def compile_core(
         oam = one - g.and_([state[BUS][2], eq(bits[8:], 0xFE, name + ".oam.range")], name + ".oam")
         return g.and_([dma, vram, oam], name + ".allowed")
 
+    def unused_io(bits, name):
+        individual = sum(
+            (
+                eq(bits[:8], address, name + f".{address}")
+                for address in (3, 8, 9, 10, 11, 12, 13, 14, 0x15, 0x1F, 0x27, 0x28, 0x29)
+            ),
+            const(0)[0],
+        )
+        high_range = g.and_(
+            [one - bits[7], bits[6], g.node(g.t_ge(from_bits(bits[:6]), 12, 0, 63), name + ".4c")],
+            name + ".4c-7f",
+        )
+        return g.and_([eq(bits[8:], 255, name + ".ff"), individual + high_range], name + ".unused")
+
     seed_flag = fam[SEED_VAL]
     write_flag = fam[W1VAL] + fam[W2VAL] if timed_writes else fam[MVAL] + fam[M2VAL]
     if bus_control:
         write_flag = g.and_(
             [write_flag, allowed(addr, "memory.write.bus", True)], "memory.write.allowed"
+        )
+    if dmg_io:
+        write_flag = g.and_(
+            [write_flag, one - unused_io(addr, "memory.write.io")], "memory.write.mapped"
         )
     page_writes = {}
 
@@ -351,6 +370,18 @@ def compile_core(
             [(isif, state[IF]), (isie, state[IE]), (one - isif - isie, output)], 8, name + ".io"
         )
         valid += g.and_([one - valid, isif + isie], name + ".special.valid")
+        if dmg_io:
+            unused = unused_io(bits, name + ".io.unused")
+            ff = eq(bits[8:], 255, name + ".io.page")
+            masks = [(unused, const(255))]
+            for address, mask in [(0, 0xC0), (2, 0x7E), (7, 0xF8), (15, 0xE0), (0x41, 0x80)]:
+                active = g.and_(
+                    [ff, eq(bits[:8], address, name + f".io.reg{address}")],
+                    name + f".io.mask{address}",
+                )
+                masks.append((active, [one if mask >> i & 1 else b for i, b in enumerate(output)]))
+            output = select_default(masks, output, name + ".io.read")
+            valid += g.and_([one - valid, unused], name + ".io.unused.valid")
         if bus_control:
             ok = allowed(bits, name + ".bus")
             output = choose([(ok, output), (one - ok, const(255))], 8, name + ".bus.result")
@@ -864,6 +895,10 @@ def compile_core(
             (page_match(address, b, k, name + f".window{b}.{k}") for b, k in pages if k != "rom"),
             const(0)[0],
         )
+        if dmg_io:
+            available += g.and_(
+                [one - available, unused_io(address, name + ".io")], name + ".unused.available"
+            )
         romwrite = g.and_([one - address[15], one - address[14]], name + ".rom0") + g.and_(
             [one - address[15], address[14]], name + ".rom1"
         )
@@ -1088,6 +1123,7 @@ def compile_core(
             "timed_reads": timed_reads,
             "timed_fetches": timed_fetches,
             "timed_writes": timed_writes,
+            "dmg_io": dmg_io,
         },
     )
 

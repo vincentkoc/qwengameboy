@@ -18,6 +18,7 @@ def test_cli_timed_checkpoint_and_actual_full_memory_run(tmp_path):
             "--mapper",
             "none",
             "--timed-writes",
+            "--dmg-io",
             "--output",
             str(target),
         ],
@@ -30,6 +31,7 @@ def test_cli_timed_checkpoint_and_actual_full_memory_run(tmp_path):
     tables = checkpoint.descriptor(checkpoint.load(target)).tables
     assert tables["bus_control"] and tables["timed_reads"] and tables["timed_fetches"]
     assert tables["timed_writes"]
+    assert tables["dmg_io"]
     rom = tmp_path / "original.gb"
     rom.write_bytes(bytes([0x21, 0, 0xC0, 0x36, 42, 0x7E, 0x10, 0]).ljust(0x8000, b"\0"))
     result = subprocess.run(
