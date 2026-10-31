@@ -4,8 +4,18 @@ import hashlib
 
 import numpy as np
 
+from .packed_history import PackedHistory
+
 _BLOCK = 4096
 _PHASE_DTYPE = np.dtype([("cycle", "<u8"), ("token", "<u2")], align=False)
+
+
+def _blocks(records, count):
+    if type(records) is PackedHistory:
+        yield from records.arrays(count)
+    else:
+        for offset in range(0, count, _BLOCK):
+            yield records[offset : min(count, offset + _BLOCK)]
 
 
 def cpu_trace(records, count=None):
@@ -14,8 +24,7 @@ def cpu_trace(records, count=None):
     if type(count) is not int or not 0 <= count <= len(records):
         raise ValueError("trace prefix count is outside the retained records")
     digest, tokens = hashlib.sha256(), 0
-    for offset in range(0, count, _BLOCK):
-        rows = records[offset : min(count, offset + _BLOCK)]
+    for rows in _blocks(records, count):
         array = np.asarray(rows)
         if array.dtype.kind not in "iu":
             # Preserve the scalar encoder for unusual Python integer types or
@@ -37,8 +46,7 @@ def cpu_trace(records, count=None):
 def phase_trace(phases):
     """SHA-256 of uint64 clocks followed immediately by uint16 tokens."""
     digest = hashlib.sha256()
-    for offset in range(0, len(phases), _BLOCK):
-        rows = phases[offset : offset + _BLOCK]
+    for rows in _blocks(phases, len(phases)):
         array = np.asarray(rows)
         if array.dtype.kind not in "iu":
             for cycle, token in rows:

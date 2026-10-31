@@ -1300,3 +1300,31 @@ and 125 atomic records / 4,625 reused forwards. Thirty-nine codec/history,
 checked boot and pending linked disk cases pass in 10.07 + 36.66 s; two additional
 packed-controller pending-button cases pass in 15.05 s. Signed bounds, malformed
 streams, block boundaries, copy isolation and legacy v4 lists are covered.
+
+
+### Hashing numeric chunks directly
+
+Read-only numeric prefix blocks remove the Python-row decode/re-encode step
+while preserving the same byte contracts and bounded chunk sizes. Four
+alternating screens of the same 860,288-record / 5,292,689-phase prefix agree
+on both hashes and the 24,948,352 CPU-token count.
+
+| Trial | Hash input | Wall / process CPU (s) |
+|---|---|---|
+| 0 | decoded Python rows | 3.190286 / 3.063285 |
+| 0 | numeric chunks | 0.169782 / 0.162374 |
+| 1 | numeric chunks | 0.169730 / 0.160618 |
+| 1 | decoded Python rows | 3.630922 / 3.432821 |
+
+Source decoding and GC stay outside hashing; commercial proofs overlap. This
+fixes the preceding reporting regression, not CPU arithmetic or FPS. Sealed
+CPU/phase payloads occupy 3,147,745 / 10,065,010 bytes, compared with
+199,586,816 / 84,683,024 raw int64 bytes for all rows. Tails and container/cache
+objects are additional; these are encoded sizes, not total RSS.
+
+Nineteen bounded prefix/read-only/hash/codec and actual pending-pair disk cases
+pass in 13.11 s. A same-input actual 128-record full-memory continuation matches
+all 4,943 saved tensor names/dtypes/shapes/bytes and parsed metadata of the
+preceding chunked-row CLI. CPU/phase hashes and all counts remain unchanged.
+Setup/execution/save: 19.099978 / 0.181299 / 3.479812 s, including conversion in
+setup. These functional CLI timings are separate from the encoder screen.

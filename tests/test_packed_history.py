@@ -25,6 +25,13 @@ def test_every_row_slice_copy_and_wire_hash_survives_chunking(tmp_path, length):
         with pytest.raises(IndexError):
             _ = history[index]
     assert phase_trace(history) == phase_trace(rows)
+    for count in {0, length, max(0, length - 1), min(length, ROWS + 1)}:
+        arrays = list(history.arrays(count))
+        assert all(len(a) <= ROWS and not a.flags.writeable for a in arrays)
+        assert [tuple(r) for a in arrays for r in a.tolist()] == rows[:count]
+        if arrays:
+            with pytest.raises(ValueError):
+                arrays[0][0, 0] = 42
     tokens = PackedHistory(2, [(a & 65535, b) for a, b in rows])
     assert cpu_trace(tokens) == cpu_trace(list(tokens))
     path = tmp_path / "history.safetensors"
@@ -45,6 +52,9 @@ def test_limits_self_extend_and_invalid_rows_are_not_coerced():
     for width in (True, 0, -1, 4097):
         with pytest.raises(ValueError):
             PackedHistory(width)
+    for count in (True, -1, 3):
+        with pytest.raises(ValueError, match="prefix count"):
+            list(history.arrays(count))
     for row in ([1, 2], (True, 1), (1.0, 2), (1,), (1 << 63, 0), (-(1 << 63) - 1, 0)):
         before = list(history)
         with pytest.raises(ValueError):

@@ -87,6 +87,22 @@ class PackedHistory(Sequence):
             yield from self._rows(chunk)
         yield from self._tail
 
+    def arrays(self, count=None):
+        """Read-only numeric prefix blocks without materializing Python rows."""
+        count = len(self) if count is None else count
+        if type(count) is not int or not 0 <= count <= len(self):
+            raise ValueError("integer history prefix count is outside retained rows")
+        for payload in self._chunks:
+            if not count:
+                return
+            block = self._array(payload)[:count]
+            yield block
+            count -= len(block)
+        if count:
+            block = np.asarray(self._tail[:count], dtype="<i8")
+            block.flags.writeable = False
+            yield block
+
     def __eq__(self, other):
         if not isinstance(other, Sequence):
             return NotImplemented

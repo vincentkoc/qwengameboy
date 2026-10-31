@@ -1844,3 +1844,17 @@ and no cable edges yet. Its older report sampled code provenance at completion;
 the private receipt now records the actual launch source and preserves the late
 samples separately. CPU/traces/controller/timings are untouched. Continue that
 exact controller under the qualified storage/runtime; trade is not complete.
+
+
+Chunked-history hashing now reads bounded read-only numeric arrays, avoiding
+Python row reconstruction. The same full-size traces hash in 0.169782/0.169730 s
+versus 3.190286/3.630922 s in alternating row-decoding screens. Exact byte
+contracts/hashes/counts agree; PERFORMANCE.md separates process CPU and setup.
+Nineteen prefix/readonly/codec/hash and actual pending-pair disk cases pass in
+13.11 s. A same-input actual full-memory continuation preserves every byte,
+dtype and shape of all 4,943 tensors and all parsed metadata. Functional setup /
+execution / save: 19.099978 / 0.181299 / 3.479812 s. This removes a reporting
+regression; emitted CPU arithmetic remains unchanged. The Kadabra pair has
+resumed its exact pending action under the published lossless-history checkpoint,
+with no controller restart. A new original 8x16 object-priority full-frame
+cartridge is being checked independently; no result is claimed yet.
