@@ -31,6 +31,7 @@ class Peripherals:
     lcd_dot: int = 0
     ly: int = 0
     stat_line: bool = False
+    lyc_line: bool = False
     stat_write_until: int = 0
     dma_source: int = 0
     dma_index: int = 160
@@ -203,7 +204,14 @@ class Peripherals:
         mode = 1 if self.ly >= 144 else 2 if self.lcd_dot < 80 else 3 if self.ppu_x < 160 else 0
         if not on:
             mode = 0
-        coincidence = self.mirror[0xFF44] == self.mirror[0xFF45]
+        comparison = self.mirror[0xFF44]
+        if on and self.ly == 153:
+            # DMG-B: LY readback changes before the comparator switches to 0.
+            # Unavailable comparisons clear STAT.2 but retain the IRQ latch.
+            comparison = 153 if 4 <= self.lcd_dot < 6 else 0 if self.lcd_dot >= 10 else None
+        coincidence = comparison is not None and comparison == self.mirror[0xFF45]
+        if comparison is not None:
+            self.lyc_line = coincidence
         stat = (self.mirror[0xFF41] & 0x78) | 0x80 | mode | (int(coincidence) << 2)
         self.emit(0xFF41, stat, "ppu")
         enables = 0x78 if self.cycle < self.stat_write_until else stat & 0x78
@@ -211,7 +219,7 @@ class Peripherals:
             (mode == 0 and enables & 8)
             or (mode == 1 and enables & 16)
             or (mode == 2 and enables & 32)
-            or (coincidence and enables & 64)
+            or (self.lyc_line and enables & 64)
         )
         if line and not self.stat_line:
             self.interrupt(1, "ppu")
@@ -428,6 +436,8 @@ class Peripherals:
         if self.ly == 153 and self.lcd_dot == 4:
             self.emit(0xFF44, 0, "ppu")
             self.update_stat()
+        elif self.ly == 153 and self.lcd_dot in (6, 10):
+            self.update_stat()
         if self.lcd_dot == 456:
             self.lcd_dot = 0
             self.ly = (self.ly + 1) % 154
@@ -459,7 +469,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 8, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 9, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -482,13 +492,13 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8):
+        if snapshot["version"] not in (6, 7, 8, 9):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
         if "line_scx_fine" not in state:
-            if snapshot["version"] == 8 or (
+            if snapshot["version"] >= 8 or (
                 state["mirror"][0xFF40] & 128
                 and state["ly"] < 144
                 and state["lcd_dot"] >= 80
@@ -497,12 +507,20 @@ class Peripherals:
                 raise ValueError("snapshot is missing the active fine-scroll latch")
         elif type(state["line_scx_fine"]) is not int or not 0 <= state["line_scx_fine"] < 8:
             raise ValueError("invalid fine-scroll latch")
+        if "lyc_line" not in state:
+            if snapshot["version"] == 9 or (
+                state["mirror"][0xFF40] & 128 and state["ly"] == 153 and state["lcd_dot"] < 10
+            ):
+                raise ValueError("snapshot is missing the active LYC latch")
+        elif type(state["lyc_line"]) is not bool:
+            raise ValueError("invalid LYC latch")
 
     def restore(self, snapshot):
         self.check_snapshot(snapshot)
         self.__dict__ = copy.deepcopy(snapshot["state"])
         # Legacy states outside pixel transfer acquire a fresh latch at dot 80.
         self.__dict__.setdefault("line_scx_fine", 0)
+        self.__dict__.setdefault("lyc_line", self.mirror[0xFF44] == self.mirror[0xFF45])
 
 
 @dataclass

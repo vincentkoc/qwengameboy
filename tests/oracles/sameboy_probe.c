@@ -116,3 +116,20 @@ int qgb_sameboy_pair(void *left,void *right,uint64_t interval,unsigned limit,uin
     }
     return 1;
 }
+
+/* Test-only peripheral observation: IE=0 and genuine guest HALT. No CPU retires. */
+#include "timing.h"
+#include "display.h"
+int qgb_sameboy_halted_ppu_trace(void *context,unsigned count,uint8_t *out){
+    struct qgb_sameboy *p=context;
+    if(p->peer || !p->gb.halted || p->gb.stopped || p->gb.interrupt_enable || !count || count>4096)return -1;
+    for(unsigned i=0;i<count;i++){
+        GB_display_sync(&p->gb);
+        out[4*i]=GB_read_memory(&p->gb,0xFF44);
+        out[4*i+1]=GB_read_memory(&p->gb,0xFF41);
+        out[4*i+2]=GB_read_memory(&p->gb,0xFF0F);
+        out[4*i+3]=p->gb.lyc_interrupt_line;
+        GB_advance_cycles(&p->gb,1);p->clocks+=2;
+    }
+    return 0;
+}

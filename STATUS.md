@@ -39,10 +39,13 @@ not a hardware-completeness or commercial-compatibility claim.
   peak process RSS for the bounded capacity run is 2.78 GB. Full dense HF
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
-  mapper and peripherals. Current schemas: machine 4, peripherals 8. Serial-idle
+  mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
+  peripherals 9. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
+  Peripheral-6/7/8 states without an LYC IRQ latch reject during the ambiguous
+  first ten dots of line 153; other legacy states derive the stable latch.
   Other incompatible snapshots reject explicitly. Fresh-process checkpoint/CLI
   execution and mid-record disk replay pass.
 
@@ -1708,3 +1711,31 @@ also agrees. Setup/execution/save: 15.090826/0.250869/9.464227 s, with the same
 CPU/phase hashes and 125 atomic records / 4,625 reuses. This is a functional
 comparison, not an isolated end-to-end performance claim. Active long budgets
 remain untouched and continue under their launch-time code.
+
+
+Selected DMG-B line-153 LYC timing now separates visible LY, STAT coincidence
+and the held LYC interrupt latch. The old host fails the independent LYC=0/153
+IO vectors. Pinned SameBoy now supplies single-T LY/STAT/IF plus its internal
+latch after genuine original guest HALT/IE=0; all 25 relative samples for
+LYC=0/153/152 agree (four reference/clock cases, 5.08 s). This qualifies the
+relative visible-LY anchor, not absolute LCD startup or silicon completeness.
+Both actual emitted profiles read C1 before dot 10, preserve it in WRAM and
+execute the IRQ vector/stack and ISR marker 42, with exact scalar phase checks
+and numeric disk replay. Those cases pass in the initial six-case successful
+subset (11.98 s overall, one unrelated test-exception assertion then corrected).
+
+Sixty related STAT/timer/DMA/raster/window/storage/boot cases pass in 134.08 s,
+with the existing end-of-M rapid-toggle hardware case still explicitly xfailed.
+The two stale exception/schema assertions from that run are corrected and pass
+in the nine-case follow-up (38.22 s), which also checks serial admission and
+both independent SameBoy DMA/full-frame cases. End/start-of-M frame setup /
+execution: 3.905814/10.255466 s and 4.496112/10.634365 s. All CPU/phase/frame
+hashes and counts match the preceding cartridge proof. These overlapping
+qualification timings are not speed comparisons.
+
+Host schema 9 persists the Boolean LYC latch. Legacy 6–8 states without it
+reject before mutation in line-153 dots 0–9 and derive the stable latch
+elsewhere; prior serial/fine-scroll guards remain. No compiled arithmetic or
+CPU rule changes. The active boot, full-turn and genuine Kadabra pair keep their
+loaded implementations until natural budget boundaries. Remaining commercial
+completion gates are still active, with no missing-ROM or external blocker.

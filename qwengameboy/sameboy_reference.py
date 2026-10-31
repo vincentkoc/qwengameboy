@@ -112,6 +112,8 @@ def library(root):
                 getattr(lib, "qgb_sameboy_" + name).argtypes = [c.c_void_p] * 2
             lib.qgb_sameboy_buttons.argtypes = [c.c_void_p, c.c_uint8]
             lib.qgb_sameboy_destroy.argtypes = [c.c_void_p]
+            lib.qgb_sameboy_halted_ppu_trace.argtypes = [c.c_void_p, c.c_uint, c.c_void_p]
+            lib.qgb_sameboy_halted_ppu_trace.restype = c.c_int
             lib.qgb_sameboy_battery.argtypes = [c.c_void_p, c.c_void_p, c.c_size_t]
             lib.qgb_sameboy_frame.argtypes = [c.c_void_p, c.c_uint8, c.c_uint, c.POINTER(c.c_uint)]
             lib.qgb_sameboy_pair.argtypes = [
@@ -213,6 +215,20 @@ class SameBoyReference:
         if result < 0:
             raise RuntimeError("SameBoy reference did not advance")
         return {"frame_callback_complete": bool(result), "run_calls": count.value, **self.stats()}
+
+    def halted_ppu_trace(self, t_cycles):
+        """Test-only (LY, STAT, IF, internal LYC latch) after HALT with IE=0.
+
+        This advances peripheral clocks, not CPU instructions. It cannot run a
+        connected peer, an enabled interrupt or any game-play execution budget.
+        """
+        self.check_open()
+        if self.peer or type(t_cycles) is not int or not 1 <= t_cycles <= 4096:
+            raise ValueError("isolated peripheral trace requires 1..4096 T-cycles")
+        out = (c.c_uint8 * (4 * t_cycles))()
+        if self.lib.qgb_sameboy_halted_ppu_trace(self.context, t_cycles, out):
+            raise ValueError("peripheral trace requires genuine guest HALT with IE=0")
+        return [tuple(out[i * 4 : i * 4 + 4]) for i in range(t_cycles)]
 
     def advance_link(self, *, clock_8mhz=140448, run_limit=1000000):
         """Step both references toward max(current clocks) + the interval.
