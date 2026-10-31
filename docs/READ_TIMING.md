@@ -54,7 +54,7 @@ permission is selected when the result record is computed, rather than at each
 later write's bus cycle. Peripheral event sampling uses the end of a machine
 cycle, not an independently qualified silicon T-phase. Read-timed link scheduling,
 STOP oscillator behavior, I/O read masks and interrupt edge races remain further
-gates. No idle skipping is implemented. Whole-machine snapshot schema 3 rejects
+gates. No idle skipping is implemented. Whole-machine snapshot schema 4 rejects
 older whole-machine snapshots rather than guessing missing timing state.
 
 ## Optional opcode and operand fetch phases
@@ -77,5 +77,48 @@ arrives during a fetch. The six cases passed in 6.27 s. All 512 base/CB decode
 cases and the stock HF late-memory-change test passed in 93.41 s together.
 Mid-record replay additionally retains both fetch and data latches and their
 already-advanced clock. These tests qualify their explicit cases, not all
-silicon bus edge races. Write permissions are still selected when the result
-record is computed and can become stale before its later write cycle.
+silicon bus edge races. With fetch/read phases alone, write permissions are selected when the result
+record is computed and can become stale before its later write cycle; the write
+profile below removes this limitation.
+
+## Optional emitted writes and early IRQ acknowledgement
+
+`timed_writes=True` / CLI `compile --timed-writes` enables the complete staged
+fetch/read/write protocol with `timing="reads"`. It requires fetch and read
+phases. PREPARE's two read-time outputs continue with WRITE_TIME/WRITE2_TIME
+(families 38/39), then PHASE_ACK/NO_ACK (46/47). IRQ acknowledgement updates the
+recurrent IF head and host mirror before its stack-write cycles. A newly raised
+interrupt during service is retained rather than cleared again at final commit.
+
+For a scheduled write, WRITE_PHASE/WRITE2_PHASE commands (12/13) generate three
+address-low/address-high/value tokens: families 40/41/42 or 43/44/45. Forwarding
+the generated value writes recurrent memory with the current BUS permission.
+IF/IE update in this phase, and mapper changes use captured per-write permission.
+The host observes those generated tokens and updates its peripheral mirror.
+No address/value comes from a host opcode interpreter. The final 29-token CPU
+record repeats the write intent for comparison but does not perform it again.
+The host checks exact equality between phase attempts and the final record.
+CLI token totals now include both CPU records and generated bus-phase tokens,
+with separate counters for each component.
+
+Targeted actual-tensor evidence:
+- VRAM permission changing between opcode fetch and write, both blocked and
+  newly allowed cases; IRQ reassertion after early ACK; stack disk replay; and
+  DMA starting on the first write and blocking the second (5 tests, 13.25 s).
+- IF reassertion between two CPU writes, DMA-blocked IE after an allowed HRAM
+  write, and MBC3 phase writes/initial DMA-bank mirrors (3 tests, 11.97 s).
+- All 512 base/CB decode cases including undefined traps (67.36 s).
+- Unmodified stock HF and native match every phase/CPU token for an actual
+  store/load pair and interrupt acknowledge/stack transition (68.92 s).
+- Fresh-process full-memory CLI, legacy checkpoint and prior Machine regressions
+  passed together (10 tests, 50.34 s).
+
+Snapshot schema 4 also retains already-observed writes and mapper mirror state.
+A resumed record must not repeat an I/O side effect such as starting DMA. Initial
+host DMA mirrors now use the explicitly seeded ROM/RAM bank before the first
+instruction, including disabled cartridge RAM. Authoritative CPU storage remains
+recurrent. These results remove stale write-permission selection in this optional
+profile. Silicon T-phase sampling, complete PPU FIFO/collisions, STOP oscillator,
+I/O read masks and general linked scheduling remain unqualified.
+The DMA mid-record side-effect replay passed separately in 14.14 s, retaining
+the in-flight DMA byte index rather than restarting the transfer.

@@ -39,6 +39,8 @@ READ_TIME, READ2_TIME = 34, 35
 PREPARE, SAMPLE, SAMPLE2 = 5, 6, 7
 FETCH_STATE, FETCH_LENGTH = 36, 37
 BOUNDARY, FETCH_OPCODE, FETCH_OPERAND, FETCH_HIGH = 8, 9, 10, 11
+WRITE_TIME, WRITE2_TIME, W1LO, W1HI, W1VAL, W2LO, W2HI, W2VAL, PHASE_ACK, NO_ACK = range(38, 48)
+WRITE_PHASE, WRITE2_PHASE = 12, 13
 REGS = [B, C, D, E, H, L, None, A]
 FIELDS = [
     PCLO,
@@ -132,6 +134,7 @@ def compile_core(
     bus_control=False,
     timed_reads=False,
     timed_fetches=False,
+    timed_writes=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
@@ -139,6 +142,8 @@ def compile_core(
         raise ValueError("timed reads require compiled bus-control gates")
     if timed_fetches and not timed_reads:
         raise ValueError("timed fetches require compiled read phases")
+    if timed_writes and not timed_fetches:
+        raise ValueError("timed writes require compiled fetch phases")
     from . import rom as packed_rom
 
     tables = {}
@@ -146,9 +151,18 @@ def compile_core(
     g = Logic(Target(key_heads=16, value_heads=32 if rom_size else 16, intermediate=3584))
     one = g.one
     const = g.const
+    family_count = 33
+    if bus_control:
+        family_count = 34
+    if timed_reads:
+        family_count = 36
+    if timed_fetches:
+        family_count = 38
+    if timed_writes:
+        family_count = 48
     fam = {
         i: g.token_feature(f"family{i}", lambda t, i=i: int(t // 256 == i))
-        for i in range(38 if timed_fetches else 36 if timed_reads else 34 if bus_control else 33)
+        for i in range(family_count)
     }
     step = g.token_feature("STEP", lambda t: int(t == STEP))
     commit = g.token_feature("COMMIT", lambda t: int(t == COMMIT))
@@ -161,12 +175,30 @@ def compile_core(
         )
 
     state = {}
-    for field in REGISTER_FIELDS + [MLO, MHI] + ([BUS] if bus_control else []):
+    state_order = REGISTER_FIELDS + [MLO, MHI] + ([BUS] if bus_control else [])
+    if timed_writes:
+        state_order = [MLO, MHI, BUS] + [r for r in REGISTER_FIELDS if r not in (IF, IE)] + [IF, IE]
+    for field in state_order:
         write = fam[field]
         if field == MLO:
             write += fam[SEED_LO] + fam[M2LO]
+            if timed_writes:
+                write += fam[W1LO] + fam[W2LO]
         if field == MHI:
             write += fam[SEED_HI] + fam[M2HI]
+            if timed_writes:
+                write += fam[W1HI] + fam[W2HI]
+        if timed_writes and field in (IF, IE):
+            address = 0xFF0F if field == IF else 0xFFFF
+            current_address = state[MLO] + state[MHI]
+            match = g.and_(
+                [b if address >> i & 1 else one - b for i, b in enumerate(current_address)]
+                + [one - state[BUS][0]],
+                f"phase.io{field}.address",
+            )
+            write += g.and_([fam[W1VAL] + fam[W2VAL], match], f"phase.io{field}.write")
+            if field == IF:
+                write += fam[PHASE_ACK]
         state[field] = g.slot_head(
             f"state.{field}", {0: write}, {0: one}, {i + 2: b for i, b in enumerate(val)}, one
         )
@@ -214,7 +246,7 @@ def compile_core(
         return g.and_([dma, vram, oam], name + ".allowed")
 
     seed_flag = fam[SEED_VAL]
-    write_flag = fam[MVAL] + fam[M2VAL]
+    write_flag = fam[W1VAL] + fam[W2VAL] if timed_writes else fam[MVAL] + fam[M2VAL]
     if bus_control:
         write_flag = g.and_(
             [write_flag, allowed(addr, "memory.write.bus", True)], "memory.write.allowed"
@@ -817,6 +849,8 @@ def compile_core(
         for i, (a, addr, v) in enumerate(write2)
     ] + [(service, spminus2, pc[:8])]
 
+    write_permissions = {}
+
     def emit_write(cases, name):
         enabled = sum((a for a, _, _ in cases), const(0)[0])
         address = choose(
@@ -851,6 +885,11 @@ def compile_core(
         valid = one - g.and_([enabled, one - available - romwrite - unusable], name + ".invalid")
         if bus_control:
             ok = allowed(address, name + ".bus", True)
+            if timed_writes:
+                ok = capture(
+                    [ok], WRITE_PHASE if name == "write1" else WRITE2_PHASE, name + ".permission"
+                )[0]
+                write_permissions[name] = ok
             valid = one - g.and_([ok, one - valid], name + ".bus.valid")
         return enabled, address, value, valid
 
@@ -858,6 +897,10 @@ def compile_core(
     w2, wa2, wv2, valid2 = emit_write(write2, "write2")
     # Echo pages are mapped by match_page; IF and IE are coherently updated by CPU writes.
     for r, address in [(IF, 0xFF0F), (IE, 0xFFFF)]:
+        if timed_writes:
+            # Early ACK and phase value tokens already updated the live head.
+            generated[r] = state[r]
+            continue
         first = g.and_([w1, eq(wa1, address, f"{r}.write1.addr")], f"{r}.write1")
         second = g.and_([w2, eq(wa2, address, f"{r}.write2.addr")], f"{r}.write2")
         if bus_control:
@@ -876,7 +919,12 @@ def compile_core(
                 )
                 if bus_control:
                     active = g.and_(
-                        [active, allowed(address, f"mapper{r}.{i}.bus", True)],
+                        [
+                            active,
+                            write_permissions[f"write{i + 1}"]
+                            if timed_writes
+                            else allowed(address, f"mapper{r}.{i}.bus", True),
+                        ],
                         f"mapper{r}.{i}.allowed",
                     )
                 if r == ROMBANK:
@@ -954,6 +1002,44 @@ def compile_core(
             ([prepare], const(READ_TIME, family_bits) + first_time),
             ([fam[READ_TIME]], const(READ2_TIME, family_bits) + second_time),
         ]
+    if timed_writes:
+        normal_first = choose(
+            [
+                (w2, increment(generated[CYCLES], 252, "write.first-4")),
+                (one - w2, generated[CYCLES]),
+            ],
+            8,
+            "write.first.normal",
+        )
+        first_when = choose(
+            [(w1, select_default([(service, const(12))], normal_first, "write.first.irq"))],
+            8,
+            "write.first.when",
+        )
+        second_when = choose(
+            [(w2, select_default([(service, const(16))], generated[CYCLES], "write.second.irq"))],
+            8,
+            "write.second.when",
+        )
+        cases += [
+            ([fam[READ2_TIME]], const(WRITE_TIME, family_bits) + first_when),
+            ([fam[WRITE_TIME]], const(WRITE2_TIME, family_bits) + second_when),
+            ([fam[WRITE2_TIME], service], const(PHASE_ACK, family_bits) + acknowledged),
+            ([fam[WRITE2_TIME], one - service], const(NO_ACK, family_bits) + const(0)),
+        ]
+        for command, lo, hi, value, address, data, valid_write in [
+            (WRITE_PHASE, W1LO, W1HI, W1VAL, wa1, wv1, valid1),
+            (WRITE2_PHASE, W2LO, W2HI, W2VAL, wa2, wv2, valid2),
+        ]:
+            trigger = g.token_feature(
+                f"write.command{command}", lambda t, command=command: int(t == command)
+            )
+            cases += [
+                ([trigger, valid_write], const(lo, family_bits) + address[:8]),
+                ([trigger, one - valid_write], const(0, family_bits) + const(TRAP)),
+                ([fam[lo]], const(hi, family_bits) + address[8:]),
+                ([fam[hi]], const(value, family_bits) + data),
+            ]
     if timed_fetches:
         boundary_command = g.token_feature("BOUNDARY", lambda t: int(t == BOUNDARY))
         fetch_command = g.token_feature("FETCH_OPCODE", lambda t: int(t == FETCH_OPCODE))
@@ -991,8 +1077,7 @@ def compile_core(
         code,
         state,
         latch,
-        vocab_size=(38 if timed_fetches else 36 if timed_reads else 34 if bus_control else 33)
-        * 256,
+        vocab_size=family_count * 256,
         family_bits=family_bits,
         tables={
             "rom_heads": tables,
@@ -1002,6 +1087,7 @@ def compile_core(
             "bus_control": bus_control,
             "timed_reads": timed_reads,
             "timed_fetches": timed_fetches,
+            "timed_writes": timed_writes,
         },
     )
 

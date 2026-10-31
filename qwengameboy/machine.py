@@ -42,6 +42,12 @@ class Machine:
         self.pending_events = None
         self.read_elapsed = 0
         self.phase_tokens = []
+        self.phase_writes = []
+        self.phase_attempts = []
+        self.mapper_fields = {
+            r: (initial or {}).get(r, 1 if r == k.ROMBANK else 0)
+            for r in (k.ROMBANK, k.RAMBANK, k.RAMENABLE)
+        }
         self.program = bytes(program)
         self.eram = bytearray(32768)
         self.host.mirror[: min(len(program), 32768)] = program[:32768]
@@ -53,6 +59,7 @@ class Machine:
                 self.eram[bank * 8192 + address - 0xA000] = value
         for field, address in [(k.IF, 0xFF0F), (k.IE, 0xFFFF)]:
             self.host.mirror[address] = (initial or {}).get(field, self.host.mirror[address])
+        self.sync_mapper(self.mapper_fields, [])
         if compiled.tables and compiled.tables["rom_size"]:
             initialize(self.backend, compiled, program)
             prompt = k.seed(b"", initial, memory)
@@ -158,18 +165,29 @@ class Machine:
             raise RuntimeError("invalid emitted continuation")
         fields = {r: t % 256 for r, t in zip(k.FIELDS, record)}
         start = len(self.host.events)
-        if fields[CONTROL] & 16:
+        phase_writes = bool(self.compiled.tables.get("timed_writes"))
+        if fields[CONTROL] & 16 and not phase_writes:
             self.host.write(0xFF0F, fields[k.ACK])
-        writes = []
+        attempts = []
         for flag, lo, hi, data in [(1, MLO, MHI, MVAL), (2, k.M2LO, k.M2HI, k.M2VAL)]:
             if fields[CONTROL] & flag:
                 address = fields[lo] + 256 * fields[hi]
-                if not self.compiled.tables.get("bus_control") or self.host.cpu_accessible(
-                    address, self.bus_control, True
-                ):
-                    writes.append((flag, address, fields[data]))
+                attempts.append((flag, address, fields[data]))
+        if phase_writes:
+            if attempts != self.phase_attempts:
+                raise RuntimeError("compiled write phases differ from final commit")
+            writes = self.phase_writes.copy()
+        else:
+            writes = [
+                (flag, address, value)
+                for flag, address, value in attempts
+                if not self.compiled.tables.get("bus_control")
+                or self.host.cpu_accessible(address, self.bus_control, True)
+            ]
         elapsed = self.read_elapsed
-        for flag, address, value in writes:
+        if elapsed > fields[CYCLES]:
+            raise RuntimeError("compiled bus phase exceeded instruction duration")
+        for flag, address, value in [] if phase_writes else writes:
             if advance and self.timing in ("mcycle", "reads"):
                 offset = (
                     fields[CYCLES] - (8 if flag == 1 else 4)
@@ -181,8 +199,26 @@ class Machine:
             if address == 0xFF46:
                 self.validate_dma_source(value, fields)
             self.host.write(address, value)
+        self.sync_mapper(fields, writes)
+        self.pending_events = start
+        self.commits.append(tuple(record))
+        self.decoder = []
+        self.read_elapsed = 0
+        self.phase_writes = []
+        self.phase_attempts = []
+        if advance:
+            self.host.tick(fields[CYCLES] - elapsed)
+            self.flush_events()
+        return fields, continuation
+
+    def sync_mapper(self, fields, writes):
+        self.mapper_fields = {r: fields[r] for r in (k.ROMBANK, k.RAMBANK, k.RAMENABLE)}
         if len(self.program) >= 32768:
-            bank = fields[k.ROMBANK] & (len(self.program) // 16384 - 1)
+            bank = (
+                fields[k.ROMBANK] & (len(self.program) // 16384 - 1)
+                if self.compiled.tables.get("mapper") == "mbc3"
+                else 1
+            )
             self.host.mirror[0x4000:0x8000] = self.program[bank * 16384 : (bank + 1) * 16384]
         if self.compiled.tables and self.compiled.tables.get("mapper") == "mbc3":
             bank = fields[k.RAMBANK]
@@ -193,18 +229,12 @@ class Machine:
             self.host.mirror[0xA000:0xC000] = (
                 self.eram[bank * 8192 : (bank + 1) * 8192] if enabled else bytes([255]) * 8192
             )
-        self.pending_events = start
-        self.commits.append(tuple(record))
-        self.decoder = []
-        self.read_elapsed = 0
-        if advance:
-            self.host.tick(fields[CYCLES] - elapsed)
-            self.flush_events()
-        return fields, continuation
 
     def prepare_reads(self):
         """Read phases come from weights; the host has no opcode/address decoder."""
         self.read_elapsed = 0
+        self.phase_writes = []
+        self.phase_attempts = []
         if self.compiled.tables.get("timed_fetches"):
             self.prepare_fetches()
         self.inject([Event(self.host.cycle, -3, k.PREPARE, "compiled-read-phase")])
@@ -218,10 +248,38 @@ class Machine:
             self.backend.forward(output)
         if times[1] and (not times[0] or times[1] != times[0] + 4):
             raise RuntimeError("invalid compiled second read schedule")
+        writes = []
+        if self.compiled.tables.get("timed_writes"):
+            for family in (k.WRITE_TIME, k.WRITE2_TIME):
+                writes.append(self.phase_output(family, (0, 8, 12, 16, 20, 24)))
+            ack = self.backend.next_token
+            if ack // 256 not in (k.PHASE_ACK, k.NO_ACK):
+                raise RuntimeError("invalid compiled early IRQ acknowledge")
+            self.phase_tokens.append((self.host.cycle, ack))
+            self.backend.forward(ack)
+            if ack // 256 == k.PHASE_ACK:
+                self.host.write(0xFF0F, ack % 256)
         for when, command in zip(times, (k.SAMPLE, k.SAMPLE2)):
             if not when:
                 continue
             self.read_phase(when, command)
+        for flag, when, command, families in (
+            (1, writes[0] if writes else 0, k.WRITE_PHASE, (k.W1LO, k.W1HI, k.W1VAL)),
+            (2, writes[1] if writes else 0, k.WRITE2_PHASE, (k.W2LO, k.W2HI, k.W2VAL)),
+        ):
+            if not when:
+                continue
+            self.read_phase(when, command)
+            lo, hi, value = [self.phase_output(family, range(256)) for family in families]
+            address = lo + 256 * hi
+            self.phase_attempts.append((flag, address, value))
+            if self.host.cpu_accessible(address, self.bus_control, True):
+                if address == 0xFF46:
+                    self.validate_dma_source(value, self.mapper_fields)
+                offset = len(self.host.events)
+                self.host.write(address, value)
+                self.inject(self.host.events[offset:])
+                self.phase_writes.append((flag, address, value))
 
     def read_phase(self, when, command):
         if when < self.read_elapsed:
@@ -231,12 +289,19 @@ class Machine:
         flags = self.host.bus_flags()
         if flags != self.bus_control:
             self.inject([Event(self.host.cycle, -1, flags, "bus-control")])
-        self.inject([Event(self.host.cycle, -3, command, "compiled-read-phase")])
+        source = (
+            "compiled-write-phase"
+            if command in (k.WRITE_PHASE, k.WRITE2_PHASE)
+            else "compiled-read-phase"
+        )
+        self.inject([Event(self.host.cycle, -3, command, source)])
 
     def phase_output(self, family, allowed):
         output = self.backend.next_token
+        if output == TRAP:
+            raise RuntimeError("compiled CPU capacity/undefined-opcode trap")
         if output // 256 != family or output % 256 not in allowed:
-            raise RuntimeError("invalid compiled fetch schedule")
+            raise RuntimeError("invalid compiled bus phase")
         self.phase_tokens.append((self.host.cycle, output))
         self.backend.forward(output)
         return output % 256
@@ -267,7 +332,7 @@ class Machine:
 
     def snapshot(self):
         return {
-            "version": 3,
+            "version": 4,
             "timing": self.timing,
             "bus_control": self.bus_control,
             "cpu": self.backend.snapshot(),
@@ -278,12 +343,15 @@ class Machine:
             "pending_events": self.pending_events,
             "read_elapsed": self.read_elapsed,
             "phase_tokens": self.phase_tokens.copy(),
+            "phase_writes": self.phase_writes.copy(),
+            "phase_attempts": self.phase_attempts.copy(),
+            "mapper_fields": self.mapper_fields.copy(),
             "program": self.program,
             "eram": bytes(self.eram),
         }
 
     def restore(self, snapshot):
-        if snapshot["version"] != 3:
+        if snapshot["version"] != 4:
             raise ValueError("incompatible machine snapshot")
         self.timing = snapshot["timing"]
         self.bus_control = snapshot["bus_control"]
@@ -297,6 +365,9 @@ class Machine:
         self.pending_events = snapshot["pending_events"]
         self.read_elapsed = snapshot["read_elapsed"]
         self.phase_tokens = snapshot["phase_tokens"].copy()
+        self.phase_writes = snapshot["phase_writes"].copy()
+        self.phase_attempts = snapshot["phase_attempts"].copy()
+        self.mapper_fields = snapshot["mapper_fields"].copy()
 
 
 class PairedMachines:

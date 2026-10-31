@@ -102,7 +102,7 @@ def test_scheduled_reads_keep_exact_reference_commits(compiled):
     assert [t % 256 for _, t in m.phase_tokens if t // 256 == k.READ_TIME].count(12) == 1
 
 
-def static_record(executor, fetches=False):
+def static_record(executor, fetches=False, writes=False):
     if fetches:
         executor.forward(k.BOUNDARY)
         t = executor.next_token
@@ -124,9 +124,29 @@ def static_record(executor, fetches=False):
         assert t // 256 == family
         times.append(t % 256)
         executor.forward(t)
+    write_times = []
+    if writes:
+        for family in (k.WRITE_TIME, k.WRITE2_TIME):
+            t = executor.next_token
+            assert t // 256 == family
+            write_times.append(t % 256)
+            executor.forward(t)
+        t = executor.next_token
+        assert t // 256 in (k.PHASE_ACK, k.NO_ACK)
+        executor.forward(t)
     for when, command in zip(times, (k.SAMPLE, k.SAMPLE2)):
         if when:
             executor.forward(command)
+    for when, command, families in (
+        (write_times[0] if writes else 0, k.WRITE_PHASE, (k.W1LO, k.W1HI, k.W1VAL)),
+        (write_times[1] if writes else 0, k.WRITE2_PHASE, (k.W2LO, k.W2HI, k.W2VAL)),
+    ):
+        if when:
+            executor.forward(command)
+            for family in families:
+                t = executor.next_token
+                assert t // 256 == family
+                executor.forward(t)
     executor.forward(STEP)
     record = []
     for _ in range(len(k.FIELDS) + 2):
@@ -140,11 +160,18 @@ def static_record(executor, fetches=False):
     return record
 
 
-@pytest.mark.parametrize("fetches", [False, True])
+@pytest.mark.parametrize("fetches", [False, True, "writes"])
 def test_all_base_cb_instructions_with_staged_read_latches(compiled, fetches):
     _c, w = compiled
     if fetches:
-        w = emit(k.compile_core(bus_control=True, timed_reads=True, timed_fetches=True))
+        w = emit(
+            k.compile_core(
+                bus_control=True,
+                timed_reads=True,
+                timed_fetches=True,
+                timed_writes=fetches == "writes",
+            )
+        )
     executor = NativeExecutor(w)
     initial = {
         k.PCLO: 64,
@@ -166,7 +193,7 @@ def test_all_base_cb_instructions_with_staged_read_latches(compiled, fetches):
             executor.reset()
             for t in k.seed(program, initial, memory)[:-1]:
                 executor.forward(t)
-            record = static_record(executor, fetches)
+            record = static_record(executor, fetches, writes=fetches == "writes")
             if not prefix and opcode in k.ILLEGAL:
                 assert record == [TRAP]
             else:
