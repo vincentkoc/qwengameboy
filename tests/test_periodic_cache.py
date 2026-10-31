@@ -35,6 +35,7 @@ def test_numeric_period_matches_every_physical_boundary_and_external_input(circu
             m.inject(m.host.events[offset:])
     refs = [reference(m, data, initial, memory) for m in (slow, fast)]
     cache = PeriodicCache(fast)
+    restored = False
     for i in range(210):
         offsets = [len(m.input_trace) for m in (slow, fast)]
         if case == "joypad" and i == 61:
@@ -53,10 +54,15 @@ def test_numeric_period_matches_every_physical_boundary_and_external_input(circu
             compare(m.commits[-1], ref)
             ref.bus.finish(fields[core.CYCLES])
         state_equal(slow, fast)
-        if i == 49:
+        if not restored and (
+            i == 49 or case == "plain" and cache.templates is not None and cache.index != 0
+        ):
+            if case == "plain":
+                assert cache.templates is not None and cache.index != 0
             path = tmp_path / "periodic.safetensors"
             checkpoint.save_snapshot(fast.snapshot(), path)
             fast.restore(checkpoint.load_snapshot(path))
+            restored = True
         if fields[core.STATUS] & 8:
             break
     if case == "fast_timer":
@@ -66,6 +72,7 @@ def test_numeric_period_matches_every_physical_boundary_and_external_input(circu
     if case in ("timer", "fast_timer", "joypad"):
         assert fields[core.STATUS] & 8 and fast.host.mirror[0xFFB0] == 1
     assert slow.memoized_instructions == 0
+    assert restored or case == "fast_timer"
     print(
         {"case": case, "instructions": len(fast.commits), "periodic": cache.periodic_instructions}
     )

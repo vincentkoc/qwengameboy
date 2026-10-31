@@ -1,5 +1,9 @@
 # Emitted-tensor runtime acceleration
 
+Latest maintained-kernel waiting-loop pairs and private prepared-program
+measurement policy are recorded at the end of this document. Historical kernel
+increments below remain separate measurements; their ratios are not multiplied.
+
 Baseline and native runs use the same full-memory emitted circuit and original
 program bytes, 1 MiB recurrent ROM and MBC3. Compilation, parameter emission,
 executor construction (including native compilation), ROM initialization and
@@ -304,3 +308,72 @@ allocation and exact RMS-scalar reuse did not consistently improve both original
 full-memory programs. They passed numeric comparisons but are absent from the
 maintained tensor kernel. Their detailed measurements remain in the private
 engineering receipt; no speedup is claimed for them.
+
+## Maintained-kernel paired waiting programs
+
+These pairs use the maintained tensor arithmetic with the new host rollback and
+optional numeric-period cache, after the visible commercial-frame qualification
+finished. No other project inference qualification overlaps them. Unrelated host
+load is uncontrolled. Each program has two alternating-order trials, with the
+same 1 MiB recurrent-memory coefficients and exact final numeric bits, complete
+host state, input transcript, CPU trace and bus-phase trace in both variants.
+Checkpoint load is shared and separate: 1.649432 s. The first machine setup
+includes native-library compilation; every setup includes ROM initialization and
+seed prefill. There are 128 measured steady-state records per run.
+
+| Program | Trial / variant | Setup s | Physical qualification s | Steady s |
+|---|---|---:|---:|---:|
+| JR -2 | 0 / physical | 4.529148 | 0.504173 | 22.076079 |
+| JR -2 | 0 / fixed point | 2.391478 | 0.586714 | 3.416185 |
+| JR -2 | 1 / fixed point | 2.196111 | 0.483271 | 2.266500 |
+| JR -2 | 1 / physical | 1.689989 | 0.423602 | 20.064133 |
+| HRAM poll | 0 / physical | 1.950242 | 1.368877 | 19.952383 |
+| HRAM poll | 0 / numeric period | 2.110149 | 1.521769 | 6.736647 |
+| HRAM poll | 1 / numeric period | 1.935545 | 0.943321 | 4.963267 |
+| HRAM poll | 1 / physical | 1.750467 | 1.292260 | 18.328810 |
+
+JR uses three initial physical records: total 131 records / 1,572 T, with 114
+reused records / 4,560 forwards. Actual forwards fall from 5,266 to 706. Mean
+steady-state time improves 7.42x. Its CPU/phase hashes are the same as the earlier
+JR benchmark. This supersedes the earlier timing measured with a shared,
+subsequently rejected workspace candidate; those historical figures remain labeled.
+
+The original HRAM poll is `LDH A,[FFB0]; AND A; JR Z` back to the read. Nine
+initial records execute physically in both variants: total 137 records / 1,276 T,
+88 reused records / 3,518 forwards, 5,500 versus 1,982 actual forwards. Repeated
+peripheral changes still force physical requalification within the measured
+steady interval. Mean improvement is 3.27x. CPU SHA-256:
+`da463e4b721764ccebb2ab4c7e30eb1c981f04bd8e254423bd6c2a752b91e23a`;
+phase SHA-256: `beab384f7b3fd30ae8c46aa33715d4bb71f3dd6d1d19849dc72bbbcdad55ab93`.
+These are waiting programs, without an active-gameplay or FPS inference.
+
+```sh
+uv run python -m qwengameboy.idle_benchmark \
+  --checkpoint checkpoints/dmg-1m-phased-ram.safetensors \
+  --wait self_branch --instructions 128 --repeat 2
+uv run python -m qwengameboy.idle_benchmark \
+  --checkpoint checkpoints/dmg-1m-phased-ram.safetensors \
+  --wait poll --periodic --instructions 128 --repeat 2
+```
+
+The separate `qwengameboy.prepared_benchmark` compares the same private prepared
+program with physical inference and numeric-period reuse. Both variants perform
+an identical physical warmup. Cache qualification is included in measured
+execution, rather than subtracted. It checks every record/phase independently
+and requires identical final numeric state, host state and transcripts across
+alternating trials. Prepared-source hash, measurement source hash and exact
+counts stay in a private report. It never modifies the requested screenshot.
+
+The first prepared stats measurement covers 32 physical warmup records and 256
+measured records, ending at 2,252 T. All four alternating runs agree in complete
+state, 11,871 actual forwards and CPU/phase transcripts. Physical times are
+40.244224 / 30.336993 s; cache-enabled times 28.721484 / 31.829500 s, with **zero
+reused records in either run**. These are not evidence of a cache speedup. A
+concurrent trace-inspection load also qualifies their timing. Source loading is
+separate (1.475854 s); setup and physical warmup are individually reported.
+
+The existing checked full-frame trace explains the next target: its dominant
+unchanging CPU wait first appears at record 1,045 and has a nine-instruction
+period, outside the initial eight-record bound. The measured first 288 records
+do not reach that wait. Qualification of the longer loop remains separate from
+this negative early-segment result; repeated PCs alone cannot authorize reuse.

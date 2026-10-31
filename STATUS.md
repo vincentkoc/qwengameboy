@@ -701,7 +701,8 @@ passes in 228.86 s. Native numeric-cache/profile/restore checks: three in 8.71 s
 The actual 1 MiB recurrent-memory poll also matches complete state and transcripts:
 41 records / 380 T, 22 reused records / 879 forwards, 772 actual forwards versus
 1,651. This first functional qualification overlaps the existing commercial-frame
-run; a controlled longer paired measurement remains next. See `docs/IDLE_CACHE.md`.
+run; the later paired measurements below replace its timing evidence.
+See `docs/IDLE_CACHE.md`.
 
 ## Verified visible post-evolution frame
 A later ordinary-input reference condition displays the genuinely evolved
@@ -724,3 +725,20 @@ navigation from the earlier species transition. The earlier compiled interval
 independently proved both Charmander-to-Charmeleon species changes. Host PPU,
 reference preparation and separate execution/export commits remain explicit.
 There is still no verified compiled title/boot frame or authentic trade proof.
+
+## Maintained full-memory performance evidence
+After the visible-frame run finished, alternating pairs on the maintained tensor
+kernel compare the same 128 steady records with physical inference and exact
+reuse. JR -2: 22.076079 / 20.064133 s physical, 3.416185 / 2.266500 s cached,
+7.42x mean. Three-instruction HRAM poll: 19.952383 / 18.328810 s physical,
+6.736647 / 4.963267 s periodic, 3.27x mean. Every final model bit, host state and
+complete CPU/bus/input transcript agrees. Shared load, per-run setup and physical
+qualification are separate in `docs/PERFORMANCE.md`; these remain waiting programs.
+
+A reusable private prepared-program benchmark also checks the same early stats
+segment in four alternating runs. All traces/state agree, but neither optimized
+run reuses a record: no active-game speedup is claimed from their timing variation.
+Inspection of the already checked full-frame trace finds a dominant nine-record
+wait beginning at record 1,045, beyond the first cache bound and measured early
+segment. This is the next measured optimization target. A disk restore explicitly
+inside a reused period also passes every subsequent boundary comparison (19.36 s).
