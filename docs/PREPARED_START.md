@@ -71,9 +71,14 @@ uv run python -m qwengameboy.frame_compare \
   --manifest /private/path/provenance.json --name pokered.gbc \
   --source /private/path/reference-start.safetensors \
   --checked /private/path/prepared-checked.safetensors \
-  --recipe /private/path/reference-recipe.json \
   --private-report /private/path/frame-comparison.json --marker c000
 ```
+
+The source already embeds its full reference recipe. Replay validates its
+ROM/adapter/profile identity in memory and writes no recipe or image. Optional
+`--recipe` checks an external copy instead. This keeps old proofs reproducible
+after a separate reference session advances. In-memory continuation copies the
+recipe before appending actions and does not alter the original document.
 
 An original stripe/IRQ guest qualifies this comparison path: 18,657 checked
 logical records, 653,013 logical output tokens, 74,700 T with the initial tail

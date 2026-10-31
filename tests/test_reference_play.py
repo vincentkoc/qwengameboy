@@ -87,6 +87,15 @@ def test_reference_only_private_video_and_button_replay_and_guest_sram(tmp_path)
     finally:
         resumed.close()
     document = json.loads(record.read_text())
+    memory_replay = ReferencePlay.replay(data, document)
+    try:
+        assert memory_replay.summary() == expected
+        memory_replay.apply(Action.parse('{"buttons":[],"frames":1}'))
+        assert memory_replay.frames == expected["frames"] + 1
+        assert json.loads(record.read_text()) == document
+        assert memory_replay.record is not document
+    finally:
+        memory_replay.close()
     document["oracle_sha256"] = "incorrect"
     record.write_text(json.dumps(document))
     with pytest.raises(ValueError, match="provenance"):

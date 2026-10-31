@@ -92,15 +92,24 @@ def main():
     p.add_argument("--name", required=True)
     p.add_argument("--source", type=Path, required=True)
     p.add_argument("--checked", type=Path, required=True)
-    p.add_argument("--recipe", type=Path, required=True)
+    p.add_argument(
+        "--recipe",
+        type=Path,
+        help="optional external recipe; default uses source's embedded recipe",
+    )
     p.add_argument("--private-report", type=Path, required=True)
     p.add_argument("--marker", type=lambda v: int(v, 16), action="append", default=[])
     args = p.parse_args()
     for path in (args.source, args.checked, args.recipe, args.private_report):
-        private_path(path)
+        if path is not None:
+            private_path(path)
     data = verified_input(args.manifest, args.name)
     source, checked = (checkpoint.load_snapshot(path) for path in (args.source, args.checked))
-    play = ReferencePlay(data, args.recipe, None)
+    play = (
+        ReferencePlay(data, args.recipe, None)
+        if args.recipe
+        else ReferencePlay.replay(data, source["recipe"])
+    )
     try:
         result = compare_frame(data, source, checked, play, args.marker)
     finally:

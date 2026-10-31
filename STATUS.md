@@ -473,3 +473,12 @@ its press across bounded resume. Default task explicitly asks for A/one frame;
 this is guided controller qualification, not autonomous battle strategy or vision.
 Six controller/action/boot tests pass in 10.49 s. The private actual commercial
 button-to-frame run is active; its final result will be reported separately.
+
+## Self-contained private reference replay
+Prepared starts embed their complete, identity-checked reference recipe. The
+frame checker can replay it entirely in memory, without depending on a mutable
+external session record or writing images. Separate continuation copies the
+recipe before appending actions. Four reference/controller/action tests pass
+in 11.00 s. The first Red prepared-frame comparison still matches every pixel
+and marker through this embedded route. This permits later ordinary-input
+reference preparation while preserving the earlier proof.

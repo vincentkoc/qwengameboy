@@ -1,6 +1,7 @@
 """Private reference-only gameplay preparation. Never an emitted CPU backend."""
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -50,8 +51,10 @@ def png(frame):
 
 
 class ReferencePlay:
-    def __init__(self, data, record_path, image_path):
-        self.record_path = private_path(record_path)
+    def __init__(self, data, record_path, image_path, *, saved_record=None):
+        if saved_record is not None and record_path is not None:
+            raise ValueError("choose an embedded recipe or a private recipe path")
+        self.record_path = private_path(record_path) if record_path is not None else None
         self.image_path = private_path(image_path) if image_path is not None else None
         self.data = data
         source = Path(__file__).resolve().parents[1] / "tests/oracles"
@@ -71,8 +74,10 @@ class ReferencePlay:
         self.frames = self.instructions = self.cycles = 0
         self.pixels = bytes(160 * 144)
         try:
-            if self.record_path.exists():
+            saved = copy.deepcopy(saved_record)
+            if self.record_path is not None and self.record_path.exists():
                 saved = json.loads(self.record_path.read_text())
+            if saved is not None:
                 if any(saved.get(key) != value for key, value in identity.items()):
                     raise ValueError("reference replay provenance changed")
                 for action in saved["actions"]:
@@ -85,6 +90,11 @@ class ReferencePlay:
         except BaseException:
             self.probe.close()
             raise
+
+    @classmethod
+    def replay(cls, data, record):
+        """Replay an embedded recipe without writing a recipe or image file."""
+        return cls(data, None, None, saved_record=record)
 
     def execute(self, action):
         for _ in range(action.frames):
@@ -108,7 +118,8 @@ class ReferencePlay:
         self.execute(action)
         self.record["actions"].append({"buttons": list(action.buttons), "frames": action.frames})
         self.record["summary"] = self.summary()
-        write_private(self.record_path, (json.dumps(self.record, indent=2) + "\n").encode())
+        if self.record_path is not None:
+            write_private(self.record_path, (json.dumps(self.record, indent=2) + "\n").encode())
         if self.image_path is not None:
             write_private(self.image_path, png(self.pixels))
         return self.summary()
