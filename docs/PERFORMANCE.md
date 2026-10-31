@@ -1167,3 +1167,33 @@ compressed event/tree payloads, has identical name, dtype, shape and bytes;
 parsed container metadata also agrees. CPU/phase hashes and reuse counts are
 unchanged. These are concurrent functional-run timings, not a controlled
 end-to-end speed ratio or a change to tensor execution.
+
+## Progressed busy-boot profile and rejected MLP-product cache
+
+A newer frozen uninterrupted-boot prefix (307,557 checked records) supplies a
+16-record warmup and 128-record instrumented measurement, with 5,045 actual
+forwards and no replay. Load is 1.201894 s; setup/restore 20.641861 s;
+measurement wall/process CPU 7.730251/7.494341 s. Native forward time is
+6.919785 s: matrix operators 2.161874 s, normalization 1.357426 s,
+convolution 0.745812 s and gated-delta work 0.301757 s. These nested instrumented
+costs overlap concurrent project proofs and are not throughput comparisons.
+
+A generic candidate retains each feed-forward gate product only when both
+source sparse projections report no changed rows. It preserves the original
+SiLU/product arithmetic whenever either source changes, with no CPU knowledge.
+Four alternating original/candidate runs match every numeric bit, next token,
+position, host/reference state and CPU/phase/input history after warmup and
+measurement. Each checks the same 128 records / 5,045 physical forwards.
+
+| Trial | Implementation | Setup/restore / warmup (s) | Steady wall / process CPU (s) |
+|---|---|---|---|
+| 0 | original | 21.136545 / 0.811915 | 7.480380 / 7.211864 |
+| 0 | product cache | 14.117772 / 0.846929 | 5.885867 / 5.737714 |
+| 1 | product cache | 16.335919 / 0.811813 | 6.730274 / 6.436526 |
+| 1 | original | 15.240531 / 0.847026 | 5.521887 / 5.463191 |
+
+One process-CPU pair regresses. The local language proof finishes during this
+screen; the commercial proofs remain active. These mixed conditions/results do
+not justify another persistent cache, so the candidate is rejected without
+changing the maintained native kernel. Original/candidate source hashes and
+all raw observations remain in the private receipt. No speedup is claimed.

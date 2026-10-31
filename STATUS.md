@@ -1754,3 +1754,15 @@ trace hashes. This advances the observable-text bridge, with no strategy,
 vision, pretrained fusion or commercial completion claim. Long commercial
 budgets keep running; a progressed busy-boot tensor profile is also captured
 privately for the next bounded optimization screen.
+
+
+A progressed 307,557-record uninterrupted-boot prefix supplies a new bounded
+physical tensor profile: 16 warmup + 128 measured records / 5,045 forwards,
+7.730251 s instrumented wall. PERFORMANCE.md separates setup and operator costs.
+A derived feed-forward product-cache candidate matches every numeric bit and
+complete trace in four alternating full-memory screens. Its steady process-CPU
+pairs are 7.211864→5.737714 s and 5.463191→6.436526 s. This mixed evidence does
+not justify adoption; production tensor code stays unchanged. The offline
+controller proof finishes during the screen, while commercial runs continue.
+The next independent fidelity gate checks a complete original scrolled/window
+cartridge against both SameBoy pixels and actual emitted CPU/access traces.
