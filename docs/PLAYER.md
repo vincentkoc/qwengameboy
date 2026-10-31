@@ -88,3 +88,29 @@ C-rendered pixels and the coordinate formula also match. Language generation
 25.1683 s and compiled button-to-frame execution 251.9097 s are separate costs.
 This closes the LCD-off duration limit of the ABI smoke for this fixture; it
 still proves an explicit controller task, not autonomous game strategy.
+
+## Bounded action continuation
+
+`apply()` raises `ActionIncomplete` when its instruction budget expires. Its
+`.run` retains the original button mask and absolute frame deadline. Continue
+with `run.advance(next_budget)`; `False` means more actual emitted instructions
+are needed. Store `run.snapshot()` alongside the same `machine.snapshot()`, then
+use `ActionRun.restore(machine, saved_action)` after restoring that machine.
+Restore does not press the button again or extend the deadline. A position,
+clock or button mismatch rejects continuation. A completed action does no more
+work. This coordination metadata is not an execution checkpoint by itself.
+
+The original late-frame fixture verifies a disk split, exact CPU/input/host
+replay, no repeated wake, invalid-budget rejection before side effects and stale
+continuation rejection. It is an API fixture, not a replacement for the full
+frame proof.
+
+Requalification with the exact-window runtime and peripheral schema 6 passes
+the actual local pretrained button-to-frame test in 167.71 s. Setup costs:
+language load 4.232706 s and compiled construction 4.641184 s. Language choice:
+37.668393 s. Compiled pre-input / button-to-frame execution: 0.088781 /
+117.506526 s. The model again chose RIGHT/1; all 2,994 CPU commits and 125,406
+generated tokens match the independent reference, and the complete 70,224-T
+frame matches both the C renderer and coordinate formula. CPU, phase and pixel
+hashes remain unchanged. This overlaps a separate checked boot run; it is
+functional evidence rather than a controlled speed comparison.

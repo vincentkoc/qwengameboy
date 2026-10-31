@@ -273,3 +273,15 @@ guest-stop fixtures pass in the combined private-boot/player/reference gate:
 9 tests, 19.72 s. A fresh schema-6 Red run is executing with 512-instruction
 saved intervals and every CPU commit and bus phase independently checked.
 No boot-to-title result is claimed while that run remains in progress.
+
+## Pretrained bridge continuation and requalification
+Button/frame actions can now survive bounded execution and a paired disk
+checkpoint without repeating a button press or extending the frame deadline.
+Exact CPU/input/host replay and stale continuation rejection pass with the
+private-boot/reference gate above. Actual local Qwen3.5-0.8B -> RIGHT/1 ->
+emitted full-frame requalification passes in 167.71 s: 2,994 CPU commits,
+125,406 generated tokens, 70,224-T full-frame interval, unchanged CPU/phase/pixel
+hashes. Language load/choice: 4.232706 / 37.668393 s; compiled setup/execution:
+4.641184 / 117.506526 s. Overlapping project runs make this functional evidence,
+not a controlled speed comparison. Text observation and language context remain
+separate from the compiled CPU; no pretrained fusion or autonomous play claim.

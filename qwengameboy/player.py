@@ -60,16 +60,96 @@ def observe(machine):
     }
 
 
+class ActionRun:
+    """A button/frame deadline that survives bounded execution and checkpoints."""
+
+    def __init__(self, machine, action):
+        if not isinstance(action, Action):
+            raise TypeError("validated Action required")
+        self.machine, self.action = machine, action
+        self.start_frames = machine.host.completed_frames
+        self.target_frames = self.start_frames + action.frames
+        self.instructions = 0
+        machine.set_buttons(action.mask)
+        self.binding = self.current_binding()
+
+    def current_binding(self):
+        m = self.machine
+        return (
+            m.backend.model_hash,
+            m.backend.position,
+            m.host.cycle,
+            m.host.completed_frames,
+            m.host.buttons,
+        )
+
+    def check_binding(self):
+        if self.binding != self.current_binding():
+            raise ValueError("action continuation does not match machine position/clock/buttons")
+
+    @property
+    def done(self):
+        return self.machine.host.completed_frames >= self.target_frames
+
+    def advance(self, instruction_budget):
+        if type(instruction_budget) is not int or instruction_budget < 1:
+            raise ValueError("positive instruction budget required")
+        self.check_binding()
+        if self.done:
+            return True
+        for _ in range(instruction_budget):
+            self.machine.instruction()
+            self.instructions += 1
+            self.binding = self.current_binding()
+            if self.done:
+                return True
+        return False
+
+    def snapshot(self):
+        self.check_binding()
+        return {
+            "version": 1,
+            "action": {"buttons": list(self.action.buttons), "frames": self.action.frames},
+            "start_frames": self.start_frames,
+            "target_frames": self.target_frames,
+            "instructions": self.instructions,
+            "binding": self.binding,
+        }
+
+    @classmethod
+    def restore(cls, machine, snapshot):
+        if snapshot["version"] != 1:
+            raise ValueError("unsupported action continuation")
+        action = Action.parse(json.dumps(snapshot["action"]))
+        run = cls.__new__(cls)  # Do not repeat the button press or reset its deadline.
+        run.machine, run.action = machine, action
+        run.start_frames, run.target_frames = snapshot["start_frames"], snapshot["target_frames"]
+        run.instructions, run.binding = snapshot["instructions"], tuple(snapshot["binding"])
+        if (
+            run.target_frames != run.start_frames + action.frames
+            or run.start_frames < 0
+            or run.instructions < 0
+            or machine.host.buttons != action.mask
+            or not run.start_frames <= machine.host.completed_frames <= run.target_frames
+        ):
+            raise ValueError("inconsistent action continuation")
+        run.check_binding()
+        return run
+
+
+class ActionIncomplete(RuntimeError):
+    def __init__(self, run):
+        self.run = run
+        super().__init__("action instruction budget exhausted; resume the pending action run")
+
+
 def apply(machine, action, instruction_budget=100000):
-    if not isinstance(action, Action):
-        raise TypeError("validated Action required")
-    goal = machine.host.completed_frames + action.frames
-    machine.set_buttons(action.mask)
-    for _ in range(instruction_budget):
-        machine.instruction()
-        if machine.host.completed_frames >= goal:
-            return observe(machine)
-    raise RuntimeError("action instruction budget exhausted; LCD off or guest not progressing")
+    if type(instruction_budget) is not int or instruction_budget < 1:
+        raise ValueError("positive instruction budget required")
+    run = ActionRun(machine, action)
+    if not run.advance(instruction_budget):
+        raise ActionIncomplete(run)
+    return observe(machine)
 
 
 class LocalQwenPlayer:
