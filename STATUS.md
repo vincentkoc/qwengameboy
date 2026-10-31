@@ -667,9 +667,9 @@ compiled coefficients retain their preceding qualified implementation.
 
 The private compiled evolution screenshot and adjacent provenance are exported.
 Its first completion frame is honestly labeled as white transition output.
-Existing compiled continuation remains uninterrupted; an ordinary-input reference
-post-evolution display condition is prepared for a visibly meaningful checked
-frame. No reference-only title is labeled as compiled boot.
+The existing compiled continuation finished without interruption. A separate
+ordinary-input reference post-evolution display condition supports the visible
+checked frame recorded below. No reference-only title is labeled as compiled boot.
 
 ## Checked private frame export
 A reusable exporter now binds the saved emitted CPU/phase traces, forward
@@ -679,8 +679,8 @@ execution/export commits remain distinct. The optional nonuniform guard rejects
 blank transitions before replacing an existing image. The two-interval original
 emitted homebrew also checks successful export, rejection of a failed transition
 and rejection of a changed trace hash without replacing the preceding PNG:
-two integration tests pass in 233.55 s. A separate actual post-evolution stats
-frame remains in progress; no visible commercial-frame result is claimed yet.
+two integration tests pass in 233.55 s. The actual white transition also rejects
+the nonuniform guard without replacing the existing export.
 
 ## Exact short-period numeric reuse
 The new, optional `--loop-cache` qualifies two-to-eight-record periods through
@@ -702,3 +702,25 @@ The actual 1 MiB recurrent-memory poll also matches complete state and transcrip
 41 records / 380 T, 22 reused records / 879 forwards, 772 actual forwards versus
 1,651. This first functional qualification overlaps the existing commercial-frame
 run; a controlled longer paired measurement remains next. See `docs/IDLE_CACHE.md`.
+
+## Verified visible post-evolution frame
+A later ordinary-input reference condition displays the genuinely evolved
+Charmeleon's stats. From that disclosed start, actual emitted execution completes
+one entirely new 70,224-T frame. Every CPU record and bus phase matches the
+independent scalar reference. A separate replay of the embedded 329,034-frame
+reference recipe and one further frame matches all 23,040 pixels and seven
+selected species/level/HP/battle/party bytes. The exported frame visibly contains
+the Charmeleon portrait, level 16 and 48/48 HP; it replaces the white transition.
+The PNG and adjacent hash-bound provenance remain private and were inspected.
+
+All 8,773 records execute physically: 317,134 output tokens, 35,846 input tokens,
+352,998 forwards including prefill/inputs, zero reuse. Total 74,788 T; frame
+boundaries 4,560 and 74,784. Setup 4.041146 s; execution 1,618.294788 s; snapshot
+I/O 2.380063 s. Qualification overlapped, so these are functional costs rather
+than a controlled speed measurement. Exact CPU/phase/frame hashes remain private.
+
+This is a separately prepared display interval, not continuous emitted menu
+navigation from the earlier species transition. The earlier compiled interval
+independently proved both Charmander-to-Charmeleon species changes. Host PPU,
+reference preparation and separate execution/export commits remain explicit.
+There is still no verified compiled title/boot frame or authentic trade proof.

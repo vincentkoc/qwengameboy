@@ -182,3 +182,12 @@ it does not add a hardware or cryptographic execution proof. All inputs and
 outputs must remain outside the repository. The optional nonuniform guard
 rejects a white transition before replacing an existing export; visual inspection
 still determines whether a nonuniform frame is useful to show.
+
+A separately prepared post-evolution stats condition now yields a checked,
+visibly meaningful Charmeleon portrait and level-16 / 48-HP display. All 8,773
+records and phases execute physically, with zero reuse; a separate replay of
+the complete reference preparation matches the full new 23,040-pixel frame and
+seven selected game-state bytes. The private PNG/provenance export records the
+separate earlier compiled species-transition proof. Menu navigation between
+those two preparations is reference-only; emitted boot or the whole animation
+is not implied. Setup/execution/snapshot costs are in `STATUS.md`.
