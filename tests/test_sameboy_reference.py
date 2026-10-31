@@ -190,7 +190,8 @@ def test_bounded_link_runner_matches_shared_instruction_schedule(sources, master
             with pytest.raises(ValueError):
                 fast[0].advance_link(**kwargs)
         for interval, limit in ((1, 1), (128, 10000), (16384, 100000)):
-            targets = [p.stats()["clock_8mhz"] + interval for p in slow]
+            target = max(p.stats()["clock_8mhz"] for p in slow) + interval
+            targets = [target, target]
             result = fast[0].advance_link(clock_8mhz=interval, run_limit=limit)
             clocks = [p.stats()["clock_8mhz"] for p in slow]
             calls = [0, 0]
@@ -216,3 +217,23 @@ def test_bounded_link_runner_matches_shared_instruction_schedule(sources, master
         for group in groups:
             for p in group:
                 p.close()
+
+
+def test_link_batches_rejoin_one_absolute_clock_horizon(sources):
+    pair = [
+        SameBoyReference(cartridge((0x96,), 0x81), sources),
+        SameBoyReference(cartridge((0x69,), 0x80), sources),
+    ]
+    try:
+        for _ in range(5):
+            pair[0].step()
+        assert pair[0].stats()["clock_8mhz"] > 48
+        pair[0].connect(pair[1])
+        for _ in range(100):
+            result = pair[0].advance_link(clock_8mhz=13)
+            assert result["interval_complete"]
+            clocks = [p.stats()["clock_8mhz"] for p in pair]
+            assert abs(clocks[0] - clocks[1]) < 48
+    finally:
+        for p in pair:
+            p.close()

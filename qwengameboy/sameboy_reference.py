@@ -215,7 +215,11 @@ class SameBoyReference:
         return {"frame_callback_complete": bool(result), "run_calls": count.value, **self.stats()}
 
     def advance_link(self, *, clock_8mhz=140448, run_limit=1000000):
-        """Bounded reference-only pair stepping; callbacks relay individual bits."""
+        """Step both references toward max(current clocks) + the interval.
+
+        One absolute horizon prevents per-batch instruction overshoot from
+        accumulating peer skew. Callbacks relay individual bits.
+        """
         self.check_open()
         if not self.peer:
             raise ValueError("connected reference peer required")

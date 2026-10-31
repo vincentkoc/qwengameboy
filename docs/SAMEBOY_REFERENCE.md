@@ -52,9 +52,16 @@ this method because both clocks need shared scheduling. Counts are run calls,
 not a claim that each call is one retired instruction.
 
 `advance_link()` batches both connected reference CPUs, always running the
-lower elapsed 8 MHz clock until both requested intervals complete or the
+lower elapsed 8 MHz clock until both reach the same absolute horizon or the
 shared run budget expires. It retains partial state and reports each peer
 separately. Buttons remain ordinary controller inputs. This avoids Python
 per-instruction dispatch during reference preparation; production tensor
 execution is unchanged. Both internal-clock orientations match manual shared
 scheduling in complete bus views, pixels, clocks and run counts.
+
+The horizon is `max(peer clocks) + interval`, shared by both CPUs. Independent
+relative targets allowed instruction overshoot to accumulate across batches.
+A skewed-attachment regression first failed with a 104-unit difference; it now
+rejoins and retains less than one maximum instruction duration of skew across
+100 batches. Instruction-level stepping still cannot establish exact cable
+edge/subcycle ordering between two different CPU instructions.

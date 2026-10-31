@@ -1385,3 +1385,12 @@ byte, rendered pixel, clock and run count. This is reference-only acceleration,
 not host CPU execution in the compiled runtime. A genuine-save CONTINUE and
 ordinary navigation reach the link counter with Kadabra still level 16; two
 isolated replays are being attached through bit callbacks.
+
+Longer private reference play exposed accumulated clock skew in relative batch
+targets. The new skewed-attachment regression fails before the fix (104 8 MHz
+units); a shared absolute horizon now bounds repeated-batch skew. All thirteen
+reference cases pass in 38.51 s, including actual emitted-byte comparisons.
+Replaying the same ordinary inputs with the correction reaches Trade Center
+party selection; private receipts distinguish the superseded schedule. This
+remains an instruction-stepped reference preparation, not compiled trade or
+subcycle cable qualification.

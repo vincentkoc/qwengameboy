@@ -105,7 +105,8 @@ int qgb_sameboy_frame(void *context,uint8_t buttons,unsigned limit,unsigned *ste
 int qgb_sameboy_pair(void *left,void *right,uint64_t interval,unsigned limit,uint64_t *counts){
     struct qgb_sameboy *a=left,*b=right;
     if(a->peer!=b || b->peer!=a)return -1;
-    uint64_t targets[2]={a->clocks+interval,b->clocks+interval};
+    uint64_t target=(a->clocks>b->clocks?a->clocks:b->clocks)+interval;
+    uint64_t targets[2]={target,target};
     counts[0]=counts[1]=0;
     while(a->clocks<targets[0] || b->clocks<targets[1]){
         if(counts[0]+counts[1]>=limit)return 0;
