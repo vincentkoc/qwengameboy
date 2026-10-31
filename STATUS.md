@@ -133,3 +133,14 @@ The next proof runs the complete frame fixture under this new bus profile.
 The final aggregate CLI counter check passed in 20.21 s: generated token
 totals include bus phases and CPU records separately. DMA side-effect replay
 passed in 14.14 s and does not restart the transfer.
+
+## Full bus-profile frame proof
+The full original frame passes under emitted fetch/read/write phases and early
+IRQ ACK: 2,985 exact reference CPU records, 70,224 LCD T-cycles, independently
+matching C renderer and coordinate formula. Setup 3.7848 s; execution including
+initialization 233.8428 s. Total 125,076 generated tokens = 86,565 CPU + 38,511
+bus-phase tokens; runtime input tokens 23,750. The actual LCD interval alone
+uses 2,926 instructions / 122,892 generated tokens. Frame hash is unchanged;
+new CPU/phase hashes and the comparison scope are in `docs/FRAME_PROOF.md`.
+This is the staged bus profile, separate from the unchanged same-program
+full-memory acceleration benchmark. No idle skipping or host opcode execution.

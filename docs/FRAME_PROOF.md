@@ -69,3 +69,42 @@ are unqualified. Bus permission signals are sampled at instruction boundaries,
 so an instruction crossing a mode edge is not yet an exact bus-cycle proof.
 The independent C renderer establishes image agreement, not universal hardware
 compatibility. CGB, audio and cartridge RTC remain outside this increment.
+
+## Full emitted bus-phase proof
+
+```sh
+uv run python -m qwengameboy.frameproof --timed-bus
+uv run pytest tests/test_full_frame.py -q -s -k True
+```
+
+The same original program also passes with emitted opcode/operand/data sampling,
+write phases and early IRQ acknowledgement. All 2,985 CPU records match the
+independent scalar oracle. This fixed fixture disables interrupts and reads only
+immutable ROM; assertions enforce both conditions. Phase-time peripheral inputs
+are applied before comparing a record, with internal-cycle tail inputs applied
+after it. This does not turn the boundary-based scalar oracle into a general
+bus-cycle reference. The independent C image and explicit pixel formula still
+agree byte-for-byte. LCD enable remains cycle 500 and frame wrap cycle 70,724.
+
+| Profile | Setup s | Execution s including guest initialization | CPU tokens | Bus-phase tokens | Runtime input tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Final-M-cycle host writes | 3.1218 | 128.7052 | 86,565 | 0 | 3,031 |
+| Emitted fetch/read/write phases | 3.7848 | 233.8428 | 86,565 | 38,511 | 23,750 |
+
+The complete bus profile generates **125,076 total tokens**. The exact 70,224-T
+LCD interval, excluding guest initialization, contains 2,926 instructions and
+**122,892 generated tokens**. Added phase work explains the different workload;
+this table is not the same-workload native-kernel speedup benchmark. The host
+PPU remains progressive with scanline stalls; no complete FIFO claim is made.
+No idle skipping is used in either profile.
+
+CPU-record uint16 little-endian trace SHA-256:
+`fd3be7fb9caf70ab74c404384b1b05b6f5c85d007172012f7ffd4d9785a72e92`.
+Bus-phase trace SHA-256, each cycle as uint64 LE followed by token as uint16 LE:
+`c2a577ca1dba6e20e10fa4e3baefff247c5ffce38df4df9b38dba15f09db027a`.
+The CPU trace differs from the coarser profile because peripheral state is
+visible at its later compute phase. The completed frame hash is unchanged.
+
+The optional full bus profile removes the instruction-boundary fetch/read and
+stale write-permission limits described above; see `READ_TIMING.md` for its
+explicit token contract and remaining silicon T-phase qualification limits.
