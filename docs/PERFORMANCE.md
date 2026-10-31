@@ -894,3 +894,27 @@ The private active receipt including diagnostics has SHA-256
 The frozen source is the same checked damage-calculation checkpoint used above.
 All measurements overlap functional jobs. They are exactness and screening
 evidence, not isolated causal speedups, compounded multipliers or gameplay FPS.
+
+
+## Later uninterrupted boot cache screen
+
+A frozen checkpoint at 201,061 checked records is used for four alternating
+physical/periodic continuations. Each starts with the same sixteen physical
+warmup records / 631 forwards, then measures 128 records / 5,038 physical
+forwards, ending at 201,205 records / 1,368,436 T. Every final numeric bit,
+host/input transcript, CPU record and bus phase agrees, with scalar CPU/access
+checking throughout. No periodic record is reused. Nine physical qualification
+attempts and 23 peripheral rejections occur in each periodic variant.
+
+| Trial / variant | Setup s | Physical warmup s | Execution s |
+|---|---:|---:|---:|
+| 0 / physical | 16.158294 | 0.693126 | 5.205413 |
+| 0 / periodic | 15.202035 | 0.716988 | 6.435947 |
+| 1 / periodic | 15.311097 | 0.692208 | 7.452975 |
+| 1 / physical | 15.347886 | 0.707285 | 5.694131 |
+
+Shared model loading is 0.746942 s, outside those costs. Other functional runs
+continue concurrently. These bounded measurements reject periodic reuse for
+this segment; no speedup or gameplay FPS follows. The live boot retains its
+preceding fixed-point policy. Private receipt SHA-256 is
+`ce5a7a4f72900ff8c34bb29b316ab25b72d5074496ca339a7e83173d368b21a1`.

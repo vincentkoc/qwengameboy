@@ -1451,3 +1451,17 @@ including exact numeric replay across a held-input disk resume, strict action
 admission and rejection of a changed binding/deadline. Its clock quantization
 is explicit. The private reference input sequence is next applied through this
 ordinary controller; authentic compiled transfer/evolution remains pending.
+
+Uninterrupted initialization finishes another budget at 201,061 checked records /
+1,367,612 T / seven completed host frames. Totals: 7,297,136 generated tokens,
+708,644 explicit inputs, 8,005,870 actual forwards, zero reuse. Setup is
+10.499189 s and execution 2,529.356997 s, excluding durable saves. CPU trace is
+`0fb247b3d4251554213e052762fa4106cd599a5a5b2e0cfad20bac61baa854c0`;
+phase trace is
+`c72b2b7baff2436422fe02dbef1c1fe5af670b601de74bae71ef626bdbdb54da`.
+All seven frames remain white, with no meaningful boot-image gate. Continuation
+toward 32 frames is active. Four frozen full-memory cache-screen runs also match
+complete state/traces: 128 measured records each, zero periodic reuse, and slower
+periodic execution. Exact separated costs are in `docs/PERFORMANCE.md`; this
+candidate stays off for that segment. The paired compiled controller separately
+resumes its genuine held A input and saved deadline; no transfer is claimed.
