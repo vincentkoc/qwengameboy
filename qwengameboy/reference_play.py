@@ -131,13 +131,12 @@ class ReferencePlay:
         write_private(path, data)
         return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
-    def export_start(self, path):
-        """Private reference-derived initial condition; not a model checkpoint."""
-        path = private_path(path)
-        document = {
+    def start_document(self):
+        """Read-only in-memory initial condition, independent of later actions."""
+        return {
             "format": "qwengameboy.reference-start.v1",
             "reference_only": True,
-            "recipe": self.record,
+            "recipe": copy.deepcopy(self.record),
             "summary": self.summary(),
             "exporter_sha256": hashlib.sha256(
                 (
@@ -148,6 +147,11 @@ class ReferencePlay:
             "pixels": self.pixels,
             "limitations": "reference early I/O/overshoot/HALT; no EI-delay or full peripheral-state equivalence",
         }
+
+    def export_start(self, path):
+        """Private reference-derived initial condition; not a model checkpoint."""
+        path = private_path(path)
+        document = self.start_document()
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".qgb-reference-", dir=path.parent)
         os.close(fd)

@@ -482,3 +482,31 @@ recipe before appending actions. Four reference/controller/action tests pass
 in 11.00 s. The first Red prepared-frame comparison still matches every pixel
 and marker through this embedded route. This permits later ordinary-input
 reference preparation while preserving the earlier proof.
+
+## Actual local Qwen button on the commercial frame
+The pinned Qwen3.5-0.8B model actually returns `{"buttons":["A"],"frames":1}`
+from the completed commercial frame's text shade grid. CPU/bf16, four Torch
+threads: language load 3.817158 s, selection 29.338200 s. The guided task asks
+for that action; it is not autonomous strategy or pretrained-weight fusion.
+The compiled runner completes the requested next-frame deadline with 16,357
+new independently checked CPU records and every bus phase. New execution
+352.338955 s; setup+restore 4.849020 s; snapshot I/O 11.597328 s.
+
+Totals: 32,356 logical instructions / 1,138,253 logical output tokens /
+144,924 T; 25,560 reused idle records / 945,720 reused forwards / 269,913 physical
+forwards including inputs/prefill. A separate replay applies the same guided
+action after its preceding reference frame: all 23,040 pixels and five selected
+stable WRAM/HRAM markers agree. The intro animation remains on screen; no attack
+outcome or guest acknowledgement of A is claimed. Commercial artifacts and
+exact comparison receipts stay private. Language and CPU costs remain separate.
+
+## Normal battle transition under validation
+Separate ordinary-input reference preparation reaches FIGHT, selects SCRATCH,
+and preserves a completed HALT/VBlank start immediately before enemy HP changes
+20 to 17. No RAM/party edits or modified ROM are used. Its embedded recipe is
+independent of the earlier Qwen-guided action. Actual full-memory emitted
+execution of this interval is active; an HP/frame outcome is not claimed yet.
+Prepared starts now support bounded frame targets, disclosed idle reuse and
+periodic checked snapshots. In-memory reference exports copy their recipe so
+later actions cannot alter the initial condition. Three prepared/reference
+tests pass in 28.20 s; standalone export regression: two tests, 5.27 s.

@@ -90,10 +90,13 @@ def test_reference_only_private_video_and_button_replay_and_guest_sram(tmp_path)
     memory_replay = ReferencePlay.replay(data, document)
     try:
         assert memory_replay.summary() == expected
+        before_action = memory_replay.start_document()
         memory_replay.apply(Action.parse('{"buttons":[],"frames":1}'))
         assert memory_replay.frames == expected["frames"] + 1
         assert json.loads(record.read_text()) == document
         assert memory_replay.record is not document
+        assert before_action["recipe"] == document
+        assert before_action["state"]["memory"][0x8000:0x8010] == bytes([0xAA, 0x55] * 8)
     finally:
         memory_replay.close()
     document["oracle_sha256"] = "incorrect"

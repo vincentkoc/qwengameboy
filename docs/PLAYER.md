@@ -147,3 +147,12 @@ deadline without requesting or applying another action. Boundary controller and
 STOP wake inputs are independently checked. Controller-boundary, checked-action
 and boot regression: six tests, 10.49 s. The actual private commercial guided
 button-to-frame run is in progress; no outcome is claimed by this API gate.
+
+The actual private guided cartridge run has since completed. The same pinned
+model returns A/1 (CPU bf16, four threads): load 3.817158 s, selection 29.338200 s.
+The next frame completes with 16,357 new independently checked instructions in
+352.338955 s, separate compiled setup+restore 4.849020 s. Exact pixels and five
+stable WRAM/HRAM markers match a separate C replay of the same frame actions.
+The screen remains in the battle intro animation: this qualifies the language-
+to-button-to-checked-frame path, with no attack or autonomous strategy claim.
+All commercial observations, responses, hashes and snapshots remain private.

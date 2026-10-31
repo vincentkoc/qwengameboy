@@ -101,3 +101,10 @@ and a bounded instruction count. It independently checks the boundary input,
 including logical STOP wake. If incomplete, resume the saved snapshot with
 `--stop-at-frame` set to the reported `action_target_frame`; do not apply the
 action again. The held buttons and complete checked machine state are retained.
+
+The prepared runner itself also accepts `--idle-cache --stop-at-frame 2`, plus
+`--save-every` with an explicit private `--save-state`, for a bounded first full
+interval from a later ordinary-input preparation. A read-only `start_document()`
+copies its embedded recipe in memory; only an explicit private export writes it.
+This supports selecting a reproducible initial condition before a reference
+transition without editing guest state or saving a file on every frame.

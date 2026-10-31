@@ -69,9 +69,16 @@ def main():
     parser.add_argument("--private-report", type=Path, required=True)
     parser.add_argument("--save-state", type=Path)
     parser.add_argument("--instructions", type=int, default=64)
+    parser.add_argument("--idle-cache", action="store_true")
+    parser.add_argument("--stop-at-frame", type=int)
+    parser.add_argument("--save-every", type=int, default=0)
     args = parser.parse_args()
     if args.instructions <= 0:
         parser.error("positive instruction budget required")
+    if args.stop_at_frame is not None and args.stop_at_frame < 1:
+        parser.error("positive completed-frame target required")
+    if args.save_every < 0 or args.save_every and not args.save_state:
+        parser.error("--save-every requires --save-state and a positive interval")
     for path in (args.private_start, args.private_report, args.save_state):
         if path:
             private_path(path)
@@ -83,7 +90,19 @@ def main():
     machine, reference = create(compiled, weights, data, source)
     setup = time.perf_counter() - start
     report = validate(
-        machine, data, args.instructions, reference=reference, save_path=args.save_state
+        machine,
+        data,
+        args.instructions,
+        reference=reference,
+        save_path=args.save_state,
+        save_every=args.save_every,
+        idle_cache=args.idle_cache,
+        stop_at_frame=args.stop_at_frame,
+        progress=lambda n, s: print(
+            f"checked {n} prepared instructions in {s:.3f}s; T={machine.host.cycle}, "
+            f"frames={machine.host.completed_frames}, memoized={machine.memoized_instructions}",
+            flush=True,
+        ),
     )
     report.update(
         setup_seconds=setup,
