@@ -18,6 +18,7 @@ from .linked_validation import LinkedValidation
 from .machine import Machine
 from .prepared import create
 from .reference_play import write_private
+from .trace_hash import cpu_trace, phase_trace
 
 
 def save_private(driver, path, controller=None):
@@ -39,19 +40,14 @@ def save_private(driver, path, controller=None):
 def summary(driver):
     peers = []
     for index, (m, checked) in enumerate(zip(driver.scheduler.machines, driver.checked)):
-        trace = hashlib.sha256()
-        for record in m.commits[:checked]:
-            for token in record:
-                trace.update(token.to_bytes(2, "little"))
-        phases = hashlib.sha256()
-        for cycle, token in m.phase_tokens:
-            phases.update(cycle.to_bytes(8, "little") + token.to_bytes(2, "little"))
+        trace_digest, _ = cpu_trace(m.commits, checked)
+        phase_digest = phase_trace(m.phase_tokens)
         peers.append(
             {
                 "checked_records": checked,
                 "generated_records": len(m.commits),
-                "checked_trace_sha256": trace.hexdigest(),
-                "phase_prefix_sha256": phases.hexdigest(),
+                "checked_trace_sha256": trace_digest,
+                "phase_prefix_sha256": phase_digest,
                 "phase_prefix_scope": "includes any retained unfinished record",
                 "generated_tokens": sum(len(r) for r in m.commits) + len(m.phase_tokens),
                 "input_tokens": sum(len(t) for _, t in m.input_trace),
@@ -157,6 +153,7 @@ def main():
                 "async_link.py",
                 "machine.py",
                 "history.py",
+                "trace_hash.py",
                 "checkpoint.py",
                 "halt_io.py",
                 "forward_tape.py",

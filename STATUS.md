@@ -1809,3 +1809,16 @@ physical/replayed forwards and scope. This adds static window/scroll fidelity,
 not dynamic FIFO, silicon startup or a commercial completion claim. No running
 proof was interrupted; the battle controller has resumed from its exact action
 11 state under the verified storage checkpoint.
+
+
+Trace reports now hash existing CPU/access histories in bounded 4,096-row
+encoding blocks. Seven contract and fourteen checked boot/linked/disk cases
+pass in 61.16 s. All six full-size 860,288-record encoder measurements preserve
+the exact CPU/phase hashes and counts; PERFORMANCE.md separates source loading,
+encoding wall/process CPU and functional continuation costs. The actual
+128-record continuation has identical complete saved tensors and metadata to
+the preceding v4 CLI. Setup/execution/save are 14.812511/0.199921/9.262000 s.
+This reduces temporary report encoding and reporting time; full histories
+remain retained and no CPU execution speedup is claimed. The active commercial
+boot, pending full-turn controller and prepared Kadabra pair continue without
+interruption; their completion gates remain open.

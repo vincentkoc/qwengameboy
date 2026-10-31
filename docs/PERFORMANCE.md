@@ -1228,3 +1228,36 @@ The entire decoded continuation equals the preceding v3 proof after accounting
 only for the disclosed host-8→9 migration: version tag and stable LYC latch.
 Every other host field/event, CPU/reference/controller state and numeric bit
 agrees. This functional continuation is not an isolated end-to-end speed trial.
+
+
+## Bounded trace hashing
+
+CPU/phase reporting now encodes 4,096 rows at a time, preserving the existing
+little-endian uint16 CPU and uint64-clock/uint16-token phase byte contracts.
+All original histories remain retained; this bounds temporary encoding work,
+not total runtime memory. The same frozen 860,288-record full-memory interval
+contains 24,948,352 CPU tokens and 5,292,689 phase tokens. All six measurements
+produce identical digests and counts. Source decoding costs 8.313221 s outside
+the screen; comparisons and GC also stay outside measured encoding.
+
+| Trial | Encoder | Wall / process CPU (s) |
+|---|---|---|
+| 0 | joined byte strings | 2.378608 / 2.272754 |
+| 0 | bounded NumPy blocks | 1.570665 / 1.503355 |
+| 0 | scalar incremental | 2.050255 / 1.888494 |
+| 1 | scalar incremental | 1.910985 / 1.797880 |
+| 1 | bounded NumPy blocks | 1.538656 / 1.362255 |
+| 1 | joined byte strings | 2.011392 / 1.883327 |
+
+Commercial proofs overlap this reporting-only screen. This is not a CPU/FPS
+speedup. A separate actual 128-record emitted continuation uses the same frozen
+input as the preceding compressed-history CLI: setup 14.812511 s, execution
+0.199921 s, save 9.262000 s. Every saved tensor name, dtype, shape and byte and
+all parsed container metadata agree with that preceding run. Both CPU/phase
+hashes remain `fd65c184ef5176d28abf9a0ba1c185f32d8e5eec65e3aac522566d568c997dca`
+and `38bbb856d45e73acdaf363e0868bed97366c63de9bbad30c85d08dcc0bd7d9ae`.
+The checked linked prefix excludes an unfinished CPU record while retaining its
+phase prefix, as before. Seven hash contract cases and fourteen checked
+boot/linked action/disk cases pass in 61.16 s, including block boundaries,
+unsigned limits, invalid widths/types and partial prefixes. No tensor arithmetic
+or guest execution rule changes.

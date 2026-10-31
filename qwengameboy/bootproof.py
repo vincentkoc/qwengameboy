@@ -15,6 +15,7 @@ from .core_validate import compare, oracle
 from .machine import Machine
 from .phase_reference import PhaseBus
 from .sparse_weights import emit
+from .trace_hash import cpu_trace, phase_trace
 
 
 def post_firmware():
@@ -198,10 +199,8 @@ def validate(
             stop_reason = "action_script_complete"
             break
     execution_seconds = time.perf_counter() - start - save_seconds
-    trace = b"".join(t.to_bytes(2, "little") for r in machine.commits for t in r)
-    phases = b"".join(
-        c.to_bytes(8, "little") + t.to_bytes(2, "little") for c, t in machine.phase_tokens
-    )
+    trace_digest, cpu_tokens = cpu_trace(machine.commits)
+    phase_digest = phase_trace(machine.phase_tokens)
     report = {
         "execution_seconds": execution_seconds,
         "resumed_from_instructions": prefix,
@@ -210,14 +209,14 @@ def validate(
         "lcd_enabled": bool(machine.host.mirror[0xFF40] & 128),
         "start_t_cycles": start_cycle,
         "instructions": len(machine.commits),
-        "cpu_record_tokens": len(trace) // 2,
+        "cpu_record_tokens": cpu_tokens,
         "bus_phase_tokens": len(machine.phase_tokens),
-        "generated_tokens": len(trace) // 2 + len(machine.phase_tokens),
+        "generated_tokens": cpu_tokens + len(machine.phase_tokens),
         "input_tokens": sum(len(t) for _, t in machine.input_trace),
         "t_cycles": machine.host.cycle,
         "pc": reference.pc,
-        "trace_sha256": hashlib.sha256(trace).hexdigest(),
-        "phase_trace_sha256": hashlib.sha256(phases).hexdigest(),
+        "trace_sha256": trace_digest,
+        "phase_trace_sha256": phase_digest,
         "completed_frames": machine.host.completed_frames,
         "completed_frame_cycles": machine.host.frame_cycles,
         "frame_hashes": machine.host.frame_hashes,
@@ -417,6 +416,7 @@ def main():
                 "bootproof.py",
                 "machine.py",
                 "history.py",
+                "trace_hash.py",
                 "checkpoint.py",
                 "forward_tape.py",
                 "halt_io.py",
