@@ -162,3 +162,23 @@ require both species changes. Most of the animation precedes this initial
 condition. This is not an emitted training or whole-animation claim, and it
 does not qualify authentic serial trade. Exact costs are in `STATUS.md`; all
 commercial inputs and proof artifacts remain private.
+
+Export a checked frame without copying reference pixels:
+
+```sh
+uv run python -m qwengameboy.frame_export \
+  --source "$PRIVATE_START" --checked "$PRIVATE_CHECKED" \
+  --report "$PRIVATE_CPU_REPORT" --comparison "$PRIVATE_COMPARISON" \
+  --image "$PRIVATE_IMAGE" --execution-commit "$EXECUTION_COMMIT" \
+  --require-nonuniform
+```
+
+The exporter reads only the checked host PPU's newly completed frame. It binds
+the CPU/phase trace hashes, execution counters, full-frame comparison, selected
+state and requested transitions to their saved artifacts before writing a PNG
+and adjacent JSON. Source preparation and export/execution commits are recorded
+separately. This consistency check relies on the existing independent validators;
+it does not add a hardware or cryptographic execution proof. All inputs and
+outputs must remain outside the repository. The optional nonuniform guard
+rejects a white transition before replacing an existing export; visual inspection
+still determines whether a nonuniform frame is useful to show.

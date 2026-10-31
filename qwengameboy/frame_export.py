@@ -1,0 +1,198 @@
+"""Export a privately checked prepared frame with adjacent, hash-bound provenance."""
+
+import argparse
+import datetime
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+from . import checkpoint
+from .bootstate import FORMAT, private_path
+from .reference_play import png, write_private
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def export_frame(
+    source_path,
+    checked_path,
+    report_path,
+    comparison_path,
+    image_path,
+    *,
+    commit,
+    execution_commit=None,
+    require_nonuniform=False,
+    description=None,
+):
+    source_path, checked_path, report_path, comparison_path, image_path = (
+        private_path(p)
+        for p in (source_path, checked_path, report_path, comparison_path, image_path)
+    )
+    if image_path.suffix != ".png":
+        raise ValueError("frame export requires a private PNG path")
+    source, checked = (checkpoint.load_snapshot(p) for p in (source_path, checked_path))
+    report, comparison = (json.loads(p.read_text()) for p in (report_path, comparison_path))
+    host = checked["machine"]["host"]["state"]
+    frame = bytes(host["last_frame"])
+    frame_hash = hashlib.sha256(frame).hexdigest()
+    trace = hashlib.sha256()
+    for record in checked["machine"]["commits"]:
+        trace.update(b"".join(t.to_bytes(2, "little") for t in record))
+    phases = hashlib.sha256()
+    for cycle, token in checked["machine"]["phase_tokens"]:
+        phases.update(cycle.to_bytes(8, "little") + token.to_bytes(2, "little"))
+    intervals = host["completed_frames"] - 1
+    if (
+        checked["format"] != FORMAT
+        or source.get("format") != "qwengameboy.reference-start.v1"
+        or source.get("reference_only") is not True
+        or checked["rom_sha256"] != source["recipe"]["rom_sha256"]
+        or hashlib.sha256(checked["machine"]["program"]).hexdigest() != checked["rom_sha256"]
+        or report.get("succeeded") is not True
+        or checked["checked_commits"] != len(checked["machine"]["commits"])
+        or report["instructions"] != checked["checked_commits"]
+        or comparison["checked_instructions"] != checked["checked_commits"]
+        or report["trace_sha256"] != trace.hexdigest()
+        or report["phase_trace_sha256"] != phases.hexdigest()
+        or report["memoized_instructions"] != checked["machine"]["memoized_instructions"]
+        or report["memoized_forward_tokens"] != checked["machine"]["memoized_forwards"]
+        or report["actual_forward_tokens"]
+        != checked["machine"]["cpu"]["position"] - checked["machine"]["memoized_forwards"]
+        or not host["cycle"] == report["t_cycles"] == comparison["emitted_t_cycles"]
+        or checked["cpu"]["cycles"] != host["cycle"]
+        or checked["bus"]["clock"] != host["cycle"]
+        or intervals < 1
+        or len(host["frame_cycles"]) != host["completed_frames"]
+        or any(b - a != 70224 for a, b in zip(host["frame_cycles"], host["frame_cycles"][1:]))
+        or comparison["complete_new_frame_intervals"] != intervals
+        or comparison["full_new_t_cycles"] != intervals * 70224
+        or not all(
+            comparison.get(k) is True for k in ("pixel_match", "markers_match", "transitions_match")
+        )
+        or comparison["different_pixels"] != 0
+        or comparison["emitted_frame_sha256"] != frame_hash
+        or comparison["reference_frame_sha256"] != frame_hash
+        or host["frame_hashes"][-1] != frame_hash
+        or comparison["source_frame_sha256"] != hashlib.sha256(source["pixels"]).hexdigest()
+        or comparison["reference_source_summary"] != source["summary"]
+    ):
+        raise ValueError("compiled-frame proof provenance mismatch or incomplete comparison")
+    for address, values in comparison["markers"].items():
+        a = int(address, 16)
+        if (
+            not values["emitted"]
+            == host["mirror"][a]
+            == values["independent_cpu"]
+            == checked["bus"]["ram"][a]
+            == values["reference_c"]
+        ):
+            raise ValueError("compiled-frame marker provenance mismatch")
+    for address, change in comparison["transitions"].items():
+        if (
+            change["before"] != source["state"]["memory"][int(address, 16)]
+            or change["before"] != change["expected_before"]
+            or change["after"] != comparison["markers"][address]
+            or any(v != change["expected_after"] for v in change["after"].values())
+        ):
+            raise ValueError("compiled-frame transition provenance mismatch")
+    if require_nonuniform and len(set(frame)) < 2:
+        raise ValueError("compiled frame is uniform; a visible nonuniform frame was requested")
+    encoded = png(frame)  # Checks dimensions and DMG shade range before writing.
+    document = {
+        "format": "qwengameboy.compiled-frame-export.v1",
+        "created_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        "description": description,
+        "image": image_path.name,
+        "width": 160,
+        "height": 144,
+        "png_sha256": hashlib.sha256(encoded).hexdigest(),
+        "pixel_sha256": frame_hash,
+        "commit": commit,
+        "commit_role": "export checkpoint; execution commit is recorded separately when known",
+        "execution_commit": execution_commit,
+        "source_checkpoint": str(checked_path),
+        "source_checkpoint_sha256": digest(checked_path),
+        "render_origin": "disclosed host PPU driven by actual emitted CPU execution; newly completed frame",
+        "reference_preparation": {
+            "source": str(source_path),
+            "sha256": digest(source_path),
+            "reference_only": True,
+            "frames": source["summary"]["frames"],
+            "recipe_rom_sha256": source["recipe"]["rom_sha256"],
+            "scope": "declared reference-prepared initial condition; source image excluded from new-frame proof",
+        },
+        "proof_status": {
+            "status": "verified compiled prepared frame",
+            "report": str(report_path),
+            "report_sha256": digest(report_path),
+            "comparison": str(comparison_path),
+            "comparison_sha256": digest(comparison_path),
+            "independent_cpu": "every instruction and bus phase",
+            "checked_instructions": checked["checked_commits"],
+            "complete_new_frame_intervals": intervals,
+            "new_frame_pixels_matched": len(frame),
+            "state_bytes_matched": len(comparison["markers"]),
+            "transitions": comparison["transitions"],
+            "memoized_instructions": report["memoized_instructions"],
+            "memoized_forward_tokens": report["memoized_forward_tokens"],
+            "physical_forward_tokens": report["actual_forward_tokens"],
+        },
+        "visual_status": "nonuniform"
+        if len(set(frame)) > 1
+        else "uniform transition or blank frame",
+        "limits": [
+            "reference-prepared start, not emitted boot",
+            "host PPU",
+            "no public publication authorized",
+        ],
+    }
+    write_private(image_path, encoded)
+    write_private(image_path.with_suffix(".json"), (json.dumps(document, indent=2) + "\n").encode())
+    return document
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for name in ("source", "checked", "report", "comparison", "image"):
+        p.add_argument("--" + name, type=Path, required=True)
+    p.add_argument("--execution-commit")
+    p.add_argument("--require-nonuniform", action="store_true")
+    p.add_argument(
+        "--description", help="honest caller-supplied caption, separate from proof checks"
+    )
+    args = p.parse_args()
+    commit = subprocess.check_output(
+        ["git", "-C", str(Path(__file__).resolve().parents[1]), "rev-parse", "HEAD"], text=True
+    ).strip()
+    document = export_frame(
+        args.source,
+        args.checked,
+        args.report,
+        args.comparison,
+        args.image,
+        commit=commit,
+        execution_commit=args.execution_commit,
+        require_nonuniform=args.require_nonuniform,
+        description=args.description,
+    )
+    print(
+        json.dumps(
+            {
+                "exported": document["image"],
+                "proof_status": document["proof_status"]["status"],
+                "visual_status": document["visual_status"],
+            }
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -670,3 +670,14 @@ Its first completion frame is honestly labeled as white transition output.
 Existing compiled continuation remains uninterrupted; an ordinary-input reference
 post-evolution display condition is prepared for a visibly meaningful checked
 frame. No reference-only title is labeled as compiled boot.
+
+## Checked private frame export
+A reusable exporter now binds the saved emitted CPU/phase traces, forward
+accounting, full-frame comparison and state/transition assertions before writing
+the checked host PPU's PNG and adjacent provenance. Reference preparation and
+execution/export commits remain distinct. The optional nonuniform guard rejects
+blank transitions before replacing an existing image. The two-interval original
+emitted homebrew also checks successful export, rejection of a failed transition
+and rejection of a changed trace hash without replacing the preceding PNG:
+two integration tests pass in 233.55 s. A separate actual post-evolution stats
+frame remains in progress; no visible commercial-frame result is claimed yet.

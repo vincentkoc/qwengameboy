@@ -1,4 +1,5 @@
 import copy
+import json
 
 import pytest
 from test_reference_play import original_cartridge
@@ -6,9 +7,10 @@ from test_reference_play import original_cartridge
 from qwengameboy import checkpoint, core
 from qwengameboy.bootproof import validate
 from qwengameboy.frame_compare import compare_frame, parse_transition
+from qwengameboy.frame_export import export_frame
 from qwengameboy.player import Action
 from qwengameboy.prepared import create
-from qwengameboy.reference_play import ReferencePlay
+from qwengameboy.reference_play import ReferencePlay, png
 from qwengameboy.sparse_weights import emit
 
 
@@ -87,6 +89,31 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
         assert not list(tmp_path.glob("*.png"))
     finally:
         play.close()
+    report_path, comparison_path = tmp_path / "report.json", tmp_path / "comparison.json"
+    report_path.write_text(json.dumps(dict(result, succeeded=True)))
+    comparison_path.write_text(json.dumps(comparison))
+    image_path = tmp_path / "compiled.png"
+    args = (start, checked_path, report_path, comparison_path, image_path)
+    with pytest.raises(ValueError, match="provenance"):
+        export_frame(*args, commit="test-export")
+    assert not image_path.exists()
+    replay = ReferencePlay.replay(data, source["recipe"])
+    try:
+        valid = compare_frame(data, source, checked, replay, (0xC000,))
+    finally:
+        replay.close()
+    comparison_path.write_text(json.dumps(valid))
+    document = export_frame(*args, commit="test-export", require_nonuniform=True)
+    assert image_path.read_bytes() == png(m.host.last_frame)
+    assert json.loads(image_path.with_suffix(".json").read_text()) == document
+    assert document["proof_status"]["new_frame_pixels_matched"] == 23040
+    assert document["proof_status"]["complete_new_frame_intervals"] == 2
+    assert document["visual_status"] == "nonuniform"
+    expected_image = image_path.read_bytes()
+    report_path.write_text(json.dumps(dict(result, succeeded=True, trace_sha256="invalid")))
+    with pytest.raises(ValueError, match="provenance"):
+        export_frame(*args, commit="test-export")
+    assert image_path.read_bytes() == expected_image
     print({"execution": result, "comparison": comparison})
 
 
