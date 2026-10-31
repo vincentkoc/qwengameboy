@@ -133,12 +133,11 @@ int qgb_forward(Model *m,int token) {
     for(int l=0;l<m->layers;l++)for(int j=0;j<8;j++)
         if(m->layer[l].maps[j].height>max)max=m->layer[l].maps[j].height;
     if(m->vocab>max)max=m->vocab;
-    float *arena=calloc((size_t)(h*3+qdim+nv*128*2+nv*2+max*4),sizeof(float));
-    double *scratch=calloc(max,sizeof(double));
-    if(!arena||!scratch){free(arena);free(scratch);return -2;}
-    float *x=arena,*y=x+h,*delta=y+h,*qkv=delta+h,*z=qkv+qdim;
-    float *out=z+nv*128,*aa=out+nv*128,*beta=aa+nv,*tmp=beta+nv;
-    float *gate=tmp+max,*up=gate+max,*result=up+max;
+    float *arena=calloc((size_t)(h*2+nv*128+nv+max*3),sizeof(float));
+    if(!arena)return -2;
+    double *scratch=NULL; /* Sparse row accumulation needs no dense double vector. */
+    float *x=arena,*y=x+h,*out=y+h,*beta=out+nv*128,*tmp=beta+nv;
+    float *gate=tmp+max,*result=gate+max;
     memcpy(x,m->embedding+(size_t)token*h,h*sizeof(float));
     float inverse=0;int norm_valid=0,residual_safe=0;
     for(int l=0;l<m->layers;l++) {
@@ -146,7 +145,7 @@ int qgb_forward(Model *m,int token) {
         uint64_t stage=profiling?now_ns():0;
         norm(x,la->norm1,y,h,m->eps,tmp,la->maps,4,&inverse,&norm_valid);
         if(profiling)norm_ns+=now_ns()-stage;
-        mat(&la->maps[0],y,qkv,scratch);
+        mat(&la->maps[0],y,NULL,scratch);
         if(profiling)stage=now_ns();
         /* Only a changed projection row or an unsettled history can change a
            convolution. Stable rows reuse their previously computed activation. */
@@ -155,7 +154,7 @@ int qgb_forward(Model *m,int token) {
             int i=projection->dirty_rows[r];
             if(!la->conv_marked[i]){la->conv_marked[i]=1;la->conv_pending[la->conv_pending_count++]=i;}
         }
-        memcpy(qkv,la->conv_cached,qdim*sizeof(float));
+        float *qkv=la->conv_cached;
         if(profiling){conv_calls+=la->conv_count;conv_hits+=la->conv_count-la->conv_pending_count;}
         int pending=0;
         for(int ci=0;ci<la->conv_pending_count;ci++) {
@@ -184,7 +183,8 @@ int qgb_forward(Model *m,int token) {
         }
         la->conv_pending_count=pending;
         if(profiling)conv_ns+=now_ns()-stage;
-        mat(&la->maps[1],y,z,scratch);mat(&la->maps[2],y,aa,scratch);
+        mat(&la->maps[1],y,NULL,scratch);mat(&la->maps[2],y,NULL,scratch);
+        const float *z=la->maps[1].cached,*aa=la->maps[2].cached;
         mat(&la->maps[3],y,beta,scratch);
         for(int i=0;i<nv;i++)beta[i]=bf(1.0f/(1.0f+expf(-beta[i])));
         memset(out,0,nv*128*sizeof(float));
@@ -230,10 +230,12 @@ int qgb_forward(Model *m,int token) {
         if(profiling)stage=now_ns();
         norm(x,la->norm2,y,h,m->eps,tmp,la->maps+5,2,&inverse,&norm_valid);
         if(profiling)norm_ns+=now_ns()-stage;
-        mat(&la->maps[5],y,gate,scratch);mat(&la->maps[6],y,up,scratch);
+        mat(&la->maps[5],y,NULL,scratch);mat(&la->maps[6],y,NULL,scratch);
+        const float *projected_gate=la->maps[5].cached,*up=la->maps[6].cached;
         for(int j=0;j<la->maps[7].nused;j++) {
             int i=la->maps[7].used[j];
-            gate[i]=bf(bf(gate[i]==0.0f?gate[i]:silu(gate[i]))*up[i]);
+            float value=projected_gate[i];
+            gate[i]=bf(bf(value==0.0f?value:silu(value))*up[i]);
         }
         mat(&la->maps[7],gate,NULL,scratch);
         norm_valid&=residual(x,&la->maps[7],h,&residual_safe);
@@ -246,7 +248,7 @@ int qgb_forward(Model *m,int token) {
         else if(i!=best)runner=fmaxf(runner,result[i]);
     }
     if(best>=0 && result[best]<=runner)best=-1;
-    free(scratch);free(arena);
+    free(arena);
     if(profiling){forward_calls++;forward_ns+=now_ns()-start;}
     return best;
 }

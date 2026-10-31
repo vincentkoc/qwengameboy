@@ -548,3 +548,53 @@ instrumented passes preserve identical RMS reduction/hit counts: 34,652/135,088
 for boundary17 and 9,659/40,021 for store5. Profiling is excluded from paired
 measurements. The same stock-HF/native/reference qualification remains the
 13-test gate above; this benchmark does not replace it.
+
+## Projection cache views
+
+The generic kernel now reads unchanged projection and convolution results
+directly from their caches. Nonlinear gate products still use separate scratch;
+raw projection caches are never overwritten by activations. This removes six
+full output copies per layer and the unused dense double scratch allocation.
+The coefficient layout, arithmetic order, bf16 boundaries and model-state ABI
+are unchanged. No guest instruction or address selects this optimization.
+
+Four alternating pairs compare exact `12ca391` C source with the candidate on
+the original full-memory programs. No other project inference or reference
+advancement runs; unrelated host load remains uncontrolled. All 16 complete
+numeric states, positions, traces and record/token/T-cycle counts agree.
+
+| Program / kernel | Mean ROM reset wall s | Mean seed wall s | Mean steady wall s | Mean steady process CPU s |
+|---|---:|---:|---:|---:|
+| boundary17 / previous | 0.457259 | 0.022478 | 0.878832 | 0.838792 |
+| boundary17 / cache views | 0.536851 | 0.018310 | 0.627856 | 0.607491 |
+| store5 / previous | 0.461035 | 0.020495 | 0.258323 | 0.248397 |
+| store5 / cache views | 0.579921 | 0.021768 | 0.200731 | 0.191552 |
+
+Steady wall times by alternating pair:
+
+| Program / kernel | Pair 1 s | Pair 2 s | Pair 3 s | Pair 4 s |
+|---|---:|---:|---:|---:|
+| boundary17 / previous | 0.820090 | 0.743342 | 0.946728 | 1.005169 |
+| boundary17 / cache views | 0.701970 | 0.594245 | 0.552187 | 0.663022 |
+| store5 / previous | 0.211060 | 0.221819 | 0.311800 | 0.288614 |
+| store5 / cache views | 0.256685 | 0.156407 | 0.167213 | 0.222621 |
+
+Mean steady CPU ratios are 1.381x and 1.297x; wall ratios 1.400x and 1.287x.
+All four boundary pairs improve. The first store pair regresses in both wall
+and CPU time; its other three pairs improve. These bounded measurements do
+not imply gameplay FPS, and ratios from earlier optimizations are not multiplied.
+
+Shared circuit compilation/emission: 7.505482 / 21.375296 s. C compilation:
+0.618891 / 0.276600 s; executor setup: 1.111527 / 0.978393 s (previous/candidate).
+ROM reset and seed above are separate from steady execution. Separate profiled
+passes report projection time 0.486378 to 0.229059 s for boundary17 and 0.152198
+to 0.085717 s for store5; these passes are excluded from the paired means.
+RMS reduction/cache-hit counts are unchanged. Source hashes and every raw
+measurement remain in the private report.
+
+Thirteen selected qualification cases pass across four scoped runs: native/
+NumPy state and direct arithmetic checks (8, 9.51 s), all base/CB paths
+(1, 59.79 s), stock-HF CPU and timed write/load/IRQ checks for both bus profiles
+(3, 379.16 s), and the independently checked start-of-M full-frame homebrew
+(1, 129.31 s). The frame retains all 23,040 C/formula pixels and all CPU/access
+phases, with 2,985 records, 125,076 tokens and no reuse. The candidate is retained.

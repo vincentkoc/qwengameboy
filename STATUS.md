@@ -954,3 +954,27 @@ commercial boot next resumes its original end-of-M checked state under the
 maintained sparse-residual kernel; it will not silently change bus profiles.
 Ordinary-input reference preparation has reached Mt. Moon's basement with the
 authentically levelled party, but no Kadabra or emitted trade is claimed.
+
+## Projection copies removed and boot continuation checked
+The tensor kernel now reads projection/convolution caches directly and keeps
+nonlinear products in separate scratch. No arithmetic ordering, bf16 boundary,
+model-state format or CPU/host responsibility changes. Thirteen selected cases
+pass: native/NumPy and arithmetic (8, 9.51 s), every base/CB path (1, 59.79 s),
+stock-HF CPU and both timed bus profiles (3, 379.16 s), and the independent
+full-frame homebrew (1, 129.31 s), including every pixel and CPU/access phase.
+
+Four alternating full-memory pairs run with no other project execution. All
+16 complete numeric states, positions, traces and counts agree. Boundary17
+mean steady CPU falls 0.838792 to 0.607491 s; store5 falls 0.248397 to 0.191552 s.
+Mean wall costs fall 0.878832 to 0.627856 s and 0.258323 to 0.200731 s. One store
+pair regresses; unrelated host load is uncontrolled. Setup, reset, seed and
+profiling remain separate in `docs/PERFORMANCE.md`. No FPS claim follows.
+
+The uninterrupted Red boot separately completes another 4,096 exact CPU/access
+checks under the previously published kernel: 28,734 records / 246,440 T,
+PC=1F85, LCD off, zero completed frames. Setup/execution take 14.388721 /
+454.706028 s; saves add about 11.94 s and functional work overlaps. Full model
+state and proof hashes remain private. This is still initialization, with no
+compiled title or continuous boot frame claimed. Next: complete the reusable
+NumPy/native paired benchmark, then resume this state and private trade
+preparation. The verified visible Charmeleon export remains unchanged.
