@@ -114,8 +114,8 @@ def emit(compiled):
             head[t, layout.dim(dim)] = 2 * bit - 1
     check_bf16("final norm", norm)
     weights["model.norm.weight"], weights["lm_head.weight"] = norm, head
-    from .rom import locations
     from .ram import locations as ram_locations
+    from .rom import locations
 
     machine = dict(compiled.tables or {})
     machine["rom_locations"] = locations(compiled)
