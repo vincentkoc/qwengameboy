@@ -13,8 +13,9 @@ checkpoints, credentials or private receipts are committed.
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
 implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
-validation is active. Prepared battle rendering passes below; attack/evolution/trade
-outcomes remain unverified. This is a staged DMG implementation,
+validation is active. Prepared battle rendering and an authentic HP application
+pass below; complete damage calculation, evolution and trade remain unverified.
+This is a staged DMG implementation,
 not a hardware-completeness or commercial-compatibility claim.
 
 ## CPU and memory evidence
@@ -506,7 +507,7 @@ Separate ordinary-input reference preparation reaches FIGHT, selects SCRATCH,
 and preserves a completed HALT/VBlank start immediately before enemy HP changes
 20 to 17. No RAM/party edits or modified ROM are used. Its embedded recipe is
 independent of the earlier Qwen-guided action. Actual full-memory emitted
-execution of this interval is active; an HP/frame outcome is not claimed yet.
+execution of this interval now passes below.
 Prepared starts now support bounded frame targets, disclosed idle reuse and
 periodic checked snapshots. In-memory reference exports copy their recipe so
 later actions cannot alter the initial condition. Three prepared/reference
@@ -524,3 +525,21 @@ Peripheral schema 7 admits serial-idle schema-6 states and rejects ambiguous
 active legacy states before mutation. The existing SC-relative 512-T edge ABI
 is retained; silicon divider phase remains unqualified. Sources and exact trace:
 `docs/PHASED_LINK.md`. This is not authentic game-link qualification.
+
+## Actual prepared battle HP application
+From the ordinary-input SCRATCH start, original game code changes enemy HP
+20 to 17; player HP remains 19. All 8,543 logical CPU records and bus phases
+match the independent scalar CPU. A separate C replay matches all 23,040 newly
+rendered pixels and eight selected WRAM bytes, including both HP values.
+The prepared start already contains damage value 3: this qualifies authentic
+HP application, not the preceding damage formula, RNG or a complete turn.
+The frame is newly rendered but visually unchanged while battle logic advances.
+
+Totals: 311,540 logical output tokens / 36,600 input tokens / 74,700 T;
+boundaries 4,476 and 74,700 contain one full 70,224-T interval. Optional idle
+reuse accounts for 911 records / 33,707 forwards; 314,451 physical forwards
+include inputs/prefill. Setup 3.033676 s, execution 710.103140 s, snapshot I/O
+2.224290 s. Concurrent checks make this functional evidence, not a controlled
+speed comparison. Complete checked state, replay recipe and comparisons remain
+private. This is a reference-prepared initial condition, not emitted boot to
+battle. Normal evolution and authentic trade are still open gates.

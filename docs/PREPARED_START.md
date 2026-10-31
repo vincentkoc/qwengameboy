@@ -108,3 +108,14 @@ interval from a later ordinary-input preparation. A read-only `start_document()`
 copies its embedded recipe in memory; only an explicit private export writes it.
 This supports selecting a reproducible initial condition before a reference
 transition without editing guest state or saving a file on every frame.
+
+A later private SCRATCH preparation qualifies an authentic HP application:
+enemy 20 to 17, player unchanged at 19, with all 8,543 CPU records and phases
+checked independently. A separate C replay matches every newly rendered pixel
+and selected HP/battle/party bytes. The source already holds damage value 3;
+the earlier formula and RNG are outside this interval. Its visible frame stays
+unchanged while original battle logic advances. Execution covers 74,700 T,
+including one entirely new 70,224-T interval; it is not emitted boot-to-battle
+or a complete turn. Commercial recipe, initial condition, checked state and
+exact comparison remain private. No state editing or synthetic battle result
+is used. Measured setup/execution/snapshot costs are recorded in `STATUS.md`.
