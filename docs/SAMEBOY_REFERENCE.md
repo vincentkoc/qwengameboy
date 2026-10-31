@@ -159,3 +159,10 @@ serial bit completes and requests IF.3. Four T later TMA reloads and IF.2 joins
 IF.3 without losing either request. Mid-reload snapshot replay agrees exactly.
 Fourteen selected host/serial regressions pass in 4.53 s. This ordering change
 affects only the opt-in divider profile.
+
+The emitted DIV-reset fixture now delays 95 NOPs after SC, placing DIV.7 high
+with a high master latch. The reset itself shifts A5→4B and count 0→1.
+Start-of-M matches all six independent origin fields and every following
+sample plus exact disk replay; end-of-M retains the known four-T offset
+(1 pass, 1 expected failure, 14.87 s). The former 63-NOP reset exercised the
+reset without producing a serial edge and is not used as edge evidence.

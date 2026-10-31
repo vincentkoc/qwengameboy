@@ -1929,3 +1929,11 @@ DIV reset triggers both edges. A final serial bit requests IF.3 immediately;
 the pending TIMA overflow reload requests IF.2 four T later, retaining both
 requests. Exact mid-reload replay and thirteen related host/serial cases pass
 (14 selected cases, 4.53 s). Default serial timing and active runs are unchanged.
+
+
+The original emitted DIV-reset cartridge now deliberately resets DIV.7 while
+high with a high master latch. Actual weights cause A5→4B/count 0→1 at the
+write. Start-of-M matches all six independent fields and 1,024 following
+observations with exact disk replay; the known end-of-M four-T offset remains
+(1 pass, 1 expected failure, 14.87 s). This strengthens write-edge evidence;
+the earlier low-bit reset was not a serial-edge proof.

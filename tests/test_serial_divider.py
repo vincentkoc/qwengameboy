@@ -125,7 +125,7 @@ def write_edge_cartridge(rewrite):
     data[0x100:0x103] = b"\xc3\x50\x01"
     data[0x134:0x13F] = b"QGBSERPROOF"
     body = b"\xf3\xaf\xe0\x40\xe0\x0f\xe0\xff\x3e\xa5\xe0\x01\xaf\xe0\x04"
-    body += bytes(17) + b"\x3e\x81\xe0\x02" + bytes(63)
+    body += bytes(17) + b"\x3e\x81\xe0\x02" + bytes(95 if rewrite == "div" else 63)
     body += {"div": b"\xaf\xe0\x04", "sc": b"\x3e\x81\xe0\x02", "cancel": b"\xaf\xe0\x02"}[rewrite]
     body += b"\x76"
     data[0x150 : 0x150 + len(body)] = body
@@ -183,7 +183,7 @@ def test_actual_divider_serial_write_edges_match_independent_halt(
         reference.bus.finish(fields[k.CYCLES])
         return fields
 
-    for _ in range(128):
+    for _ in range(192):
         if checked()[k.STATUS] & 4:
             break
     else:
@@ -196,6 +196,8 @@ def test_actual_divider_serial_write_edges_match_independent_halt(
     finally:
         independent.close()
     observed = sample(machine.host)
+    if rewrite == "div":
+        assert observed[0] == 0x4B and observed[4:] == (0, 1)
     print(
         {
             "bus_start": bus_start,
