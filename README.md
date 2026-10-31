@@ -27,6 +27,6 @@ uv run python -m qwengameboy.capacity --full-memory
 ```
 
 See [architecture and supported configurations](docs/ARCHITECTURE.md),
-[trace contract](docs/TRACE.md), [measured baseline](docs/BASELINE.md), [runtime and checkpoints](docs/RUNTIME.md),
+[trace contract](docs/TRACE.md), [measured baseline](docs/BASELINE.md), [runtime acceleration](docs/PERFORMANCE.md), [runtime and checkpoints](docs/RUNTIME.md),
 [current gaps](STATUS.md), [provenance](PROVENANCE.md), and [full spec](SPEC.md).
 Commercial ROMs, assets and saves are not included.

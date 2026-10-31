@@ -1,0 +1,172 @@
+"""Generic native arithmetic over actual emitted coefficients; no SM83 semantics."""
+
+import ctypes as c
+import subprocess
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+from .numpy_backend import Executor
+
+P = c.POINTER(c.c_float)
+I = c.POINTER(c.c_int32)
+D = c.POINTER(c.c_double)
+
+
+class Matrix(c.Structure):
+    _fields_ = [
+        ("rows", I),
+        ("cols", I),
+        ("values", D),
+        ("n", c.c_int),
+        ("height", c.c_int),
+        ("width", c.c_int),
+        ("used", I),
+        ("previous", P),
+        ("cached", P),
+        ("nused", c.c_int),
+    ]
+
+
+class Layer(c.Structure):
+    _fields_ = (
+        [("maps", Matrix * 8)]
+        + [(n, P) for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm", "history")]
+        + [("recurrent", c.POINTER(P)), ("active", I), ("count", c.c_int), ("kernel", c.c_int)]
+    )
+
+
+class Model(c.Structure):
+    _fields_ = [(n, c.c_int) for n in ("hidden", "nk", "nv", "layers", "vocab")] + [
+        ("eps", c.c_float),
+        ("embedding", P),
+        ("norm", P),
+        ("head", Matrix),
+        ("layer", c.POINTER(Layer)),
+    ]
+
+
+_library = None
+_scratch = None
+
+
+def library():
+    global _library, _scratch
+    if _library is None:
+        _scratch = tempfile.TemporaryDirectory(prefix="qwengameboy-kernel-")
+        target = Path(_scratch.name) / "tensor.dylib"
+        subprocess.run(
+            [
+                "cc",
+                "-O3",
+                "-std=c11",
+                "-ffp-contract=off",
+                "-fPIC",
+                "-shared",
+                str(Path(__file__).with_name("tensor_kernel.c")),
+                "-lm",
+                "-o",
+                str(target),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        _library = c.CDLL(str(target))
+        _library.qgb_forward.argtypes = [c.POINTER(Model), c.c_int]
+        _library.qgb_forward.restype = c.c_int
+    return _library
+
+
+def fp(a):
+    assert a.dtype == np.float32 and a.flags.c_contiguous
+    return a.ctypes.data_as(P)
+
+
+def matrix(m):
+    m.rows = np.ascontiguousarray(m.rows, dtype=np.int32)
+    m.cols = np.ascontiguousarray(m.cols, dtype=np.int32)
+    used = np.unique(m.cols).astype(np.int32)
+    previous = np.full(len(used), np.nan, np.float32)
+    cached = np.zeros(m.shape[0], np.float32)
+    m.native_cache = (used, previous, cached)
+    return Matrix(
+        m.rows.ctypes.data_as(I),
+        m.cols.ctypes.data_as(I),
+        m.values.ctypes.data_as(D),
+        len(m.values),
+        *m.shape,
+        used.ctypes.data_as(I),
+        fp(previous),
+        fp(cached),
+        len(used),
+    )
+
+
+class NativeExecutor(Executor):
+    def __init__(self, weights):
+        self.lib = library()
+        super().__init__(weights)
+        self.bind()
+
+    def bind(self):
+        self.c_layers = (Layer * len(self.layers))()
+        self.references = []
+        names = (
+            "in_proj_qkv",
+            "in_proj_z",
+            "in_proj_a",
+            "in_proj_b",
+            "out_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj",
+        )
+        for i, (layer, state) in enumerate(zip(self.layers, self.state)):
+            pointers = (P * self.nv)()
+            for v, a in state["recurrent"].items():
+                pointers[v] = fp(a)
+            active = np.array(layer["active"], np.int32)
+            self.references.extend([pointers, active])
+            self.c_layers[i] = Layer(
+                (Matrix * 8)(*[matrix(layer["maps"][n]) for n in names]),
+                *[fp(layer[n]) for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm")],
+                fp(state["history"]),
+                pointers,
+                active.ctypes.data_as(I),
+                len(active),
+                layer["conv"].shape[1],
+            )
+        self.model = Model(
+            self.embedding.shape[1],
+            self.nk,
+            self.nv,
+            len(self.layers),
+            self.embedding.shape[0],
+            self.eps,
+            fp(self.embedding),
+            fp(self.norm),
+            matrix(self.head),
+            self.c_layers,
+        )
+
+    def reset(self):
+        super().reset()
+        if hasattr(self, "c_layers"):
+            self.bind()
+
+    def restore(self, snapshot):
+        super().restore(snapshot)
+        self.bind()
+
+    def forward(self, token):
+        if not 0 <= token < len(self.embedding):
+            raise ValueError("invalid model token")
+        result = self.lib.qgb_forward(c.byref(self.model), token)
+        if result == -2:
+            raise MemoryError("native tensor workspace allocation failed")
+        if result < 0:
+            raise ArithmeticError("no unique finite greedy token")
+        self.position += 1
+        self.next_token = result
+        return result

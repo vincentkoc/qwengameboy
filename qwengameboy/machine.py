@@ -14,9 +14,9 @@ from .rom import initialize
 
 
 class Machine:
-    def __init__(self, compiled, weights, program, initial=None, memory=None):
+    def __init__(self, compiled, weights, program, initial=None, memory=None, backend=Executor):
         self.compiled = compiled
-        self.backend = Executor(weights)
+        self.backend = backend(weights)
         self.host = Peripherals()
         self.input_trace = []
         self.commits = []

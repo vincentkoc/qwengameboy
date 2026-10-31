@@ -33,6 +33,14 @@
   Full safe snapshots retain recurrent/convolution, decoder and peripheral state.
   See `docs/RUNTIME.md` for commands and proof boundaries.
 
+## Runtime acceleration checkpoint
+The generic native emitted-tensor kernel reduces the same full-memory boundary
+program from 32.8917 s to 4.9366/5.0640 s and store/load program from 9.8564 s to
+1.4473/1.4533 s. Full trace hashes and independent CPU comparisons match exactly.
+Setup, ROM initialization and seed costs are separated in `docs/PERFORMANCE.md`.
+Native code executes tensor arithmetic only; no CPU interpreter is substituted.
+CLI selects native by default, with the NumPy backend retained for comparison.
+
 ## Validation
 The full base/CB emitted path matrix passed in 544.73 seconds; the corrected
 five-vector IRQ fixture passes separately. Stock expanded CPU, stock 1 MiB ROM

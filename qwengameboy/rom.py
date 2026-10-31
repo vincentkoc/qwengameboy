@@ -109,7 +109,7 @@ def initialize(executor, compiled, data):
     content = rows(data)
     for layer, value_head, h in locations(compiled):
         for x, matrix in enumerate(content[h]):
-            executor.state[layer]["recurrent"][value_head + x] = matrix.copy()
+            executor.state[layer]["recurrent"][value_head + x][...] = matrix
 
 
 def initialize_hf(cache, compiled, data):

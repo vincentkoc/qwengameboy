@@ -1,0 +1,137 @@
+/* Generic emitted-tensor arithmetic. No guest instructions, addresses or CPU state. */
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+
+typedef struct { int32_t *rows, *cols; double *values; int n, height, width; int32_t *used; float *previous, *cached; int nused; } Matrix;
+typedef struct {
+    Matrix maps[8];
+    float *norm1, *norm2, *conv, *a_log, *dt, *gated_norm, *history;
+    float **recurrent;
+    int *active;
+    int count, kernel;
+} Layer;
+typedef struct {
+    int hidden, nk, nv, layers, vocab;
+    float eps;
+    float *embedding, *norm;
+    Matrix head;
+    Layer *layer;
+} Model;
+
+static float bf(float x) {
+    uint32_t u; memcpy(&u, &x, 4);
+    u = (u + 0x7fffU + ((u >> 16) & 1U)) & 0xffff0000U;
+    memcpy(&x, &u, 4); return x;
+}
+/* NumPy contiguous float32 reduction tree; contraction is disabled at build. */
+static float sum(const float *a, int n) {
+    if(n < 8) { float s=-0.0f; for(int i=0;i<n;i++)s+=a[i]; return s; }
+    if(n<=128) {
+        float r[8]; for(int j=0;j<8;j++)r[j]=a[j];
+        int i=8; for(;i<n-(n%8);i+=8)for(int j=0;j<8;j++)r[j]+=a[i+j];
+        float s=((r[0]+r[1])+(r[2]+r[3]))+((r[4]+r[5])+(r[6]+r[7]));
+        for(;i<n;i++)s+=a[i]; return s;
+    }
+    int half=n/2; half-=half%8; return sum(a,half)+sum(a+half,n-half);
+}
+static float silu(float x) { return x/(1.0f+expf(-x)); }
+static void mat(const Matrix *m, const float *x, float *y, double *scratch) {
+    int changed=0;
+    for(int i=0;i<m->nused;i++)if(memcmp(&m->previous[i],&x[m->used[i]],4)){changed=1;break;}
+    if(!changed){memcpy(y,m->cached,m->height*sizeof(float));return;}
+    for(int i=0;i<m->nused;i++)m->previous[i]=x[m->used[i]];
+    memset(scratch,0,m->height*sizeof(double));
+    for(int i=0;i<m->n;i++) if(x[m->cols[i]]!=0.0f)
+        scratch[m->rows[i]]+=m->values[i]*(double)x[m->cols[i]];
+    for(int i=0;i<m->height;i++)y[i]=bf((float)scratch[i]);
+    memcpy(m->cached,y,m->height*sizeof(float));
+}
+static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch) {
+    for(int i=0;i<n;i++)scratch[i]=x[i]*x[i];
+    float inv=1.0f/sqrtf(sum(scratch,n)/(float)n+eps);
+    for(int i=0;i<n;i++)y[i]=bf((x[i]*inv)*(1.0f+w[i]));
+}
+
+int qgb_forward(Model *m,int token) {
+    int h=m->hidden,nk=m->nk,nv=m->nv,qdim=(2*nk+nv)*128;
+    int max=h>qdim?h:qdim;
+    for(int l=0;l<m->layers;l++)for(int j=0;j<8;j++)
+        if(m->layer[l].maps[j].height>max)max=m->layer[l].maps[j].height;
+    if(m->vocab>max)max=m->vocab;
+    float *arena=calloc((size_t)(h*3+qdim+nv*128*2+nv*2+max*4),sizeof(float));
+    double *scratch=calloc(max,sizeof(double));
+    if(!arena||!scratch){free(arena);free(scratch);return -2;}
+    float *x=arena,*y=x+h,*delta=y+h,*qkv=delta+h,*z=qkv+qdim;
+    float *out=z+nv*128,*aa=out+nv*128,*beta=aa+nv,*tmp=beta+nv;
+    float *gate=tmp+max,*up=gate+max,*result=up+max;
+    memcpy(x,m->embedding+(size_t)token*h,h*sizeof(float));
+    for(int l=0;l<m->layers;l++) {
+        Layer *la=&m->layer[l];
+        norm(x,la->norm1,y,h,m->eps,tmp);
+        mat(&la->maps[0],y,qkv,scratch);
+        for(int i=0;i<qdim;i++) {
+            float *hist=la->history+i*la->kernel;
+            memmove(hist,hist+1,(la->kernel-1)*sizeof(float));hist[la->kernel-1]=qkv[i];
+            float v=0;for(int j=0;j<la->kernel;j++)v+=hist[j]*la->conv[i*la->kernel+j];
+            qkv[i]=bf(silu(bf(v)));
+        }
+        mat(&la->maps[1],y,z,scratch);mat(&la->maps[2],y,aa,scratch);
+        mat(&la->maps[3],y,beta,scratch);
+        for(int i=0;i<nv;i++)beta[i]=bf(1.0f/(1.0f+expf(-beta[i])));
+        memset(out,0,nv*128*sizeof(float));
+        for(int vi=0;vi<la->count;vi++) {
+            int v=la->active[vi],kh=v/(nv/nk);
+            float *keys=qkv+nk*128+kh*128,*query=qkv+kh*128;
+            float *values=qkv+2*nk*128+v*128,*state=la->recurrent[v];
+            float a=aa[v]+la->dt[v];
+            float soft=fmaxf(a,0.0f)+log1pf(expf(-fabsf(a)));
+            float decay=expf(-expf(la->a_log[v])*soft);
+            if(decay!=1.0f)for(int i=0;i<16384;i++)state[i]*=decay;
+            int kn=0,qn=0,row=0;for(int j=0;j<128;j++) {
+                if(keys[j]!=0){kn++;row=j;} if(query[j]!=0)qn++;
+            }
+            if(kn && beta[v]!=0) {
+                float k[128];for(int j=0;j<128;j++)tmp[j]=keys[j]*keys[j];
+                float inv=1.0f/sqrtf(sum(tmp,128)+1e-6f);
+                for(int j=0;j<128;j++)k[j]=keys[j]*inv;
+                if(kn==1 && k[row]==1.0f) {
+                    for(int j=0;j<128;j++)state[row*128+j]+=(values[j]-state[row*128+j])*beta[v];
+                } else {
+                    float diff[128]={0};
+                    for(int i=0;i<128;i++)for(int j=0;j<128;j++)diff[j]+=state[i*128+j]*k[i];
+                    for(int j=0;j<128;j++)diff[j]=(values[j]-diff[j])*beta[v];
+                    for(int i=0;i<128;i++)for(int j=0;j<128;j++)state[i*128+j]+=k[i]*diff[j];
+                }
+            }
+            if(!qn)continue;
+            for(int j=0;j<128;j++)tmp[j]=query[j]*query[j];
+            float inv=1.0f/sqrtf(sum(tmp,128)+1e-6f),q[128],r[128];
+            for(int j=0;j<128;j++)q[j]=(query[j]*inv)/sqrtf(128.0f);
+            memset(r,0,sizeof(r));
+            for(int i=0;i<128;i++)if(query[i]!=0)
+                for(int j=0;j<128;j++)r[j]+=state[i*128+j]*q[i];
+            for(int j=0;j<128;j++){r[j]=bf(r[j]);tmp[j]=r[j]*r[j];}
+            inv=1.0f/sqrtf(sum(tmp,128)/128.0f+m->eps);
+            for(int j=0;j<128;j++)out[v*128+j]=bf(bf(bf(r[j]*inv)*la->gated_norm[j])*silu(z[v*128+j]));
+        }
+        mat(&la->maps[4],out,delta,scratch);
+        for(int i=0;i<h;i++)x[i]=bf(x[i]+delta[i]);
+        norm(x,la->norm2,y,h,m->eps,tmp);
+        mat(&la->maps[5],y,gate,scratch);mat(&la->maps[6],y,up,scratch);
+        int intermediate=la->maps[5].height;
+        for(int i=0;i<intermediate;i++)gate[i]=bf(bf(silu(gate[i]))*up[i]);
+        mat(&la->maps[7],gate,delta,scratch);
+        for(int i=0;i<h;i++)x[i]=bf(x[i]+delta[i]);
+    }
+    norm(x,m->norm,y,h,m->eps,tmp);mat(&m->head,y,result,scratch);
+    int best=0;float runner=-INFINITY;
+    for(int i=0;i<m->vocab;i++) {
+        if(!isfinite(result[i])){best=-1;break;}
+        if(result[i]>result[best]){runner=fmaxf(runner,result[best]);best=i;}
+        else if(i!=best)runner=fmaxf(runner,result[i]);
+    }
+    if(best>=0 && result[best]<=runner)best=-1;
+    free(scratch);free(arena);return best;
+}

@@ -3,6 +3,7 @@ import torch
 
 from qwengameboy import rom
 from qwengameboy.circuit import Compiled, Logic
+from qwengameboy.native_backend import NativeExecutor
 from qwengameboy.numpy_backend import Executor
 from qwengameboy.vendor.q35.ir import Target
 from qwengameboy.weights import emit
@@ -64,3 +65,7 @@ def test_one_mib_packed_rom_stock_hf_and_emitted_executor():
     for old, new in zip(before["state"], executor.state):
         for head in old["recurrent"]:
             assert np.array_equal(old["recurrent"][head], new["recurrent"][head])
+
+    native = NativeExecutor(model)
+    rom.initialize(native, compiled, data)
+    assert [native.forward(t) for t in range(len(addresses))] == [data[a] for a in addresses]

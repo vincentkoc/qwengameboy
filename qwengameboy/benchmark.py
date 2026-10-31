@@ -1,0 +1,92 @@
+"""Same full-memory workloads, isolated setup/seed/inference, exact trace hashes."""
+
+import argparse
+import hashlib
+import json
+import time
+
+from . import core, rom
+from .capacity import boundary_rom
+from .core_validate import compare, oracle
+from .numpy_backend import Executor
+from .sparse_weights import emit
+
+
+def workloads():
+    return {
+        "boundary17": boundary_rom(),
+        "store5": bytes([0x3E, 42, 0xEA, 0, 0xC0, 0xAF, 0xFA, 0, 0xC0, 0x10, 0]).ljust(
+            0x100000, b"\0"
+        ),
+    }
+
+
+def measure(executor, compiled, data):
+    start = time.perf_counter()
+    executor.reset()
+    rom.initialize(executor, compiled, data)
+    reset_rom = time.perf_counter() - start
+    start = time.perf_counter()
+    for t in core.seed(b""):
+        executor.forward(t)
+    seed_seconds = time.perf_counter() - start
+    start = time.perf_counter()
+    tokens = []
+    for _ in range(2000):
+        t = executor.next_token
+        tokens.append(t)
+        if t in (1, 2):
+            break
+        executor.forward(t)
+    else:
+        raise AssertionError("benchmark budget exceeded")
+    seconds = time.perf_counter() - start
+    reference = oracle(data, mapper="mbc3")
+    count = compare(tokens, reference)
+    return {
+        "reset_rom_seconds": reset_rom,
+        "seed_seconds": seed_seconds,
+        "steady_seconds": seconds,
+        "instructions": count,
+        "tokens": len(tokens),
+        "t_cycles": reference.cycles,
+        "tokens_per_second": len(tokens) / seconds,
+        "trace_sha256": hashlib.sha256(
+            b"".join(t.to_bytes(2, "little") for t in tokens)
+        ).hexdigest(),
+    }
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--backend", choices=["numpy", "native"], default="numpy")
+    p.add_argument("--repeat", type=int, default=1)
+    args = p.parse_args()
+    start = time.perf_counter()
+    compiled = core.compile_core(core.dmg_pages(), 0x100000, "mbc3", True)
+    compile_seconds = time.perf_counter() - start
+    start = time.perf_counter()
+    weights = emit(compiled)
+    emit_seconds = time.perf_counter() - start
+    start = time.perf_counter()
+    if args.backend == "native":
+        from .native_backend import NativeExecutor
+
+        executor = NativeExecutor(weights)
+    else:
+        executor = Executor(weights)
+    setup = time.perf_counter() - start
+    result = {
+        "backend": args.backend,
+        "compile_seconds": compile_seconds,
+        "emit_seconds": emit_seconds,
+        "executor_setup_seconds": setup,
+        "runs": {},
+    }
+    for name, data in workloads().items():
+        result["runs"][name] = [measure(executor, compiled, data) for _ in range(args.repeat)]
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

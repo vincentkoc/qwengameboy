@@ -11,10 +11,7 @@ from .numpy_backend import Executor
 from .sparse_weights import emit
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--full-memory", action="store_true")
-    args = parser.parse_args()
+def boundary_rom():
     program = bytes(
         [
             0x3E,
@@ -63,6 +60,14 @@ def main():
     data = bytearray(0x100000)
     data[: len(program)] = program
     data[0x8000] = 0x42
+    return bytes(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--full-memory", action="store_true")
+    args = parser.parse_args()
+    data = boundary_rom()
     pages = (
         core.dmg_pages()
         if args.full_memory

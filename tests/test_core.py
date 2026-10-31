@@ -4,7 +4,7 @@ import torch
 from qwengameboy import core as k
 from qwengameboy.circuit import PCLO, TRAP, A, B, F
 from qwengameboy.core_validate import compare, oracle
-from qwengameboy.numpy_backend import Executor
+from qwengameboy.native_backend import NativeExecutor as Executor
 from qwengameboy.sparse_weights import emit
 
 

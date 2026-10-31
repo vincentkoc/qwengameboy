@@ -6,6 +6,7 @@ import torch
 
 from qwengameboy import core
 from qwengameboy.core_validate import compare, oracle
+from qwengameboy.native_backend import NativeExecutor
 from qwengameboy.numpy_backend import Executor
 from qwengameboy.weights import emit, free_run
 
@@ -21,4 +22,5 @@ def test_expanded_core_stock_hf_matches_emitted_executor():
     assert compare(actual, oracle(program)) == 7
     executor = Executor(model)
     assert executor.run(core.seed(program), limit=300) == actual
+    assert NativeExecutor(model).run(core.seed(program), limit=300) == actual
     print({"stock_seconds": seconds, "instructions": 7, "tokens": len(actual)})

@@ -24,6 +24,7 @@ def main():
     run_parser.add_argument("--checkpoint", type=Path, required=True)
     run_parser.add_argument("--rom", type=Path, required=True)
     run_parser.add_argument("--instructions", type=int, default=100)
+    run_parser.add_argument("--backend", choices=["native", "numpy"], default="native")
     args = parser.parse_args()
     start = time.perf_counter()
     if args.command == "compile":
@@ -46,7 +47,15 @@ def main():
             parser.error("instructions must be positive")
         weights = checkpoint.load(args.checkpoint)
         data = args.rom.read_bytes()
-        machine = Machine(checkpoint.descriptor(weights), weights, data)
+        from .native_backend import NativeExecutor
+        from .numpy_backend import Executor
+
+        machine = Machine(
+            checkpoint.descriptor(weights),
+            weights,
+            data,
+            backend=NativeExecutor if args.backend == "native" else Executor,
+        )
         boot_seconds = time.perf_counter() - start
         start = time.perf_counter()
         stopped = False
@@ -56,7 +65,7 @@ def main():
                 stopped = True
                 break
         report = {
-            "backend": "sparse emitted tensors; host PPU/timer/DMA",
+            "backend": args.backend + " sparse emitted tensors; host PPU/timer/DMA",
             "rom_sha256": hashlib.sha256(data).hexdigest(),
             "boot_seconds": boot_seconds,
             "execution_seconds": time.perf_counter() - start,
