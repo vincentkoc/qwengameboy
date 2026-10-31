@@ -258,3 +258,37 @@ CPU SHA-256 (end/start):
 Phase SHA-256 (end/start):
 `584628d918acee6f3a7d8790fd8e185625f9a1901563b41cfc9acd927a15e867` /
 `35262eb6f00229699bf4153faff32cfb25a07d95afd4ec3cac55799f2003ac85`.
+
+
+## Independent 8x16 object cartridge
+
+`tests/test_sameboy_objects_frame.py` builds an original 32 KiB cartridge with
+six original tiles and forty OAM entries written by the guest. All 8 KiB VRAM
+and all OAM are recurrent. The complete 23,040-pixel frame matches both a
+coordinate formula and six stable callbacks of pinned SameBoy. This checks odd
+tile-number masking for 8x16 pairs, whole-pair X/Y flips, lower-X object priority,
+OAM-index ties, transparency, separate object palettes, opaque objects behind
+nonzero BG masking lower-priority objects, and the ten-object selection limit
+including X=0 objects. Guest readbacks are 5 / 96 / 27 in C000–C002.
+
+Both actual emitted profiles check every CPU/access phase and all frame pixels
+(2 tests, 30.52 s). Lossless packed histories retain the complete trace; atomic
+HALT replay follows physical numeric closure. No host opcode execution is used.
+
+| Profile | Setup / execution s | Checked records | LCD enable / full-frame T | Atomic records | Actual / reused forwards |
+|---|---|---:|---|---:|---|
+| End of M | 4.836062 / 8.495175 | 18,089 | 4,344 / 74,568 | 17,550 | 22,515 / 649,350 |
+| Start of M | 4.063149 / 9.085791 | 18,088 | 4,340 / 74,564 | 17,549 | 22,515 / 649,313 |
+
+Both display intervals are exactly 70,224 T. SameBoy advances 842,248 half-T
+clock units over six callbacks; those reference-only startup/callback counts
+are not equated with host frame edges. Frame SHA-256:
+`a0784eb5b540324578e25b053011183864db2db6ab73676053bc6b85514da8d9`.
+CPU SHA-256 (end/start):
+`c8827277c8d89aa3538a54b9d411512d5d3079c1eb369e7f176138b0a971c9b4` /
+`c1afbf1490ed3768ccfdd8ad7dad2ffc022d828f6fdd9130ec380c5d57b8d1bd`.
+Phase SHA-256:
+`3f54f15e659b0bb041a4d1b7ec045632069b24f28b49bcddfc965ff8f2570ce9` /
+`a88fbb68c51785c4394b1da19392fa074ddb36265f4c512a3af6fbf6b3f17f5f`.
+This qualifies stable object compositing/selection; dynamic FIFO edges, OAM
+corruption and DMA collision pixels remain outside this proof.
