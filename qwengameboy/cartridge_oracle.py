@@ -15,7 +15,7 @@ class CartridgeOracle:
     def __init__(self, data, memory):
         self.directory = tempfile.TemporaryDirectory(prefix="qgb-cartridge-oracle-")
         library = Path(self.directory.name) / "probe.dylib"
-        source = Path(__file__).resolve().parents[1] / "tests/oracles/peanut_cartridge.c"
+        source = Path(__file__).resolve().parents[1] / "tests/oracles/peanut_prepare.c"
         subprocess.run(
             ["cc", "-O2", "-shared", "-fPIC", str(source), "-o", str(library)],
             check=True,
@@ -29,6 +29,11 @@ class CartridgeOracle:
         self.library.cartridge_frame.argtypes = [ctypes.c_void_p, ctypes.c_uint8, ctypes.c_void_p]
         self.library.cartridge_pixels.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         self.library.cartridge_ram.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.library.cartridge_initial_state.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
         self.library.cartridge_destroy.argtypes = [ctypes.c_void_p]
         self.data = ctypes.create_string_buffer(data)
         io = bytearray(256)
@@ -88,6 +93,38 @@ class CartridgeOracle:
         out = (ctypes.c_uint8 * 32768)()
         self.library.cartridge_ram(self.context, out)
         return bytes(out)
+
+    def initial_state(self):
+        """Read-only declared-start data, NOT a complete machine snapshot."""
+        out = (ctypes.c_uint32 * 20)()
+        memory = (ctypes.c_uint8 * 65536)()
+        self.library.cartridge_initial_state(self.context, out, memory)
+        registers = dict(zip((k.A, k.F, k.B, k.C, k.D, k.E, k.H, k.L), out[:8]))
+        registers.update(
+            {
+                k.SPLO: out[8] & 255,
+                k.SPHI: out[8] >> 8,
+                k.PCLO: out[9] & 255,
+                k.PCHI: out[9] >> 8,
+                k.STATUS: out[10],
+                k.ROMBANK: out[11],
+                k.RAMBANK: out[12],
+                k.RAMENABLE: out[13],
+                k.IF: memory[0xFF0F],
+                k.IE: memory[0xFFFF],
+            }
+        )
+        return {
+            "registers": registers,
+            "memory": bytes(memory),
+            "eram": self.ram_bytes(),
+            "source_timing": dict(
+                zip(
+                    ("ly", "dot", "divider", "timer_counter", "serial_counter", "window_line"),
+                    out[14:],
+                )
+            ),
+        }
 
     def close(self):
         if self.context:

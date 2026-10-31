@@ -32,3 +32,18 @@ writes cartridge RAM itself, replays buttons identically and verifies private
 permissions, provenance rejection and exported bytes. A separate test rejects
 an unwakeable LCD-off HALT rather than hanging inside the upstream reference.
 No C register, memory or image result is supplied to a production executor.
+
+`--export-start /private/path/reference-start.safetensors` enables the separate
+`{"export_start":true}` read-only export. It includes reference registers,
+ordinary/banked RAM, source timer/PPU counters, pixels and the replay recipe.
+The pure exporter wrapper is hashed separately; the original execution adapter
+and pinned upstream header remain unchanged. Reopening existing recipes still
+checks their exact counters and final frame before any export.
+
+This safe numeric private file is a **reference-derived initial condition**,
+not a model checkpoint. The C oracle cannot establish pending EI delay, full
+hardware timer/PPU phase or complete host-state equivalence. No importer silently
+treats it as a faithful hardware save state. Any future prepared-start runner
+must declare and qualify its initial peripheral conditions independently.
+Original fixtures verify read-only state extraction, exact VRAM/ERAM bytes,
+private disk round trip, mode 0600 and in-repository path rejection.

@@ -10,6 +10,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
+from . import checkpoint
 from .bootproof import post_firmware, verified_input
 from .bootstate import private_path
 from .cartridge_oracle import CartridgeOracle
@@ -116,6 +117,33 @@ class ReferencePlay:
         write_private(path, data)
         return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
+    def export_start(self, path):
+        """Private reference-derived initial condition; not a model checkpoint."""
+        path = private_path(path)
+        document = {
+            "format": "qwengameboy.reference-start.v1",
+            "reference_only": True,
+            "recipe": self.record,
+            "summary": self.summary(),
+            "exporter_sha256": hashlib.sha256(
+                (
+                    Path(__file__).resolve().parents[1] / "tests/oracles/peanut_prepare.c"
+                ).read_bytes()
+            ).hexdigest(),
+            "state": self.probe.initial_state(),
+            "pixels": self.pixels,
+            "limitations": "reference early I/O/overshoot/HALT; no EI-delay or full peripheral-state equivalence",
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix=".qgb-reference-", dir=path.parent)
+        os.close(fd)
+        try:
+            checkpoint.save_snapshot(document, name)
+            os.replace(name, path)
+        finally:
+            Path(name).unlink(missing_ok=True)
+        return {"reference_start_export": True, "frames": self.frames}
+
     def close(self):
         self.probe.close()
 
@@ -127,9 +155,12 @@ def main():
     parser.add_argument("--private-record", type=Path, required=True)
     parser.add_argument("--private-image", type=Path, required=True)
     parser.add_argument("--save-ram", type=Path)
+    parser.add_argument("--export-start", type=Path)
     args = parser.parse_args()
     if args.save_ram:
         private_path(args.save_ram)
+    if args.export_start:
+        private_path(args.export_start)
     session = ReferencePlay(
         verified_input(args.manifest, args.name), args.private_record, args.private_image
     )
@@ -144,6 +175,10 @@ def main():
                     if not args.save_ram:
                         raise ValueError("explicit --save-ram destination required")
                     result = {"reference_sram_export": session.export_ram(args.save_ram)}
+                elif command == {"export_start": True}:
+                    if not args.export_start:
+                        raise ValueError("explicit --export-start destination required")
+                    result = session.export_start(args.export_start)
                 else:
                     result = session.apply(Action.parse(line))
                 print(json.dumps(result), flush=True)

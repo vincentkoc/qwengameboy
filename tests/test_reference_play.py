@@ -64,6 +64,21 @@ def test_reference_only_private_video_and_button_replay_and_guest_sram(tmp_path)
         for path in (record, image, ram):
             assert path.stat().st_mode & 0o777 == 0o600
         assert image.read_bytes() == png(first.pixels)
+        from qwengameboy import checkpoint, core
+
+        before = first.probe.initial_state()
+        assert before["eram"] == ram.read_bytes()
+        assert before["memory"][0x8000:0x8010] == bytes([0xAA, 0x55] * 8)
+        assert before["registers"][core.RAMENABLE] == 1
+        assert before["source_timing"]["ly"] == 144
+        prepared = tmp_path / "declared-start.safetensors"
+        first.export_start(prepared)
+        saved = checkpoint.load_snapshot(prepared)
+        assert saved["reference_only"] and saved["state"] == before
+        assert saved["pixels"] == first.pixels and prepared.stat().st_mode & 0o777 == 0o600
+        assert first.probe.initial_state() == before  # Export is read-only.
+        with pytest.raises(ValueError, match="outside"):
+            first.export_start(__file__)
     finally:
         first.close()
     resumed = ReferencePlay(data, record, image)

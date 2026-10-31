@@ -97,3 +97,5 @@ The original `reference_play.py` and cartridge adapter frontend use that same
 unchanged pinned C reference only for explicitly labeled private preparation.
 All input recipes, cartridge-derived frames and guest-written SRAM remain
 outside Git. No new upstream source or game assets are included.
+`peanut_prepare.c` is an original read-only export wrapper around that unchanged
+execution adapter. It is used only for private declared-start preparation.

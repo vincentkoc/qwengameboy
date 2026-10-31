@@ -333,3 +333,19 @@ Machine regression: 11 tests, 21.85 s; final image/IRQ cases: two tests, 6.90 s.
 `docs/RAM_IMAGES.md` distinguishes initial conditions from complete execution
 snapshots. Genuine commercial battle preparation and qualified peripheral-state
 import remain unfinished; no prepared battle or save-restore claim follows.
+
+## Continued boot and reference-state preparation
+The checked Red snapshot continues with the new kernel for 1,024 additional
+instructions: total 7,230 / 260,853 generated tokens / 74,408 T-cycles / zero
+completed frames. Every CPU and bus phase agrees. Setup+restore 4.708948 s;
+new checked execution 131.047417 s; snapshot I/O 0.942519 s; peak RSS
+3,550,969,856 bytes. These are different boot segments, not a speed comparison.
+The current private boundary remains available without replaying the prefix.
+
+Reference preparation now has a read-only register/RAM/source-timing export,
+separately labeled as an initial condition with known C timing/EI limitations.
+The original execution adapter and header remain unchanged. No production
+import or hardware-state equivalence is implied. Private-reference/boot gate:
+six tests, 10.01 s, including read-only VRAM/ERAM extraction and safe private
+disk round trip. The normal-input reference session has left the starting
+house; no party edits or commercial bytes enter Git.
