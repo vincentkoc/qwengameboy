@@ -52,4 +52,13 @@ be seeded in the selected bank. IF/IE seeds also initialize their dedicated
 register heads. All seeding assumes a fresh reset cache. Full ROM tables are
 initialized once instead of streamed through seed tokens.
 
-The integrated host driver is a separate implementation checkpoint.
+
+`machine.Machine` consumes only emitted fields, never opcodes. Writes are
+observed before advancing the instruction T-cycles. Peripheral changes become
+ordered `Event(cycle,address,value,source)` inputs and explicit recurrent-memory
+seed/IF/IE tokens before the next instruction. This timing convention does not
+claim precise intra-instruction bus timing. The mirror serves rendering and
+DMA source reads; CPU reads still use recurrent memory. Reduced circuits reject
+DMA with omitted source/destination pages. Full snapshots also retain a pending
+peripheral interval and partially decoded record. See `RUNTIME.md` for usage,
+measured link proof and precise limitations.

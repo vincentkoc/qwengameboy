@@ -4,7 +4,7 @@ Coordinate tables are real matrix coefficients, not graph nodes or executable
 microcode. Zero entries stay implicit; small checkpoints still use stock HF.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import torch
@@ -58,6 +58,7 @@ class TensorCircuit:
     config: dict
     layout: object
     chip_layers: int
+    machine: dict = field(default_factory=dict)
 
     def capacity(self):
         dense = sum(int(np.prod(w.shape)) for w in self.weights.values())
@@ -113,4 +114,9 @@ def emit(compiled):
             head[t, layout.dim(dim)] = 2 * bit - 1
     check_bf16("final norm", norm)
     weights["model.norm.weight"], weights["lm_head.weight"] = norm, head
-    return TensorCircuit(weights, tc, layout, graph.n_layers())
+    from .rom import locations
+
+    machine = dict(compiled.tables or {})
+    machine["rom_locations"] = locations(compiled)
+    machine.pop("rom_heads", None)
+    return TensorCircuit(weights, tc, layout, graph.n_layers(), machine)

@@ -19,18 +19,34 @@
   program: 493 tokens, 204 T-cycles, 37.2640 seconds, 2.78 GB peak process RSS.
   Dense chip size would be 67.33 GB bf16; sparse coordinate payload estimate is
   334.22 MB. Full dense stock loading has not been attempted. See architecture.
-- Deterministic host peripheral primitives have separate timer, PPU, joypad,
-  serial and DMA tests. Compiled host integration is the active next checkpoint.
+- M3 staged host integration: compiled original homebrew draws independently
+  expected pixels, handles a timer/HALT/IRQ/ISR, and runs an HRAM DMA transfer.
+  Mid-record and disk snapshot replay pass. CPU results always come from weights.
+- M5 serial primitive: two isolated compiled CPUs exchange bytes over a host-only
+  cable; both full commit streams match independent reference instances. Eight
+  edges / 4,096 cable T-cycles, 22,852 generated tokens, 184.1293 seconds. The
+  baseline uses synchronous streams. A second common-clock scheduler also passes
+  asymmetric 397/394-instruction streams and in-flight disk snapshot replay
+  (176.7962 seconds including tail replay). No game trade claim.
+- Standalone safe sparse checkpoint reloads without graph compilation. Full
+  memory file: 334,916,356 bytes; fresh-process CLI store/load execution passes.
+  Full safe snapshots retain recurrent/convolution, decoder and peripheral state.
+  See `docs/RUNTIME.md` for commands and proof boundaries.
 
 ## Validation
 The full base/CB emitted path matrix passed in 544.73 seconds; the corrected
 five-vector IRQ fixture passes separately. Stock expanded CPU, stock 1 MiB ROM
 probe, C oracle and boundary capacity execution are separate fidelity surfaces.
-No repo-wide benchmark or commercial compatibility result is inferred from them.
+Integration passes cover expected pixels, HRAM DMA with mid-record replay,
+timer IRQ at cycle 132, synchronous/asymmetric serial, safe weight/snapshot
+reload, and fresh-process full-memory CLI execution. Validation used scoped
+runs; the full suite was not repeated after every checkpoint. No repo-wide
+benchmark or commercial compatibility result is inferred from these surfaces.
 `uv run ruff check qwengameboy tests` and `git diff --check` pass.
 
 ## Remaining gates and real limits
-M3 integration is in progress: host PPU has fixed mode timing and a static VRAM/OAM frame renderer,
+M3 fidelity remains staged: host PPU has fixed mode timing and a static VRAM/OAM
+frame renderer,
 not a pixel FIFO. The homebrew image is checked after 452 T-cycles, before a full
 frame interval; tokens/frame and game FPS are unknown. CPU DMA bus restrictions
 and precise intra-instruction I/O timing are not implemented. Guest VRAM/OAM and
@@ -39,6 +55,9 @@ RTC, CGB and audio are unsupported. No idle skipping is implemented.
 
 No owner ROM/save has been supplied in the project. M4 Pokémon boot/battle and
 M5 authentic evolution/trade require those external inputs; no commercial assets
-were downloaded. Independent homebrew, compiler and serial work continue.
+were downloaded. Independent CPU, homebrew, recurrent capacity and compiled
+serial gates above are implemented.
+The next external unblock is an owner-supplied ROM/save and its intended private
+location; record hash/version privately before commercial reference comparison.
 No pretrained Qwen layers are attached; M6 language-model play is not claimed.
 No generated checkpoint, commercial asset, secret or local receipt is committed.

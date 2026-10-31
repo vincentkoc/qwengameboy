@@ -1,0 +1,103 @@
+# Standalone runtime and host boundary
+
+The CPU executes emitted Qwen3.5 coefficients. `Machine` reads generated fields,
+not opcodes. ROM, registers, mapper state, guest RAM, VRAM and OAM are recurrent.
+The host owns deterministic clocks, PPU rendering, controller inputs and the
+serial cable. Its mirror receives generated writes; peripheral feedback is
+logged and injected into recurrent memory before the next CPU instruction.
+
+## Checkpoints and bounded runs
+
+```sh
+uv sync --frozen --python 3.13
+uv run python -m qwengameboy compile \
+  --rom-size 0x100000 --mapper mbc3 --output checkpoints/cpu.safetensors
+uv run python -m qwengameboy run \
+  --checkpoint checkpoints/cpu.safetensors --rom /path/to/owner-cartridge.gb \
+  --instructions 100
+```
+
+Create the output parent directory first. Compile refuses an existing output.
+The sparse `.safetensors` file contains numeric matrices, config and declarative
+ROM table locations. Loading it requires no graph compilation, executable Python
+payload or opcode interpreter. This sparse format is **not** a stock HF model
+directory. The smaller stock HF fidelity tests remain separate.
+
+The ROM must exactly match the compiled capacity. These commands do not download
+ROMs. Reset is PC=0, zero CPU/RAM, ROM bank 1, LCD off and no boot ROM; this is a
+homebrew harness, not a supplied DMG boot ROM or post-boot Pokémon recipe. Python
+callers can supply explicit initial registers and memory. Do not interpret an
+instruction budget ending, HALT idle commits or a static render as successful
+commercial-game boot. CLI continues HALT idle steps and stops on STOP or budget.
+It reports measured time, counters and completed frame hashes; no FPS estimate
+is inferred. Audio, CGB and MBC3 RTC are unsupported.
+
+```python
+from qwengameboy import checkpoint
+
+checkpoint.save_snapshot(machine.snapshot(), "private-resume.safetensors")
+machine.restore(checkpoint.load_snapshot("private-resume.safetensors"))
+```
+
+Snapshots include every recurrent matrix, convolution history, pending greedy
+token, partial decoder record, mapper state, ROM image, host mirrors/clocks,
+timer/DMA/serial phase and input/commit logs. They can contain cartridge assets
+and must stay private. Restore requires matching emitted coefficients. Numeric
+snapshot files do not use pickle. A tested disk round-trip restores execution
+and the complete host state exactly.
+
+## Verified host integration
+
+- Original tile-writing ROM: 55 compiled instructions, 452 T-cycles, exact
+  independent CPU comparison and expected 160x144 alternating shade-1/shade-2
+  pixel formula. Mid-record replay reproduces commits and pixels. This checks a
+  static rendered image before VBlank, not a full-frame throughput benchmark.
+- Timer ROM: guest configures TIMA/TMA/TAC, enables interrupts, enters HALT and
+  executes its timer ISR. Reload/interrupt is exactly T-cycle 132; generated CPU
+  stack/acknowledge/ISR state matches the independent reference. ISR stores 42h.
+- DMA ROM: guest starts a WRAM-to-OAM transfer from HRAM and continues executing
+  HRAM code. Expected 160-byte pattern, completion and snapshot replay pass.
+  Reduced configurations reject missing source or destination memory pages.
+- Link ROM pair: two separate model caches send 5Ah and 3Ch, poll SC in compiled
+  code, store the received byte in their own WRAM, then STOP. Only cable bits
+  cross instances. Every CPU commit matches an independent reference receiving
+  the same explicit peripheral events. Eight edges at 512 T-cycles each complete
+  at cycle 4,124 (start cycle 28). Both instances stop at cycle 4,196.
+
+The link run measured 184.1293 seconds, 394 instructions per instance and 22,852
+combined generated tokens. Combined little-endian uint16 trace SHA-256:
+`156b7accb728a26e547918f779e322c42bc197d5685c227d3f383bff747368ab`.
+`PairedMachines` explicitly requires equal-duration instruction streams; unequal
+cycles are rejected. This is a bounded synchronous link proof, not a general
+asynchronous scheduler or a Pokémon trade.
+
+`LinkedMachines` separately advances a common T-cycle clock to the next emitted
+instruction boundary, keeping each CPU duration and pending peripheral interval
+independent. An asymmetric fixture delays the internal-clock peer by three NOPs:
+397 versus 394 instructions, completion at cycle 4,136, final common clock 4,208.
+Both CPU streams match their independent references. A disk snapshot after seven
+cable edges, while an instruction is in flight, resumes with identical commits,
+input events, host state and counters. The run including tail replay measured
+176.7962 seconds. Snapshots retain both caches, remaining cycles, pending fields
+and cable phase/counters. STOP ends that peer in this bounded scheduler; HALT
+continues timed idle commits. General hardware timing limits below still apply.
+
+## Timing limits
+
+CPU writes are observed before advancing the entire instruction T-cycle count.
+Peripheral events with equal timestamps retain emission order. Interrupts are
+sampled at the next instruction boundary. PPU modes use fixed 80/172/204 dots,
+456 dots per line and 154 lines. Rendering reads a static VRAM/OAM mirror;
+variable pixel-FIFO stalls, mid-scanline effects and window timing are unqualified.
+DMA copies one byte per four T-cycles; CPU bus blocking is not implemented, so
+the integration fixture deliberately executes from HRAM. No idle skipping is
+implemented. These limits prevent a complete hardware-compatibility claim.
+
+## Current demonstration wording
+
+“QwenGameBoy compiles the SM83 directly into Qwen3.5-compatible weights. Actual
+emitted tensors execute homebrew, banked recurrent memory and a two-instance
+serial test, with independent trace checks. Rendering and peripheral timing are
+currently host-side. Pokémon and pretrained language-model play are future gates.”
+
+This is a private project description, not a public posting instruction.

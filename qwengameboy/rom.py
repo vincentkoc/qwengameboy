@@ -81,6 +81,24 @@ def rows(data):
     return result
 
 
+def locations(compiled):
+    """ROM table slots in emitted layer/head coordinates; no executable IR needed."""
+    metadata = compiled.tables or {}
+    if "rom_locations" in metadata:
+        return metadata["rom_locations"]
+    at, result = {}, []
+    ratio = compiled.graph.target.value_heads // compiled.graph.target.key_heads
+    for node in compiled.graph.nodes:
+        if not isinstance(node, Head):
+            continue
+        layer = (node.level - 1) // 2
+        head = at.get(layer, 0)
+        at[layer] = head + 1
+        if node.name in metadata.get("rom_heads", {}):
+            result.append((layer, head * ratio, metadata["rom_heads"][node.name]))
+    return result
+
+
 def initialize(executor, compiled, data):
     """One-time recurrent-state initialization, before any token is consumed."""
     if executor.position != 0:
@@ -89,19 +107,9 @@ def initialize(executor, compiled, data):
     if len(data) != metadata.get("rom_size"):
         raise ValueError("ROM size does not match compiled capacity")
     content = rows(data)
-    at = {}
-    ratio = compiled.graph.target.value_heads // compiled.graph.target.key_heads
-    for node in compiled.graph.nodes:
-        if not isinstance(node, Head):
-            continue
-        layer = (node.level - 1) // 2
-        keyhead = at.get(layer, 0)
-        at[layer] = keyhead + 1
-        if node.name not in metadata["rom_heads"]:
-            continue
-        h = metadata["rom_heads"][node.name]
+    for layer, value_head, h in locations(compiled):
         for x, matrix in enumerate(content[h]):
-            executor.state[layer]["recurrent"][keyhead * ratio + x] = matrix.copy()
+            executor.state[layer]["recurrent"][value_head + x] = matrix.copy()
 
 
 def initialize_hf(cache, compiled, data):
@@ -110,20 +118,11 @@ def initialize_hf(cache, compiled, data):
     if len(data) != metadata.get("rom_size"):
         raise ValueError("ROM size mismatch")
     content = rows(data)
-    positions = {}
-    ratio = compiled.graph.target.value_heads // compiled.graph.target.key_heads
-    for node in compiled.graph.nodes:
-        if not isinstance(node, Head):
-            continue
-        layer = (node.level - 1) // 2
-        index = positions.get(layer, 0)
-        positions[layer] = index + 1
-        if node.name not in metadata["rom_heads"]:
-            continue
+    for layer, value_head, h in locations(compiled):
         state = cache.get_recurrent_state(layer, state_idx=0)
         if state is None:
             raise ValueError("stock cache must be allocated by a bootstrap token")
         import torch
 
-        for x, matrix in enumerate(content[metadata["rom_heads"][node.name]]):
-            state[0, index * ratio + x].copy_(torch.from_numpy(matrix))
+        for x, matrix in enumerate(content[h]):
+            state[0, value_head + x].copy_(torch.from_numpy(matrix))

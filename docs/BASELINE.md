@@ -51,3 +51,22 @@ A mid-record snapshot test restores all recurrent matrices, convolution windows,
 position, pending next token and model fingerprint, then reproduces 80 further
 tokens exactly. Host peripheral state has a separate snapshot. A CPU-only
 snapshot does not constitute a full Game Boy checkpoint.
+
+## Expanded compiler and saved full-memory checkpoint
+
+Same local CPU environment and no paid compute. Expanded stock HF CB/stack
+fixture: 7 instructions, 203 tokens, 57.2371 seconds; every token matches the
+separate sparse tensor executor and independent reference commits.
+
+Full-memory CLI compilation and safe serialization measured 20.8069 seconds;
+actual standalone sparse file size **334,916,356 bytes**, peak RSS 2,838,675,456
+bytes. A fresh process loaded the file without compiling a graph (1.8310-second
+initialization including weights, ROM and machine state), then executed a
+5-instruction original synthetic store/clear/load/STOP program: 145 generated
+tokens, 48 T-cycles in 10.5434 seconds, peak RSS 2,248,179,712 bytes. No frames
+completed. Scratch checkpoint and synthetic ROM were deleted by the temporary
+context after verification. Dense full-memory stock serialization is untested.
+
+The separate 17-instruction full-memory capacity test and its exact counters are
+in `ARCHITECTURE.md`; the two-model serial timing is in `RUNTIME.md`. None of
+these measurements is a Pokémon speed or compatibility claim.

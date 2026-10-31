@@ -91,7 +91,7 @@ class Peripherals:
             self.reload_delay = 0
             self.emit(address, value, "cpu-mirror")
         elif address == 0xFF44:
-            return  # LY is read-only in the peripheral ABI.
+            self.events.append(Event(self.cycle, address, self.mirror[address], "io-feedback"))
         elif address == 0xFF41:
             self.emit(address, (self.mirror[address] & 7) | (value & 0x78) | 0x80, "ppu")
             self.update_stat()
@@ -101,6 +101,7 @@ class Peripherals:
             if was_on and not value & 128:
                 self.lcd_dot, self.ly, self.stat_line = 0, 0, False
                 self.emit(0xFF44, 0, "ppu")
+            if was_on != bool(value & 128):
                 self.update_stat()
         elif address == 0xFF46:
             self.mirror[address] = value
@@ -116,6 +117,15 @@ class Peripherals:
             self.mirror[address] = value
             if address == 0xFF45:
                 self.update_stat()
+
+        if 0xFF00 <= address < 0xFF80 and self.mirror[address] != value:
+            correction = Event(self.cycle, address, self.mirror[address], "io-feedback")
+            if not self.events or (
+                self.events[-1].cycle,
+                self.events[-1].address,
+                self.events[-1].value,
+            ) != (correction.cycle, correction.address, correction.value):
+                self.events.append(correction)
 
     def update_stat(self):
         on = bool(self.mirror[0xFF40] & 128)
@@ -154,7 +164,11 @@ class Peripherals:
                 if self.dma_dot == 4:
                     self.emit(
                         0xFE00 + self.dma_index,
-                        self.mirror[self.dma_source + self.dma_index],
+                        self.mirror[
+                            (self.dma_source + self.dma_index - 0x2000)
+                            if 0xE000 <= self.dma_source + self.dma_index < 0xFE00
+                            else self.dma_source + self.dma_index
+                        ],
                         "dma",
                     )
                     self.dma_index += 1
