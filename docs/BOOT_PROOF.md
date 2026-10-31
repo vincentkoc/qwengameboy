@@ -166,16 +166,24 @@ schema; no active pixel latch or coefficient sampling mode is inferred.
 
 ## Packed event snapshot storage
 
-The generic safetensors snapshot container now writes `qwengameboy.snapshot.v3`.
+Packed event sequences were introduced in `qwengameboy.snapshot.v3` and remain
+unchanged in the current v4 container.
 This is separate from the machine/host schema versions. Long event sequences
 and `(event, input tokens)` sequences use compressed little-endian int64 headers
 and token payloads, with source strings interned in the metadata tree. Mixed
 list/tuple forms and every signed integer bit survive; nonmatching data uses
 the existing generic tree encoding. No trace event or CPU state is omitted.
 
-The reader retains v1 header trees and v2 compressed trees. Old readers reject
-v3. Packed payload admission checks shape, lengths, sources, flags, complete
+The reader retains v1 header trees, v2 compressed trees and v3 packed events.
+Packed payload admission checks shape, lengths, sources, flags, complete
 zlib termination and trailing data before returning the decoded sequence.
 CPU/input/phase traces still restore in their original Python container types;
 numeric recurrence and replay qualification are unchanged. Both private proof
 CLIs pin `checkpoint.py` among their launch-time runtime sources.
+
+V4 also compresses rectangular integer histories and long integer vectors when
+that reduces byte size. The decoded int64 values, outer/list/tuple types and
+row types remain exact. Incompressible arrays retain raw storage. Admission
+checks integer dimensions and size overflow, dtype/rank, exact output length,
+complete zlib termination and trailing data; v3 readers do not accept the new
+payload. Sparse weights and inner CPU/peripheral schemas do not change.

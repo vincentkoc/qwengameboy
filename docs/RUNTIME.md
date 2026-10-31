@@ -133,14 +133,15 @@ their existing format. Measurements and qualification are in
 [the performance report](PERFORMANCE.md).
 
 
-Private full-machine snapshots write the `qwengameboy.snapshot.v3` container.
-Rectangular integer trace tables and long integer vectors use exact int64 tensors;
-container and row types remain explicit. Remaining tree metadata is compressed
+Private full-machine snapshots write the `qwengameboy.snapshot.v4` container.
+Rectangular integer trace tables and long integer vectors use losslessly
+compressed little-endian int64 payloads when smaller, otherwise raw int64 tensors;
+container, row types and compressed shapes remain explicit. Remaining tree metadata is compressed
 JSON in a uint8 tensor, keeping it outside safetensors' bounded header. This
 prevents long checked runs from failing at the header-size ceiling. No CPU state,
 trace value or numeric model bit is discarded. Sparse coefficient checkpoints
 and the inner machine/peripheral schemas are unchanged. The loader still accepts
-legacy `qwengameboy.snapshot.v1` and `.v2` files; old readers reject v3. Long
+legacy `qwengameboy.snapshot.v1`, `.v2` and `.v3` files; older readers reject v4. Long
 event/input-token sequences also use lossless compressed binary storage with
 explicit source strings and container flags; see BOOT_PROOF.md.
 

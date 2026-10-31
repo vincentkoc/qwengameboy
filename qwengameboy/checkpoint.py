@@ -76,7 +76,8 @@ def descriptor(circuit):
     return SimpleNamespace(tables=tables)
 
 
-SNAPSHOT_FORMAT = "qwengameboy.snapshot.v3"
+SNAPSHOT_FORMAT = "qwengameboy.snapshot.v4"
+PACKED_EVENT_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v3"
 PREVIOUS_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v2"
 LEGACY_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v1"
 
@@ -108,13 +109,23 @@ def save_snapshot(snapshot, path):
         if not all(type(v) is int and -(1 << 63) <= v < (1 << 63) for v in entries):
             return None
         name = f"array{len(tensors)}"
-        tensors[name] = torch.from_numpy(np.asarray(value, dtype="<i8"))
-        return {
-            "type": "integer_sequence",
+        array = np.asarray(value, dtype="<i8")
+        packed = zlib.compress(array.tobytes(), level=1)
+        compressed = len(packed) < array.nbytes
+        tensors[name] = (
+            torch.from_numpy(np.frombuffer(packed, dtype=np.uint8).copy())
+            if compressed
+            else torch.from_numpy(array)
+        )
+        result = {
+            "type": "compressed_integer_sequence" if compressed else "integer_sequence",
             "tensor": name,
             "outer": "tuple" if type(value) is tuple else "list",
             "row": row,
         }
+        if compressed:
+            result["shape"] = list(array.shape)
+        return result
 
     def packed_events(value):
         if type(value) not in (list, tuple) or len(value) < 32:
@@ -240,6 +251,7 @@ def load_snapshot(path):
         metadata = handle.metadata()
     if not metadata or metadata.get("format") not in (
         SNAPSHOT_FORMAT,
+        PACKED_EVENT_SNAPSHOT_FORMAT,
         PREVIOUS_SNAPSHOT_FORMAT,
         LEGACY_SNAPSHOT_FORMAT,
     ):
@@ -268,7 +280,7 @@ def load_snapshot(path):
             )
             paired = kind == "event_token_sequence"
             if (
-                metadata["format"] != SNAPSHOT_FORMAT
+                metadata["format"] not in (SNAPSHOT_FORMAT, PACKED_EVENT_SNAPSHOT_FORMAT)
                 or array.dtype != torch.uint8
                 or array.ndim != 1
                 or type(rows) is not int
@@ -319,8 +331,39 @@ def load_snapshot(path):
             if paired and offset != tokens:
                 raise ValueError("invalid packed event token count")
             return tuple(items) if outer == "tuple" else items
-        if kind == "integer_sequence":
+        if kind in ("integer_sequence", "compressed_integer_sequence"):
             array = tensors[value["tensor"]]
+            if kind == "compressed_integer_sequence":
+                import math
+                import sys
+
+                import numpy as np
+
+                shape = value.get("shape")
+                if (
+                    metadata["format"] != SNAPSHOT_FORMAT
+                    or array.dtype != torch.uint8
+                    or array.ndim != 1
+                    or type(shape) is not list
+                    or len(shape) != (1 if value["row"] is None else 2)
+                    or any(type(n) is not int or n <= 0 for n in shape)
+                    or math.prod(shape) > (sys.maxsize - 1) // 8
+                ):
+                    raise ValueError("invalid compressed integer sequence")
+                size = math.prod(shape) * 8
+                decoder = zlib.decompressobj()
+                try:
+                    raw = decoder.decompress(array.numpy().tobytes(), size + 1)
+                except zlib.error as error:
+                    raise ValueError("invalid compressed integer sequence") from error
+                if (
+                    len(raw) != size
+                    or not decoder.eof
+                    or decoder.unused_data
+                    or decoder.unconsumed_tail
+                ):
+                    raise ValueError("invalid compressed integer sequence payload")
+                array = torch.from_numpy(np.frombuffer(raw, dtype="<i8").reshape(shape).copy())
             if (
                 array.dtype != torch.int64
                 or array.ndim != (1 if value["row"] is None else 2)

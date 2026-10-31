@@ -191,3 +191,131 @@ def test_previous_v2_event_tree_remains_readable(tmp_path):
         metadata={"format": checkpoint.PREVIOUS_SNAPSHOT_FORMAT, "tree_encoding": "zlib-json.v1"},
     )
     assert checkpoint.load_snapshot(path) == events
+
+
+def test_compressed_integer_histories_preserve_signed_limits_and_types(tmp_path):
+    import json
+    import zlib
+
+    from safetensors.torch import load_file
+
+    values = [-(1 << 63), (1 << 63) - 1, 0, -1]
+    original = tuple(tuple(values) for _ in range(4096))
+    path = tmp_path / "integers.safetensors"
+    checkpoint.save_snapshot(original, path)
+    tensors = load_file(path)
+    tree = json.loads(zlib.decompress(tensors["snapshot_tree"].numpy().tobytes()))
+    assert tree["type"] == "compressed_integer_sequence" and tree["shape"] == [4096, 4]
+    assert path.stat().st_size < 8192
+    restored = checkpoint.load_snapshot(path)
+    assert restored == original and type(restored) is tuple and type(restored[0]) is tuple
+    assert all(type(v) is int for row in restored for v in row)
+    checkpoint.save_snapshot(list(values) * 32, path)
+    assert checkpoint.load_snapshot(path) == list(values) * 32
+
+
+def test_compressed_integer_histories_reject_malformed_shape_and_stream(tmp_path):
+    import json
+    import zlib
+
+    import pytest
+    import torch
+    from safetensors.torch import load_file, save_file
+
+    path = tmp_path / "bad-integers.safetensors"
+    checkpoint.save_snapshot([(i, -i) for i in range(40)], path)
+    saved = load_file(path)
+    tree = json.loads(zlib.decompress(saved["snapshot_tree"].numpy().tobytes()))
+    assert tree["type"] == "compressed_integer_sequence"
+
+    def check(change=None, payload=None, version=checkpoint.SNAPSHOT_FORMAT):
+        current = dict(tree)
+        current.update(change or {})
+        tensors = dict(saved)
+        if payload is not None:
+            tensors[tree["tensor"]] = torch.tensor(list(payload), dtype=torch.uint8)
+        tensors["snapshot_tree"] = torch.tensor(
+            list(zlib.compress(json.dumps(current).encode())), dtype=torch.uint8
+        )
+        save_file(tensors, str(path), metadata={"format": version, "tree_encoding": "zlib-json.v1"})
+        with pytest.raises(ValueError, match="integer sequence"):
+            checkpoint.load_snapshot(path)
+
+    for shape in (None, [], [40], [40, True], [40, -1], [1 << 80, 2], [39, 2], [40, 3]):
+        check({"shape": shape})
+    for change in ({"outer": "set"}, {"row": "set"}, {"row": None}):
+        check(change)
+    payload = saved[tree["tensor"]].numpy().tobytes()
+    raw = zlib.decompress(payload)
+    for bad in (
+        b"not zlib",
+        payload[:-1],
+        payload + b"trailing",
+        payload + payload,
+        zlib.compress(raw[:-8]),
+        zlib.compress(raw + bytes(8)),
+    ):
+        check(payload=bad)
+    check(version=checkpoint.PACKED_EVENT_SNAPSHOT_FORMAT)
+
+
+def test_v3_events_and_uncompressed_integer_arrays_remain_readable(tmp_path):
+    import json
+    import zlib
+
+    import torch
+    from safetensors.torch import load_file, save_file
+
+    from qwengameboy.peripherals import Event
+
+    path = tmp_path / "v3.safetensors"
+    events = [(Event(i, -3, 1, "phase"), (1, 2)) for i in range(40)]
+    checkpoint.save_snapshot(events, path)
+    tensors = load_file(path)
+    event_tree = json.loads(zlib.decompress(tensors["snapshot_tree"].numpy().tobytes()))
+    tensors["legacy_integers"] = torch.arange(64, dtype=torch.int64).reshape(32, 2)
+    tree = {
+        "type": "dict",
+        "items": [
+            ["events", event_tree],
+            [
+                "rows",
+                {
+                    "type": "integer_sequence",
+                    "tensor": "legacy_integers",
+                    "outer": "list",
+                    "row": "tuple",
+                },
+            ],
+        ],
+    }
+    tensors["snapshot_tree"] = torch.tensor(
+        list(zlib.compress(json.dumps(tree).encode())), dtype=torch.uint8
+    )
+    save_file(
+        tensors,
+        str(path),
+        metadata={
+            "format": checkpoint.PACKED_EVENT_SNAPSHOT_FORMAT,
+            "tree_encoding": "zlib-json.v1",
+        },
+    )
+    assert checkpoint.load_snapshot(path) == {
+        "events": events,
+        "rows": [(i, i + 1) for i in range(0, 64, 2)],
+    }
+
+
+def test_incompressible_integer_histories_keep_raw_storage(tmp_path):
+    import json
+    import zlib
+
+    import numpy as np
+    from safetensors.torch import load_file
+
+    values = np.random.default_rng(0).integers(-(1 << 63), 1 << 63, 128, dtype=np.int64).tolist()
+    path = tmp_path / "raw-integers.safetensors"
+    checkpoint.save_snapshot(values, path)
+    tree = json.loads(zlib.decompress(load_file(path)["snapshot_tree"].numpy().tobytes()))
+    assert tree["type"] == "integer_sequence"
+    assert checkpoint.load_snapshot(path) == values

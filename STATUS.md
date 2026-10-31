@@ -1766,3 +1766,27 @@ not justify adoption; production tensor code stays unchanged. The offline
 controller proof finishes during the screen, while commercial runs continue.
 The next independent fidelity gate checks a complete original scrolled/window
 cartridge against both SameBoy pixels and actual emitted CPU/access traces.
+
+
+Generic snapshot v4 adds lossless compressed integer histories, with raw storage
+when compression would enlarge an array. V1–v3 remain readable. Every decoded
+scalar/container type, trace and numeric bit matches in four alternating
+860,160-record full-memory round trips. Exact file size falls from 528,474,793
+to 257,411,475 bytes; both measured loads improve and save timings are mixed.
+PERFORMANCE.md records separate wall/process CPU and source-load costs.
+Ten codec/checkpoint cases pass across scoped runs (6.32 s and 2.05 s), including
+signed limits, raw fallback, v3 events/integers and malformed stream/shape
+rejection. Nine checked boot/paired-action/disk regressions pass in 44.42 s.
+
+The actual compressed-file continuation retains the same 860,288 records,
+3,837,752 T, 55 frames and CPU/phase hashes. Setup/execution/save:
+14.729353/0.200153/9.990544 s. The complete snapshot agrees with the preceding
+v3 continuation except the explicitly admitted host-8→9 version and stable LYC
+latch; all other bytes/state/histories agree. This changes storage, not CPU math.
+
+The next full-turn budget naturally completes at 1,417,216 checked records /
+6,255,932 T / 90 frames. Its loaded older implementation spends 44.847425 s in
+setup and 1,977.226743 s executing 524,288 new records; periodic saves are separate.
+The pending ordinary-input controller continues from that exact checked snapshot
+under the qualified current kernel/copy/storage implementation. The full-turn,
+uninterrupted commercial boot and compiled trade gates remain incomplete.

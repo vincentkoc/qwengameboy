@@ -1197,3 +1197,34 @@ screen; the commercial proofs remain active. These mixed conditions/results do
 not justify another persistent cache, so the candidate is rejected without
 changing the maintained native kernel. Original/candidate source hashes and
 all raw observations remain in the private receipt. No speedup is claimed.
+
+## Lossless integer-history snapshot compression
+
+The same frozen 860,160-record full-memory battle snapshot contains 199,557,120
+bytes of commit int64 rows and 84,670,736 bytes of phase-clock/token int64 rows.
+V4 compresses those arrays only when smaller. Full decoded values, types,
+recurrent bits and all histories agree across four alternating round trips.
+No CPU executes inside this storage-only screen.
+
+| Trial | Storage | Save wall / process CPU (s) | Load wall / process CPU (s) | Bytes |
+|---|---|---|---|---:|
+| 0 | compressed v4 | 6.793815 / 6.350698 | 6.724191 / 5.886533 | 257,411,475 |
+| 0 | raw integers v3 | 6.906592 / 6.503435 | 8.464214 / 7.157523 | 528,474,793 |
+| 1 | raw integers v3 | 6.175916 / 5.730696 | 7.586978 / 6.404065 | 528,474,793 |
+| 1 | compressed v4 | 6.998934 / 6.397138 | 7.081700 / 6.217954 | 257,411,475 |
+
+Source decoding costs 7.878396 s, outside the measurements. Full comparisons
+and GC are also outside each save/load. Both measured loads improve; save
+results are mixed. This is a 271,063,318-byte reduction of this exact snapshot,
+not a CPU execution speedup. Filesystem cache is warm and project proofs overlap.
+
+An actual emitted continuation from the v4 file independently checks the same
+128-record interval: 860,288 cumulative records / 3,837,752 T / 55 frames,
+125 atomic records and 4,625 reuses. Setup/execution/save are
+14.729353 / 0.200153 / 9.990544 s. CPU/phase hashes remain the preceding
+`fd65c184ef5176d28abf9a0ba1c185f32d8e5eec65e3aac522566d568c997dca` /
+`38bbb856d45e73acdaf363e0868bed97366c63de9bbad30c85d08dcc0bd7d9ae`.
+The entire decoded continuation equals the preceding v3 proof after accounting
+only for the disclosed host-8→9 migration: version tag and stable LYC latch.
+Every other host field/event, CPU/reference/controller state and numeric bit
+agrees. This functional continuation is not an isolated end-to-end speed trial.
