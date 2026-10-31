@@ -87,3 +87,107 @@ def test_legacy_header_tree_remains_readable(tmp_path):
         metadata={"format": checkpoint.LEGACY_SNAPSHOT_FORMAT, "tree": json.dumps(tree)},
     )
     assert checkpoint.load_snapshot(path) == {"number": 42, "data": bytes([0, 1, 255])}
+
+
+def test_packed_event_sequences_preserve_all_types_and_integer_bits(tmp_path):
+    from qwengameboy.peripherals import Event
+
+    trace = []
+    for i in range(68):
+        e = Event(-(1 << 63) + i, (1 << 63) - 1 - i, i, ("", "phase", "λ\0")[i % 3])
+        tokens = [-(1 << 63), (1 << 63) - 1] if i % 5 else []
+        if i & 1:
+            tokens = tuple(tokens)
+        trace.append((e, tokens) if i & 2 else [e, tokens])
+    original = {
+        "trace": tuple(trace),
+        "events": [row[0] for row in trace],
+        "small": trace[:31],
+        "bool": [(Event(True, 1, 2, "x"), [False])] * 40,
+        "large": [(Event(1 << 80, 1, 2, "x"), [1 << 80])] * 40,
+    }
+    path = tmp_path / "events.safetensors"
+    checkpoint.save_snapshot(original, path)
+    actual = checkpoint.load_snapshot(path)
+    assert actual == original
+    assert type(actual["trace"]) is tuple and type(actual["events"]) is list
+    for a, b in zip(actual["trace"], trace):
+        assert type(a) is type(b) and type(a[1]) is type(b[1])
+        assert all(type(v) is int for v in a[1])
+    assert actual["bool"][0][0].cycle is True and actual["bool"][0][1][0] is False
+
+
+def test_packed_event_payload_rejects_malformed_metadata_and_rows(tmp_path):
+    import json
+    import zlib
+
+    import numpy as np
+    import pytest
+    import torch
+    from safetensors.torch import load_file, save_file
+
+    from qwengameboy.peripherals import Event
+
+    path = tmp_path / "bad.safetensors"
+    checkpoint.save_snapshot([(Event(i, -3, i, "phase"), [i]) for i in range(40)], path)
+    saved = load_file(path)
+    tree = json.loads(zlib.decompress(saved["snapshot_tree"].numpy().tobytes()))
+    assert tree["type"] == "event_token_sequence"
+
+    def check(change=None, payload=None, version=checkpoint.SNAPSHOT_FORMAT):
+        current = dict(tree)
+        if change:
+            current.update(change)
+        tensors = dict(saved)
+        if payload is not None:
+            tensors[tree["tensor"]] = torch.tensor(list(payload), dtype=torch.uint8)
+        encoded = zlib.compress(json.dumps(current).encode())
+        tensors["snapshot_tree"] = torch.tensor(list(encoded), dtype=torch.uint8)
+        save_file(tensors, str(path), metadata={"format": version, "tree_encoding": "zlib-json.v1"})
+        with pytest.raises(ValueError, match="packed event"):
+            checkpoint.load_snapshot(path)
+
+    for change in (
+        {"rows": True},
+        {"rows": 31},
+        {"rows": 1 << 80},
+        {"tokens": False},
+        {"tokens": 0},
+        {"sources": ["phase", "phase"]},
+        {"outer": "set"},
+    ):
+        check(change)
+    raw = zlib.decompress(saved[tree["tensor"]].numpy().tobytes())
+    for column, value in ((3, -1), (3, 1), (4, -1), (4, 2), (5, 4)):
+        modified = np.frombuffer(raw, dtype="<i8").copy()
+        modified[column] = value
+        check(payload=zlib.compress(modified.tobytes()))
+    check(payload=zlib.compress(raw[:-8]))
+    check(payload=zlib.compress(raw) + b"trailing")
+    check(version=checkpoint.PREVIOUS_SNAPSHOT_FORMAT)
+
+
+def test_previous_v2_event_tree_remains_readable(tmp_path):
+    import json
+    import zlib
+
+    import torch
+    from safetensors.torch import save_file
+
+    from qwengameboy.peripherals import Event
+
+    events = [Event(i, -3, 1, "phase") for i in range(40)]
+    tree = {
+        "type": "list",
+        "items": [
+            {"type": "event", "value": [e.cycle, e.address, e.value, e.source]} for e in events
+        ],
+    }
+    encoded = zlib.compress(json.dumps(tree).encode())
+    path = tmp_path / "v2.safetensors"
+    save_file(
+        {"snapshot_tree": torch.tensor(list(encoded), dtype=torch.uint8)},
+        str(path),
+        metadata={"format": checkpoint.PREVIOUS_SNAPSHOT_FORMAT, "tree_encoding": "zlib-json.v1"},
+    )
+    assert checkpoint.load_snapshot(path) == events

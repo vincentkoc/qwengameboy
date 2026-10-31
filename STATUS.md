@@ -1656,3 +1656,23 @@ with qualified atomic/coalesced execution, without repeating any button event.
 The already loaded next budget keeps its earlier kernel identity. Retained
 trace serialization is measured separately; commercial boot/trade completion
 and the final full-turn gate remain outstanding, not externally blocked.
+
+
+Long event/input-token sequences now use lossless compressed packed storage in
+generic snapshot format v3; v1/v2 remain readable. No machine/host schema or
+trace contract changes. All eleven checkpoint, checked action/CLI and both
+profile disk-wake cases pass in 30.17 s, including mixed container types, signed
+64-bit extremes, Boolean/oversized fallback and malformed payload rejection.
+Four alternating full-size 860,160-record snapshots restore every numeric bit,
+value, type and trace exactly. Generic v2 save/load is 13.217756/20.730732 s and
+13.874770/26.214113 s; packed v3 is 5.055143/5.606989 s and
+5.598337/8.403757 s. Object construction and full comparisons are outside that
+storage benchmark; PERFORMANCE.md records process CPU, bytes and receipt hash.
+
+An actual v3 full-memory CLI continuation repeats the same frozen 128-record
+battle interval: 860,288 cumulative records, identical CPU/phase hashes,
+125 atomic records / 4,625 reuses. Setup/execution/checked snapshot:
+21.373565 / 0.173273 / 20.115305 s. It retains every ordinary input and pending
+controller deadline. Snapshot object/history copying remains material. The
+active battle and pair continue, with their already loaded source identities
+preserved; no commercial gate or screenshot claim changes here.

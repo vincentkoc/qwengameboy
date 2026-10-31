@@ -162,3 +162,20 @@ Phase trace SHA-256:
 `673cf24926f4ee7283b17cf1d244ff343ca051286eeacdec09be4a17c34acffc`.
 This fully checked LCD-off state is admissible under the next fine-scroll host
 schema; no active pixel latch or coefficient sampling mode is inferred.
+
+
+## Packed event snapshot storage
+
+The generic safetensors snapshot container now writes `qwengameboy.snapshot.v3`.
+This is separate from the machine/host schema versions. Long event sequences
+and `(event, input tokens)` sequences use compressed little-endian int64 headers
+and token payloads, with source strings interned in the metadata tree. Mixed
+list/tuple forms and every signed integer bit survive; nonmatching data uses
+the existing generic tree encoding. No trace event or CPU state is omitted.
+
+The reader retains v1 header trees and v2 compressed trees. Old readers reject
+v3. Packed payload admission checks shape, lengths, sources, flags, complete
+zlib termination and trailing data before returning the decoded sequence.
+CPU/input/phase traces still restore in their original Python container types;
+numeric recurrence and replay qualification are unchanged. Both private proof
+CLIs pin `checkpoint.py` among their launch-time runtime sources.

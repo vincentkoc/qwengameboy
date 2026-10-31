@@ -76,7 +76,8 @@ def descriptor(circuit):
     return SimpleNamespace(tables=tables)
 
 
-SNAPSHOT_FORMAT = "qwengameboy.snapshot.v2"
+SNAPSHOT_FORMAT = "qwengameboy.snapshot.v3"
+PREVIOUS_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v2"
 LEGACY_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v1"
 
 
@@ -107,12 +108,72 @@ def save_snapshot(snapshot, path):
         if not all(type(v) is int and -(1 << 63) <= v < (1 << 63) for v in entries):
             return None
         name = f"array{len(tensors)}"
-        tensors[name] = torch.from_numpy(np.asarray(value, dtype=np.int64))
+        tensors[name] = torch.from_numpy(np.asarray(value, dtype="<i8"))
         return {
             "type": "integer_sequence",
             "tensor": name,
             "outer": "tuple" if type(value) is tuple else "list",
             "row": row,
+        }
+
+    def packed_events(value):
+        if type(value) not in (list, tuple) or len(value) < 32:
+            return None
+        first = value[0]
+        paired = type(first) in (list, tuple) and len(first) == 2 and isinstance(first[0], Event)
+        if not paired and not isinstance(first, Event):
+            return None
+        sources, token_count = {}, 0
+        for entry in value:
+            if paired:
+                if type(entry) not in (list, tuple) or len(entry) != 2:
+                    return None
+                event, tokens = entry
+                if type(tokens) not in (list, tuple) or not all(
+                    type(t) is int and -(1 << 63) <= t < (1 << 63) for t in tokens
+                ):
+                    return None
+                token_count += len(tokens)
+            else:
+                event = entry
+            if (
+                not isinstance(event, Event)
+                or not isinstance(event.source, str)
+                or not all(
+                    type(v) is int and -(1 << 63) <= v < (1 << 63)
+                    for v in (event.cycle, event.address, event.value)
+                )
+            ):
+                return None
+            sources.setdefault(event.source, len(sources))
+        headers = np.empty((len(value), 6 if paired else 4), dtype="<i8")
+        flat = np.empty(token_count, dtype="<i8")
+        offset = 0
+        for i, entry in enumerate(value):
+            event = entry[0] if paired else entry
+            fields = (event.cycle, event.address, event.value, sources[event.source])
+            if paired:
+                tokens = entry[1]
+                flags = int(type(entry) is tuple) | (int(type(tokens) is tuple) << 1)
+                headers[i] = (*fields, len(tokens), flags)
+                flat[offset : offset + len(tokens)] = tokens
+                offset += len(tokens)
+            else:
+                headers[i] = fields
+        compressor = zlib.compressobj(level=1)
+        payload = compressor.compress(memoryview(headers).cast("B"))
+        if paired:
+            payload += compressor.compress(memoryview(flat).cast("B"))
+        payload += compressor.flush()
+        name = f"array{len(tensors)}"
+        tensors[name] = torch.from_numpy(np.frombuffer(payload, dtype=np.uint8).copy())
+        return {
+            "type": "event_token_sequence" if paired else "event_sequence",
+            "tensor": name,
+            "rows": len(value),
+            "tokens": token_count,
+            "sources": list(sources),
+            "outer": "tuple" if type(value) is tuple else "list",
         }
 
     def encode(value):
@@ -140,6 +201,9 @@ def save_snapshot(snapshot, path):
         if isinstance(value, dict):
             return {"type": "dict", "items": [[encode(k), encode(v)] for k, v in value.items()]}
         if isinstance(value, (tuple, list, set)):
+            packed = packed_events(value)
+            if packed is not None:
+                return packed
             packed = packed_integers(value)
             if packed is not None:
                 return packed
@@ -174,7 +238,11 @@ def load_snapshot(path):
 
     with safe_open(str(path), framework="pt") as handle:
         metadata = handle.metadata()
-    if not metadata or metadata.get("format") not in (SNAPSHOT_FORMAT, LEGACY_SNAPSHOT_FORMAT):
+    if not metadata or metadata.get("format") not in (
+        SNAPSHOT_FORMAT,
+        PREVIOUS_SNAPSHOT_FORMAT,
+        LEGACY_SNAPSHOT_FORMAT,
+    ):
         raise ValueError("not a supported QwenGameBoy snapshot")
     tensors = load_file(str(path))
 
@@ -191,6 +259,66 @@ def load_snapshot(path):
                 if kind == "bytes"
                 else bytearray(array.tobytes())
             )
+        if kind in ("event_sequence", "event_token_sequence"):
+            import numpy as np
+
+            array = tensors[value["tensor"]]
+            rows, tokens, sources, outer = (
+                value[k] for k in ("rows", "tokens", "sources", "outer")
+            )
+            paired = kind == "event_token_sequence"
+            if (
+                metadata["format"] != SNAPSHOT_FORMAT
+                or array.dtype != torch.uint8
+                or array.ndim != 1
+                or type(rows) is not int
+                or rows < 32
+                or type(tokens) is not int
+                or tokens < 0
+                or not paired
+                and tokens
+                or type(sources) is not list
+                or not sources
+                or any(type(v) is not str for v in sources)
+                or len(set(sources)) != len(sources)
+                or outer not in ("list", "tuple")
+            ):
+                raise ValueError("invalid packed event sequence")
+            columns = 6 if paired else 4
+            size = (rows * columns + tokens) * 8
+            if size >= (1 << 63) - 1:
+                raise ValueError("invalid packed event payload size")
+            inflater = zlib.decompressobj()
+            raw = inflater.decompress(array.numpy().tobytes(), size + 1)
+            if (
+                len(raw) != size
+                or not inflater.eof
+                or inflater.unused_data
+                or inflater.unconsumed_tail
+            ):
+                raise ValueError("invalid packed event payload")
+            header = np.frombuffer(raw, dtype="<i8", count=rows * columns).reshape(rows, columns)
+            flat = np.frombuffer(raw, dtype="<i8", offset=rows * columns * 8)
+            items, offset = [], 0
+            for row in header:
+                cycle, address, number, source = (int(v) for v in row[:4])
+                if not 0 <= source < len(sources):
+                    raise ValueError("invalid packed event source")
+                event = Event(cycle, address, number, sources[source])
+                if paired:
+                    length, flags = int(row[4]), int(row[5])
+                    if length < 0 or offset + length > tokens or not 0 <= flags <= 3:
+                        raise ValueError("invalid packed event tokens")
+                    values = flat[offset : offset + length].tolist()
+                    offset += length
+                    if flags & 2:
+                        values = tuple(values)
+                    items.append((event, values) if flags & 1 else [event, values])
+                else:
+                    items.append(event)
+            if paired and offset != tokens:
+                raise ValueError("invalid packed event token count")
+            return tuple(items) if outer == "tuple" else items
         if kind == "integer_sequence":
             array = tensors[value["tensor"]]
             if (

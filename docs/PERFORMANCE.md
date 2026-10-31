@@ -1114,3 +1114,28 @@ uninterrupted boot completion is claimed. Private receipt SHA-256:
 `5646ae14294e338b6476d144bbb779b153721e2a6e981b324f61ccad8c7f31c7`.
 CPU trace: `e747e11f0f356cf16be7ce35e336454cc4a69b0c7bce420640e273b6d5ae5c14`;
 phase trace: `5c5eb853ef936d8007283d434c23819644160d80d4b178d54386e075284f90c8`.
+
+
+### Packed event snapshot storage
+
+Four alternating saves/loads of the same 860,160-record full-memory checked
+battle snapshot match all decoded values, scalar/container types, event/source
+strings, trace tokens and numeric bits. No CPU execution occurs in this storage
+benchmark. Full comparison and GC are outside measured save/load; project proof
+jobs overlap and the filesystem is warm. Initial v2 source loading is 26.704086 s.
+
+| Trial / storage | Save wall s | Save CPU s | Load wall s | Load CPU s | Bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 packed events | 5.055143 | 4.932567 | 5.606989 | 4.692081 | 528,474,793 |
+| 0 generic v2 | 13.217756 | 13.021115 | 20.730732 | 19.854287 | 529,561,885 |
+| 1 generic v2 | 13.874770 | 13.737439 | 26.214113 | 25.091169 | 529,561,885 |
+| 1 packed events | 5.598337 | 5.449046 | 8.403757 | 7.443360 | 528,474,793 |
+
+Private receipt SHA-256:
+`743a8b803097dc4eb4017413e55481c99a152f55057e0f8c27ecc5d03b3d980a`.
+These measurements exclude construction of the snapshot object. A separate
+actual 128-record CLI continuation from v3 takes 21.373565 s setup, 0.173273 s
+execution and 20.115305 s checked snapshot construction/storage. Its CPU/phase
+hashes and 125 atomic records / 4,625 reused forwards match the previous frozen
+battle interval. Deep-copying retained runtime histories remains an additional
+snapshot cost; this is not an end-to-end 5-second resume/save claim.
