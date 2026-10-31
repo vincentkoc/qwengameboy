@@ -13,7 +13,8 @@ checkpoints, credentials or private receipts are committed.
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
 implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
-validation is active. Battle/evolution/trade acceptance has not yet run. This is a staged DMG implementation,
+validation is active. Prepared battle rendering passes below; attack/evolution/trade
+outcomes remain unverified. This is a staged DMG implementation,
 not a hardware-completeness or commercial-compatibility claim.
 
 ## CPU and memory evidence
@@ -448,3 +449,16 @@ continues toward that deadline without repressing the button. Fulfilled
 deadlines execute no further instruction. Original STOP/joypad-read/WRAM-write/
 disk replay and boot tests: five pass in 13.54 s; final deadline/input rejection
 case: one pass in 5.71 s. Commercial ordinary-button continuation is next.
+
+## Active-code consumer pruning
+The native kernel computes normalized outputs and MLP gate products only where
+the next sparse projections consume them. Global normalization still reduces
+every input in its original order. Generic unused-input Inf/NaN/large-value and
+signed-zero tests retain exact output bits. No CPU or game logic is introduced.
+The same two full-memory original programs retain their exact reference traces:
+three alternating pairs show additional mean steady-state gains of 1.59x and
+1.57x. Setup/reset/seed are separate in `docs/PERFORMANCE.md`. Native/arithmetic
+checks pass (four tests, 6.37 s; new normalization edge test, 1.66 s). Stock HF,
+all legal paths in three timed profiles and the independent full-frame renderer
+pass six tests in 381.63 s. This optimization benefits active instructions;
+the separately disclosed fixed-point cache remains optional.

@@ -7,6 +7,66 @@ from pathlib import Path
 import numpy as np
 
 
+def test_selected_normalization_preserves_full_reduction_and_output_bits(tmp_path):
+    source = tmp_path / "normalization.c"
+    source.write_text("""#include "tensor_kernel.c"
+void norms(const float *x,const float *w,float *selected,float *original,
+           int n,int32_t *used,int count) {
+    float *scratch=calloc(n,sizeof(float));
+    Matrix consumers[2]={{0},{0}};
+    consumers[0].used=used;consumers[0].nused=count;
+    consumers[1].used=used;consumers[1].nused=count;
+    norm(x,w,selected,n,1e-6f,scratch,consumers,2);
+    for(int i=0;i<n;i++)scratch[i]=x[i]*x[i];
+    float inv=1.0f/sqrtf(sum(scratch,n)/(float)n+1e-6f);
+    for(int i=0;i<n;i++)original[i]=bf((x[i]*inv)*(1.0f+w[i]));
+    free(scratch);
+}
+""")
+    library = tmp_path / "normalization.dylib"
+    subprocess.run(
+        [
+            "cc",
+            "-O3",
+            "-ffp-contract=off",
+            "-shared",
+            "-fPIC",
+            "-I",
+            str(Path(__file__).parents[1] / "qwengameboy"),
+            str(source),
+            "-lm",
+            "-o",
+            str(library),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    fn = ctypes.CDLL(str(library)).norms
+    pointer = ctypes.POINTER(ctypes.c_float)
+    integer = ctypes.POINTER(ctypes.c_int32)
+    fn.argtypes = [pointer, pointer, pointer, pointer, ctypes.c_int, integer, ctypes.c_int]
+    rng = np.random.default_rng(743)
+    for n in (7, 17, 128, 256, 1024):
+        x = rng.standard_normal(n).astype(np.float32)
+        w = rng.standard_normal(n).astype(np.float32)
+        x[:2], w[:2] = [0.0, -0.0], [-1.0, 0.0]
+        for indices in (np.array([0, 1, n - 1], np.int32), np.arange(n, dtype=np.int32)):
+            for unused in (1.0, 1e30, np.inf, np.nan):
+                # This input is omitted from the selected-output set, but must
+                # still affect the global normalization reduction.
+                x[n // 2] = unused
+                actual, expected = np.zeros(n, np.float32), np.zeros(n, np.float32)
+                fn(
+                    *(a.ctypes.data_as(pointer) for a in (x, w, actual, expected)),
+                    n,
+                    indices.ctypes.data_as(integer),
+                    len(indices),
+                )
+                assert np.array_equal(
+                    actual.view(np.uint32)[indices], expected.view(np.uint32)[indices]
+                )
+
+
 def test_silu_fast_regions_are_bit_exact_to_original_float32_expression(tmp_path):
     source = tmp_path / "activation.c"
     source.write_text("""#include "tensor_kernel.c"

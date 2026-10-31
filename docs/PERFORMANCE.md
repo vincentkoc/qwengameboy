@@ -219,3 +219,33 @@ bits, logical positions, input traces and peripheral states compare exactly.
 CPU hash `c0ea05824a9fde110a50aadf9c24a3fbbdceb38e8fb39e94a30b97cc20697e55`;
 phase hash `6b0c397a862189a92a49e0d81c2b88fc6221d1dd124777839572ce55b820108c`.
 Active instruction streams do not receive this speedup; no game FPS follows.
+
+## Sparse consumers of normalization and MLP gates
+
+Normalization still squares and reduces every residual input in the same order.
+It computes output values only at columns consumed by the following sparse
+projections; dense consumers fall back to the full output loop. MLP activation
+products likewise evaluate only columns consumed by the down projection. These
+are ordinary tensor dependencies, with no guest instruction/address knowledge.
+Unconsumed temporary values are never state and never read by later products.
+
+A paired run alternates the `10c9fc7` kernel and the new kernel on the same
+weights and original full-memory programs. One qualification process ran during
+both variants. Shared compiler/emission: 6.456780 / 16.280268 s. Previous/new
+executor construction: 1.119246 / 1.018701 s. Reset+ROM costs: previous
+0.409848–0.657874 s, new 0.396654–0.505363 s; seed: previous
+0.020501–0.023622 s, new 0.019194–0.020841 s. All are excluded from inference.
+
+| Workload | Previous kernel, three runs | Selected consumers, three runs |
+|---|---:|---:|
+| boundary17 | 1.628611 / 1.843291 / 1.649622 s | 1.043464 / 1.116831 / 1.051639 s |
+| store5 | 0.474159 / 0.494703 / 0.442747 s | 0.299867 / 0.302487 / 0.295587 s |
+
+Mean additional gains: 1.59x / 1.57x. Both exact CPU hashes and instruction/token/
+T-cycle counts remain those reported above. Numerical checks include unused
+normalization inputs containing large values, Inf/NaN, signed zero and sparse/
+dense overlapping consumer sets. Their influence on the full reduction remains
+bit-exact. Native/arithmetic: four tests, 6.37 s; added normalization test:
+1.66 s. Stock HF, all legal paths in three timed profiles, and the independent
+C/formula full-frame regression: six tests, 381.63 s. These concurrent regression
+times are validation costs, not standalone performance benchmarks.

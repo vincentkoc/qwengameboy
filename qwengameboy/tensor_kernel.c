@@ -87,10 +87,18 @@ static void mat(Matrix *m, const float *x, float *y, double *scratch) {
     m->valid=1;memcpy(y,m->cached,m->height*sizeof(float));
     if(profiling)m->profile[3]+=now_ns()-start;
 }
-static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch) {
+static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch,
+                 const Matrix *consumers,int count) {
     for(int i=0;i<n;i++)scratch[i]=x[i]*x[i];
     float inv=1.0f/sqrtf(sum(scratch,n)/(float)n+eps);
-    for(int i=0;i<n;i++)y[i]=bf((x[i]*inv)*(1.0f+w[i]));
+    /* Every input participates in the unchanged reduction. Only columns
+       consumed by the next sparse projections need an output value. */
+    int used=0;for(int m=0;m<count;m++)used+=consumers[m].nused;
+    if(used>=n) {
+        for(int i=0;i<n;i++)y[i]=bf((x[i]*inv)*(1.0f+w[i]));
+    } else for(int m=0;m<count;m++)for(int j=0;j<consumers[m].nused;j++) {
+        int i=consumers[m].used[j];y[i]=bf((x[i]*inv)*(1.0f+w[i]));
+    }
 }
 
 int qgb_forward(Model *m,int token) {
@@ -110,7 +118,7 @@ int qgb_forward(Model *m,int token) {
     for(int l=0;l<m->layers;l++) {
         Layer *la=&m->layer[l];
         uint64_t stage=profiling?now_ns():0;
-        norm(x,la->norm1,y,h,m->eps,tmp);
+        norm(x,la->norm1,y,h,m->eps,tmp,la->maps,4);
         if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[0],y,qkv,scratch);
         if(profiling)stage=now_ns();
@@ -194,15 +202,17 @@ int qgb_forward(Model *m,int token) {
         mat(&la->maps[4],out,delta,scratch);
         for(int i=0;i<h;i++)x[i]=bf(x[i]+delta[i]);
         if(profiling)stage=now_ns();
-        norm(x,la->norm2,y,h,m->eps,tmp);
+        norm(x,la->norm2,y,h,m->eps,tmp,la->maps+5,2);
         if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[5],y,gate,scratch);mat(&la->maps[6],y,up,scratch);
-        int intermediate=la->maps[5].height;
-        for(int i=0;i<intermediate;i++)gate[i]=bf(bf(gate[i]==0.0f?gate[i]:silu(gate[i]))*up[i]);
+        for(int j=0;j<la->maps[7].nused;j++) {
+            int i=la->maps[7].used[j];
+            gate[i]=bf(bf(gate[i]==0.0f?gate[i]:silu(gate[i]))*up[i]);
+        }
         mat(&la->maps[7],gate,delta,scratch);
         for(int i=0;i<h;i++)x[i]=bf(x[i]+delta[i]);
     }
-    norm(x,m->norm,y,h,m->eps,tmp);mat(&m->head,y,result,scratch);
+    norm(x,m->norm,y,h,m->eps,tmp,&m->head,1);mat(&m->head,y,result,scratch);
     int best=0;float runner=-INFINITY;
     for(int i=0;i<m->vocab;i++) {
         if(!isfinite(result[i])){best=-1;break;}
