@@ -149,6 +149,16 @@ have distinct scopes.
 The checked private snapshot exports a visible PNG with hash-bound provenance.
 It is a verified compiled **reference-prepared title display interval**, with
 the host PPU disclosed. It is not uninterrupted compiled boot. That separate
-boot retains its original sampling coefficients and currently reaches 36,926
-exact records / 311,976 T, still LCD off. A preceding logo-bounce transition
+boot retains its original sampling coefficients and currently reaches 53,310
+exact records / 443,048 T, still LCD off. A preceding logo-bounce transition
 also matches all C pixels, but is not the selected visible export.
+
+The latest uninterrupted budget adds 8,192 checked records, ending at PC=1F85
+with zero completed frames. Setup/execution/save take 6.714551 / 431.307621 /
+29.232491 s. Execution uses the qualified cache-view kernel and the prior
+schema-7 host; functional work overlaps. CPU trace SHA-256:
+`169a3c0c884b712e76f0b6a1bfb3371c5953091450f6c6d5e55b2d8ed6d84205`.
+Phase trace SHA-256:
+`673cf24926f4ee7283b17cf1d244ff343ca051286eeacdec09be4a17c34acffc`.
+This fully checked LCD-off state is admissible under the next fine-scroll host
+schema; no active pixel latch or coefficient sampling mode is inferred.

@@ -48,6 +48,7 @@ class Peripherals:
     completed_frames: int = 0
     ppu_x: int = 0
     ppu_stall: int = 0
+    line_scx_fine: int = 0
     line_sprites: list = field(default_factory=list)
     sprite_done: set = field(default_factory=set)
     considered_tiles: set = field(default_factory=set)
@@ -164,6 +165,7 @@ class Peripherals:
                 self.window_y_triggered = False
                 self.line_sprites = []
                 self.ppu_x = 0
+                self.line_scx_fine = 0
                 self.frame_pixels = bytearray(160 * 144)
                 self.emit(0xFF44, 0, "ppu")
             if was_on != bool(value & 128):
@@ -302,7 +304,7 @@ class Peripherals:
                     break
         return found
 
-    def pixel(self, x, y, objects, window_y=None, window_active=None):
+    def pixel(self, x, y, objects, window_y=None, window_active=None, background_x=None):
         m = self.mirror
         lcdc = m[0xFF40]
         color = 0
@@ -315,7 +317,10 @@ class Peripherals:
             xx, yy = (
                 (x - m[0xFF4B] + 7, y - m[0xFF4A] if window_y is None else window_y)
                 if window
-                else ((x + m[0xFF43]) & 255, (y + m[0xFF42]) & 255)
+                else (
+                    (x + m[0xFF43]) & 255 if background_x is None else background_x,
+                    (y + m[0xFF42]) & 255,
+                )
             )
             tile = m[
                 (0x9C00 if lcdc & (64 if window else 8) else 0x9800) + (yy // 8) * 32 + xx // 8
@@ -367,7 +372,8 @@ class Peripherals:
                     self.line_sprites.append((i, obj))
             if self.lcd_dot == 80:
                 self.ppu_x = 0
-                self.ppu_stall = 12 + (m[0xFF43] & 7)
+                self.line_scx_fine = m[0xFF43] & 7
+                self.ppu_stall = 12 + self.line_scx_fine
                 self.sprite_done = set()
                 self.considered_tiles = set()
                 self.window_started = False
@@ -390,7 +396,11 @@ class Peripherals:
                             if i in self.sprite_done or max(0, left) != x:
                                 continue
                             self.sprite_done.add(i)
-                            xx = left - m[0xFF4B] + 7 if window else (left + m[0xFF43]) & 255
+                            xx = (
+                                left - m[0xFF4B] + 7
+                                if window
+                                else (left + (m[0xFF43] & 248) + self.line_scx_fine) & 255
+                            )
                             tile = (window, xx // 8)
                             stall += (
                                 11
@@ -403,7 +413,12 @@ class Peripherals:
                         self.ppu_stall = stall - 1
                     else:
                         self.frame_pixels[self.ly * 160 + x] = self.pixel(
-                            x, self.ly, self.line_sprites, self.window_line, window
+                            x,
+                            self.ly,
+                            self.line_sprites,
+                            self.window_line,
+                            window,
+                            (x + (m[0xFF43] & 248) + self.line_scx_fine) & 255,
                         )
                         self.ppu_x += 1
                         if self.ppu_x == 160:
@@ -444,7 +459,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 7, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 8, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -467,14 +482,27 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7):
+        if snapshot["version"] not in (6, 7, 8):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
+        state = snapshot["state"]
+        if "line_scx_fine" not in state:
+            if snapshot["version"] == 8 or (
+                state["mirror"][0xFF40] & 128
+                and state["ly"] < 144
+                and state["lcd_dot"] >= 80
+                and state["ppu_x"] < 160
+            ):
+                raise ValueError("snapshot is missing the active fine-scroll latch")
+        elif type(state["line_scx_fine"]) is not int or not 0 <= state["line_scx_fine"] < 8:
+            raise ValueError("invalid fine-scroll latch")
 
     def restore(self, snapshot):
         self.check_snapshot(snapshot)
         self.__dict__ = copy.deepcopy(snapshot["state"])
+        # Legacy states outside pixel transfer acquire a fresh latch at dot 80.
+        self.__dict__.setdefault("line_scx_fine", 0)
 
 
 @dataclass

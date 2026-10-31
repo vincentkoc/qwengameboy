@@ -149,5 +149,39 @@ qualify WX=0/166 glitches, repeated triggers in one line, complete FIFO behavior
 or silicon sub-cycle edges.
 
 
-The current peripheral schema is 6, adding the DMG STAT-write transient and its
-IRQ-line deadline. Older snapshots reject explicitly. See [STAT fidelity](STAT_IRQ.md).
+The STAT increment used peripheral schema 6 to retain the DMG write transient
+and its IRQ-line deadline. See [STAT fidelity](STAT_IRQ.md); the current fine
+scroll schema is described below.
+
+## Fine scroll latch
+
+Progressive output now retains the initial SCX low three bits for the whole
+scanline. A mid-transfer fine-scroll write changes the next line's offset;
+it does not realign the current line's remaining pixels. The existing
+initial-discard stage at dot 80 captures this value, and sprite stall alignment
+uses the same latch. Static `render()` still uses current registers.
+
+The rule comes from pinned Pan Docs
+[Scrolling.md](https://github.com/gbdev/pandocs/blob/89f82b2181dac4e335bbbdd1451534e6b3a716cf/src/Scrolling.md),
+SHA-256 `f8317630f2cac56b30114d153370e2a9dae73124afbfb5025f4cc1906ec542ab`.
+This increment does not qualify writes during initial discard, exact hardware
+sampling dots, coarse-scroll tile-fetch latency or SCY bitplane races. The PPU
+still samples tile data per output pixel, rather than implementing a full FIFO.
+
+Two actual emitted SCX-write fixtures pass all 114 CPU records and every bus
+access in the end-of-M and beginning-of-M profiles. Their first two scanlines
+match an independent coordinate formula: offset 3 throughout the current line,
+then offset 6 throughout the next. Snapshot replay preserves the old latch even
+when the register already contains the new value. An ambiguous legacy snapshot
+rejects before changing host or model state. Schema 8 records this latch;
+schemas 6/7 without it remain admissible outside active visible transfer, where
+the next discard stage captures a fresh value. The existing legacy active
+serial rejection remains in force.
+
+Raster/window/timer/DMA/serial selection: 21 tests pass in 23.69 s. The two
+compiled-write cases are then requalified with the stronger pre-mutation
+snapshot check, alongside the independent beginning-of-M full-frame homebrew:
+three pass in 82.89 s. Its 2,985 records, 125,076 generated tokens, all access
+phases, 23,040 C/formula pixels and frame hash above are unchanged. Setup and
+execution take 2.765184 / 65.970724 s during functional work; this is not a
+controlled performance measurement. No host opcode executes CPU work.

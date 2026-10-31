@@ -1042,3 +1042,34 @@ records / 377,516 T, still LCD off and zero frames. Execution takes 423.012035 s
 with snapshot I/O separate; full private state and proof hashes are retained.
 It continues across the next budget. Reference preparation is now healed and
 supplied in Cerulean, with its Rival battle underway; it remains reference-only.
+
+## Fine scroll fidelity and uninterrupted continuation
+
+The disclosed PPU now retains SCX's initial low three bits throughout a line,
+including sprite stall alignment. A mid-line fine-scroll write affects the next
+line. Both actual compiled-write profiles pass 114 exact CPU/access comparisons
+and the two-line coordinate formula. Snapshot schema 8 preserves the latch;
+ambiguous legacy active-transfer states reject before any model/host mutation.
+LCD-off, VBlank and other inactive-transfer legacy states remain admissible.
+Exact initial-discard races, coarse-scroll fetch latency and full FIFO behavior
+remain unqualified. Details and pinned research are in `docs/FRAME_PROOF.md`.
+
+Twenty-one selected raster/window/peripheral/serial cases pass (23.69 s).
+Two stronger compiled snapshot cases plus the independent full-frame homebrew
+pass (3 cases, 82.89 s). The latter still has 2,985 actual records / 125,076
+tokens, every CPU/access check, exactly 70,224 LCD T-cycles and all 23,040 C and
+formula pixels. No idle skipping is used in that homebrew proof. Ruff passes.
+
+The preceding uninterrupted boot budget reaches 53,310 exact records / 443,048
+T, PC=1F85, LCD off and zero frames. Setup/execution/save are 6.714551 /
+431.307621 / 29.232491 s during functional work. Exact hashes and full state are
+private; the next budget continues this checked state and the original
+end-of-M coefficients. The separately verified visible Charmeleon and prepared
+title exports remain unchanged; no uninterrupted compiled title is claimed.
+
+Ordinary reference preparation has beaten the Cerulean Rival and healed the
+level-23 Charmeleon normally. It now reaches Route 24. No Abra, Kadabra or
+commercial trade proof is claimed. A separate read-only plan shows that 600
+released reference frames from the pre-damage source reduce enemy HP 20 to 17
+but wait at a dialogue prompt. A continuous full-turn proof therefore still
+needs checked ordinary button acknowledgements; it is not blocked by ROM data.
