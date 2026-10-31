@@ -110,6 +110,8 @@ def library(root):
             lib.qgb_sameboy_step.restype = c.c_uint
             for name in ("connect", "stats", "memory", "pixels"):
                 getattr(lib, "qgb_sameboy_" + name).argtypes = [c.c_void_p] * 2
+            lib.qgb_sameboy_cpu.argtypes = [c.c_void_p] * 2
+            lib.qgb_sameboy_cpu.restype = None
             lib.qgb_sameboy_dma.argtypes = [c.c_void_p] * 3
             lib.qgb_sameboy_dma.restype = None
             lib.qgb_sameboy_buttons.argtypes = [c.c_void_p, c.c_uint8]
@@ -245,6 +247,37 @@ class SameBoyReference:
             "active": bool(state[2]),
             "oam": bytes(oam),
         }
+
+    def cpu_state(self):
+        """Read-only test observer; no clocks, bus writes or CPU execution."""
+        self.check_open()
+        state = (c.c_uint16 * 17)()
+        self.lib.qgb_sameboy_cpu(self.context, state)
+        return dict(
+            zip(
+                (
+                    "af",
+                    "bc",
+                    "de",
+                    "hl",
+                    "sp",
+                    "pc",
+                    "ime",
+                    "halted",
+                    "stopped",
+                    "divider",
+                    "tima",
+                    "tma",
+                    "tac",
+                    "if",
+                    "ie",
+                    "raw_tima",
+                    "timer_reload_state",
+                ),
+                map(int, state),
+                strict=True,
+            )
+        )
 
     def halted_serial_trace(self, m_cycles):
         """Test-only SB/SC/IF/divider/clock/count samples at four-T boundaries.

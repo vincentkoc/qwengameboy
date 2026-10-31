@@ -1992,3 +1992,22 @@ hashes; two independent start-of-M live DMA progress/restart/disk cases pass
 in 33.27 s. Baseline runs are excluded from this candidate's qualification.
 The existing commercial jobs retain their loaded runtime until natural budget
 boundaries. Their controllers/profiles remain unchanged and gates remain open.
+
+
+A new read-only pinned-SameBoy observer independently checks CPU registers,
+mode flags and timer state without supplying execution input. An original
+NOP-wait timer/IRQ cartridge passes all 47 emitted CPU/access and independent
+register boundaries over 396 T; 35 additional timer comparisons begin after
+the guest resets DIV/IF. The declared entry adapters have different initial
+DIV/IF and are not claimed equivalent. A pending-reload disk replay preserves
+all numeric state, token, position, host and complete histories. Visible TIMA
+and the reference's internal reload register are explicitly distinguished.
+
+The corresponding HALT-wait cartridge exposes a four-T dispatch sampling gap:
+generated vector/register state agrees, but host T=212 versus independent
+T=216 at record 23. It remains a tightly guarded expected failure. No blanket
+wake delay is introduced; hardware NOP/HALT timing does not justify one.
+Two tests pass with that one expected failure in 11.45 s, and three observer /
+independent rapid-toggle regressions pass in 4.04 s. Earlier checks with no raw
+timer observations are excluded. This extends independent timer/IRQ evidence
+and records a real limit; production timing and all active routes are unchanged.

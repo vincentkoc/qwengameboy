@@ -138,3 +138,10 @@ context has ever had a cable attached. This is export admission metadata, not
 a change to the pinned CPU or byte transport. Only a never-connected external
 wait can initialize a declared zero-bit waiting port; no C serial polling
 counter is treated as silicon bit phase.
+
+The local SameBoy adapter also exposes read-only CPU registers, raw divider,
+visible/internal TIMA and timer reload metadata for original reset-based
+homebrew comparisons. No upstream CPU/timer implementation is copied or
+modified. These observations remain independent test results and never feed
+emitted CPU execution. The known HALT dispatch sampling gap and the distinct
+initial-condition adapters are documented in `docs/SAMEBOY_REFERENCE.md`.

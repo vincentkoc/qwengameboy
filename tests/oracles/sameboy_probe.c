@@ -67,6 +67,16 @@ unsigned qgb_sameboy_step(void *context){
 void qgb_sameboy_stats(void *context,uint64_t *out){
     struct qgb_sameboy *p=context;out[0]=p->clocks;out[1]=p->frames;out[2]=p->edges;
 }
+/* Read-only instruction-boundary registers/timer state, never execution input. */
+void qgb_sameboy_cpu(void *context,uint16_t *out){
+    struct qgb_sameboy *p=context;GB_registers_t *r=GB_get_registers(&p->gb);
+    out[0]=r->af;out[1]=r->bc;out[2]=r->de;out[3]=r->hl;out[4]=r->sp;out[5]=r->pc;
+    out[6]=p->gb.ime;out[7]=p->gb.halted;out[8]=p->gb.stopped;out[9]=p->gb.div_counter;
+    out[10]=GB_read_memory(&p->gb,0xFF05);out[11]=p->gb.io_registers[GB_IO_TMA];
+    out[12]=p->gb.io_registers[GB_IO_TAC]&7;out[13]=p->gb.io_registers[GB_IO_IF]&31;
+    out[14]=p->gb.interrupt_enable&31;
+    out[15]=p->gb.io_registers[GB_IO_TIMA];out[16]=p->gb.tima_reload_state;
+}
 void qgb_sameboy_memory(void *context,uint8_t *out){
     struct qgb_sameboy *p=context;
     for(unsigned i=0;i<65536;i++)out[i]=GB_read_memory(&p->gb,i);

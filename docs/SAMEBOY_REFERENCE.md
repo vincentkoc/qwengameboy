@@ -166,3 +166,45 @@ Start-of-M matches all six independent origin fields and every following
 sample plus exact disk replay; end-of-M retains the known four-T offset
 (1 pass, 1 expected failure, 14.87 s). The former 63-NOP reset exercised the
 reset without producing a serial edge and is not used as edge evidence.
+
+## Read-only CPU/timer boundary observer
+
+The test adapter can return AF/BC/DE/HL/SP/PC, IME, HALT/STOP, the raw divider,
+visible TIMA, TMA/TAC/IF/IE and the separate internal TIMA/reload state. It
+advances no clocks and supplies no execution input. Repeated queries and mutated
+returned dictionaries leave an independently stepped twin reference unchanged.
+Visible TIMA uses the pinned core's read behavior: during reload its backing
+register already holds TMA while a guest read still returns zero. Comparing
+those two different representations directly would give a false mismatch.
+
+An original cartridge resets DIV/IF, starts TIMA at FE with TMA=42, waits using
+NOPs and services a genuine timer interrupt. The handler pushes/restores AF,
+disables TAC, writes a marker and returns with RETI. Actual start-of-M execution
+checks every CPU/access against the scalar oracle and all 47 CPU register/flag/
+mode boundaries against SameBoy, with equal total clocks: 396 T. The two declared
+entry adapters have different initial DIV/IF, so the additional six timer-field
+comparisons begin only at the guest's DIV reset: 35 boundaries. This qualifies
+that reset-based interval, not matching firmware/power-on state.
+
+The pending reload has visible TIMA=00, internal TIMA=TMA=42 and no timer IF yet.
+Disk replay from record 22 preserves every model numeric bit, next token,
+position, host state and CPU/access/input history. Setup/execution, including
+the functional disk checks: 3.165114 / 0.909924 s. CPU/phase SHA-256:
+`b27f77e9856377ed5b90dd028936b83962f70021fd06b3bd974a7ed7ff497c20` /
+`ea63c6e2bfa6d2ac50ee53ec9c5dabc6eac627a94e1aac2d104b2861f1c7d606`.
+
+The HALT-wait variant exposes a known sampling gap. At dispatch record 23,
+registers and vector 0050 agree, but the boundary-sampled host is at T=212 and
+SameBoy at T=216. The test accepts only that exact four-T difference, 20-T
+generated IRQ record and matching register/vector state before declaring an
+expected failure. Earlier CPU/access/timer/clock errors still fail normally.
+The pinned core samples the interrupt halfway through its final halted M-cycle
+and folds that M-cycle into its dispatch call. This observation does not justify
+adding an unconditional HALT wake delay: the hardware-derived
+[NOP/HALT comparison](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/halt_ime1_timing2-GS.s)
+requires equal dispatch timing. Silicon sub-T IRQ sampling remains unqualified.
+
+The strengthened selection reports two passes and one expected failure in
+11.45 s. The earlier version that omitted timer samples is excluded from this
+timer proof. No compiled coefficients, production peripheral rule, active
+commercial clock or controller is changed by this test adapter increment.
