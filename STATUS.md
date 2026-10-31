@@ -1440,3 +1440,14 @@ and independent-reference disk/in-memory restoration, exact numeric replay,
 provenance rejection and fail-closed reference mismatch. The private paired
 proof runner retains those checked cursors across bounded continuations;
 its first commercial paired prefix is the next check.
+
+Both isolated full-memory Kadabra peers complete 256 checked records each at
+2,408 T, reproducing the single-peer CPU and phase hashes above. Each emits
+9,380 tokens with 10,467 actual forwards and zero reuse; no cable edge or new
+frame occurs. Setup/execution/snapshot costs are 5.553293 / 23.104088 /
+0.673693 s. A disk continuation reaches 320 checked records per peer at 2,928 T.
+The paired button controller passes seven action/checked-state cases in 18.77 s,
+including exact numeric replay across a held-input disk resume, strict action
+admission and rejection of a changed binding/deadline. Its clock quantization
+is explicit. The private reference input sequence is next applied through this
+ordinary controller; authentic compiled transfer/evolution remains pending.

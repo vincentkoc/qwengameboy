@@ -13,19 +13,23 @@ from . import checkpoint
 from .async_link import PhasedLinkedMachines
 from .bootproof import new_reference, post_firmware, verified_input
 from .bootstate import private_path
+from .linked_actions import LinkedActionScript, parse_actions
 from .linked_validation import LinkedValidation
 from .machine import Machine
 from .prepared import create
 from .reference_play import write_private
 
 
-def save_private(driver, path):
+def save_private(driver, path, controller=None):
     path = private_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, scratch = tempfile.mkstemp(prefix=".qgb-linked-", dir=path.parent)
     os.close(fd)
     try:
-        checkpoint.save_snapshot(driver.snapshot(), scratch)
+        document = driver.snapshot()
+        if controller is not None:
+            document["controller"] = controller.snapshot()
+        checkpoint.save_snapshot(document, scratch)
         os.chmod(scratch, 0o600)
         os.replace(scratch, path)
     finally:
@@ -75,6 +79,8 @@ def main():
     p.add_argument("--left-start", type=Path)
     p.add_argument("--right-start", type=Path)
     p.add_argument("--resume", type=Path)
+    p.add_argument("--actions", type=Path)
+    p.add_argument("--continue-actions", action="store_true")
     p.add_argument("--private-report", type=Path, required=True)
     p.add_argument("--save-state", type=Path, required=True)
     p.add_argument("--records", type=int, default=512)
@@ -84,6 +90,8 @@ def main():
         p.error("choose a checked resume or two private prepared starts")
     if not args.resume and not (args.left_start and args.right_start):
         p.error("both prepared starts are required")
+    if args.actions and args.continue_actions or args.continue_actions and not args.resume:
+        p.error("choose a new paired script or resume its existing controller")
     if args.records < 1 or args.save_every < 0:
         p.error("positive record budget and nonnegative save interval required")
     for path in (
@@ -91,10 +99,17 @@ def main():
         args.right_start,
         args.resume,
         args.private_report,
+        args.actions,
         args.save_state,
     ):
         if path:
             private_path(path)
+    actions = parse_actions(json.loads(args.actions.read_text())) if args.actions else None
+    saved = checkpoint.load_snapshot(args.resume) if args.resume else None
+    if saved is not None and ("controller" in saved) != args.continue_actions:
+        p.error(
+            "saved paired controller requires --continue-actions; absent controllers cannot resume"
+        )
     data = [verified_input(args.manifest, n) for n in (args.left_name, args.right_name)]
     sources = [args.resume] if args.resume else [args.left_start, args.right_start]
     source_hashes = []
@@ -116,19 +131,32 @@ def main():
         machines, references = map(list, zip(*pairs))
     driver = LinkedValidation(PhasedLinkedMachines(*machines), references)
     if args.resume:
-        driver.restore(checkpoint.load_snapshot(args.resume))
+        driver.restore(saved)
+    controller = (
+        LinkedActionScript.restore(driver, saved["controller"])
+        if args.continue_actions
+        else LinkedActionScript(driver, actions)
+        if actions is not None
+        else None
+    )
     setup = time.perf_counter() - start
     prefix, start_cycle = driver.checked.copy(), machines[0].host.cycle
     start, saves, last_saved = time.perf_counter(), 0.0, None
     stop_reason = "record_budget"
     while sum(driver.checked) - sum(prefix) < args.records:
-        if not driver.step():
+        if controller is not None and not controller.before_step():
+            stop_reason = "action_script_complete"
+            break
+        completed = driver.step()
+        if controller is not None:
+            controller.checked_step()
+        if not completed:
             stop_reason = "both_guests_stopped"
             break
         count = sum(driver.checked) - sum(prefix)
         if args.save_every and count // args.save_every != (last_saved or 0) // args.save_every:
             saving = time.perf_counter()
-            save_private(driver, args.save_state)
+            save_private(driver, args.save_state, controller)
             saves += time.perf_counter() - saving
             last_saved = count
         if count % 128 < 2:
@@ -139,7 +167,7 @@ def main():
     execution = time.perf_counter() - start - saves
     if last_saved != sum(driver.checked) - sum(prefix):
         saving = time.perf_counter()
-        save_private(driver, args.save_state)
+        save_private(driver, args.save_state, controller)
         saves += time.perf_counter() - saving
     report = dict(
         summary(driver),
@@ -149,6 +177,7 @@ def main():
             for name in (
                 "linked_proof.py",
                 "linked_validation.py",
+                "linked_actions.py",
                 "async_link.py",
                 "native_backend.py",
                 "tensor_kernel.c",
@@ -162,6 +191,7 @@ def main():
         resumed_from_checked=prefix,
         start_t_cycles=start_cycle,
         stop_reason=stop_reason,
+        controller=controller.snapshot() if controller is not None else None,
         succeeded=True,
     )
     write_private(args.private_report, (json.dumps(report, indent=2) + "\n").encode())

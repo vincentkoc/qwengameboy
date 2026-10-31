@@ -267,6 +267,12 @@ The private `python -m qwengameboy.linked_proof` runner accepts two qualified
 prepared starts or its own checked paired resume. It enforces private output
 paths and separates setup, execution and snapshot time. The record budget is
 shared across completed peer records; a simultaneous completion can exceed it
-by one record. The runner currently supplies no controller script; snapshots
-retain their existing ordinary buttons. Bounded CPU prefixes alone establish
+by one record. Optional private `--actions` supply paired byte masks and shared `t_cycles`
+durations. Inputs apply at the first checked peer completion at or after each
+deadline; actual application/completion clocks are recorded. These quantized
+inputs do not claim exact reference-controller timing. `--continue-actions`
+requires the existing saved controller and preserves its held buttons/deadline;
+it cannot restart the initial gesture. A controller-bearing checkpoint rejects
+ordinary resume that would lose its plan. The controller supplies only joypad
+inputs and never reads game state or edits RAM. Bounded CPU prefixes alone establish
 neither a new commercial frame nor a trade outcome.
