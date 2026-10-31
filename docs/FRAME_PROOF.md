@@ -108,3 +108,23 @@ visible at its later compute phase. The completed frame hash is unchanged.
 The optional full bus profile removes the instruction-boundary fetch/read and
 stale write-permission limits described above; see `READ_TIMING.md` for its
 explicit token contract and remaining silicon T-phase qualification limits.
+
+## Window Y condition increment
+
+The progressive host PPU now latches the DMG window Y condition when WY matches
+LY at the beginning of a visible scanline, retains that match through later WY
+changes, and clears it on VBlank or LCD disable. Disabling only the window bit
+retains the DMG match; hidden lines pause its row counter. A late WY write cannot
+retroactively create a match. Static `render()` remains a register-snapshot
+diagnostic, separate from historical progressive output.
+
+Research source: pinned Pan Docs
+[Window.md](https://github.com/gbdev/pandocs/blob/89f82b2181dac4e335bbbdd1451534e6b3a716cf/src/Window.md).
+Four direct raster/snapshot cases and an actual compiled 114-instruction WY
+write fixture pass. The latter advances to T=1008 with every CPU commit checked
+against the scalar reference and the first two scanlines checked against an
+explicit background-only formula. Window/raster/button regressions pass together
+(10 tests, 15.24 s); window/raster/peripheral unit checks pass (12, 0.17 s).
+Peripheral snapshot schema 5 retains the latch and pending DMA. This does not
+qualify WX=0/166 glitches, repeated triggers in one line, complete FIFO behavior
+or silicon sub-cycle edges.

@@ -52,6 +52,7 @@ class Peripherals:
     considered_tiles: set = field(default_factory=set)
     window_started: bool = False
     window_line: int = 0
+    window_y_triggered: bool = False
     dmg_io: bool = False
 
     @staticmethod
@@ -155,11 +156,14 @@ class Peripherals:
             if was_on and not value & 128:
                 self.lcd_dot, self.ly, self.stat_line = 0, 0, False
                 self.window_line = 0
+                self.window_y_triggered = False
                 self.line_sprites = []
                 self.ppu_x = 0
                 self.frame_pixels = bytearray(160 * 144)
                 self.emit(0xFF44, 0, "ppu")
             if was_on != bool(value & 128):
+                if value & 128:
+                    self.window_y_triggered = self.ly == self.mirror[0xFF4A]
                 self.update_stat()
         elif address == 0xFF46:
             self.mirror[address] = value
@@ -266,12 +270,16 @@ class Peripherals:
                     break
         return found
 
-    def pixel(self, x, y, objects, window_y=None):
+    def pixel(self, x, y, objects, window_y=None, window_active=None):
         m = self.mirror
         lcdc = m[0xFF40]
         color = 0
         if lcdc & 1:
-            window = bool(lcdc & 32 and y >= m[0xFF4A] and x >= m[0xFF4B] - 7)
+            window = (
+                bool(lcdc & 32 and y >= m[0xFF4A] and x >= m[0xFF4B] - 7)
+                if window_active is None
+                else window_active
+            )
             xx, yy = (
                 (x - m[0xFF4B] + 7, y - m[0xFF4A] if window_y is None else window_y)
                 if window
@@ -339,7 +347,7 @@ class Peripherals:
                     stall = 0
                     x = self.ppu_x
                     window = bool(
-                        m[0xFF40] & 0x21 == 0x21 and self.ly >= m[0xFF4A] and x >= m[0xFF4B] - 7
+                        m[0xFF40] & 0x21 == 0x21 and self.window_y_triggered and x >= m[0xFF4B] - 7
                     )
                     if window and not self.window_started:
                         self.window_started = True
@@ -363,7 +371,7 @@ class Peripherals:
                         self.ppu_stall = stall - 1
                     else:
                         self.frame_pixels[self.ly * 160 + x] = self.pixel(
-                            x, self.ly, self.line_sprites, self.window_line
+                            x, self.ly, self.line_sprites, self.window_line, window
                         )
                         self.ppu_x += 1
                         if self.ppu_x == 160:
@@ -380,6 +388,7 @@ class Peripherals:
             self.line_sprites = []
             self.ppu_x = 0
             if self.ly == 144:
+                self.window_y_triggered = False
                 self.interrupt(0, "ppu-vblank")
                 self.last_frame = bytes(self.frame_pixels)
                 self.frame_hashes.append(hashlib.sha256(self.last_frame).hexdigest())
@@ -388,6 +397,8 @@ class Peripherals:
                 self.frame_cycles.append(self.cycle)
                 self.window_line = 0
                 self.frame_pixels = bytearray(160 * 144)
+            if self.ly < 144 and self.ly == m[0xFF4A]:
+                self.window_y_triggered = True
             self.update_stat()
 
     def render(self):
@@ -401,10 +412,10 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 4, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 5, "state": copy.deepcopy(self.__dict__)}
 
     def restore(self, snapshot):
-        if snapshot["version"] != 4:
+        if snapshot["version"] != 5:
             raise ValueError("incompatible peripheral snapshot")
         self.__dict__ = copy.deepcopy(snapshot["state"])
 

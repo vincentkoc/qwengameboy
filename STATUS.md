@@ -184,3 +184,14 @@ pass (3 tests, 21.96 s). Peripheral snapshot schema 4 records pending requests.
 The old immediate-blocking two-store assertion was wrong: the second write
 four T-cycles after FF46 is allowed during startup. Details and source pins:
 `docs/DMA_TIMER.md`. Next: latch the PPU window Y condition across scanlines.
+
+## Window Y latch correction
+The disclosed PPU now latches WY=LY at scanline start, retains the DMG condition
+across WY/window-enable changes, clears it on VBlank/LCD disable, and pauses row
+counting on hidden lines. Late WY writes cannot create retroactive matches.
+Four direct cases plus a 114-instruction actual compiled guest pass; every CPU
+commit and the first two scanlines are checked. Window/raster/button regressions:
+10 tests, 15.24 s. Unit window/raster/peripheral checks: 12, 0.17 s. Peripheral
+snapshot schema 5 retains both window and pending DMA state. Source and limits
+are in `docs/FRAME_PROOF.md`; WX glitches/full FIFO remain unqualified.
+Next: equal-schedule serial exchange through full emitted bus phases.

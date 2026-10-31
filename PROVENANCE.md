@@ -72,3 +72,6 @@ Original DMA start/restart/duration/source and TIMA reload timing fixtures adapt
 the same pinned Mooneye experiments, with the same retained MIT notice. Exact
 source links and the qualification scope are in `docs/DMA_TIMER.md`. These
 exercise the emitted CPU rather than distributing or claiming upstream ROMs.
+
+Window-Y latch research uses `Window.md` at the same pinned Pan Docs revision.
+The progressive implementation and raster/compiled fixtures are original.
