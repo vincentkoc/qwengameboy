@@ -61,6 +61,7 @@ def test_declared_prepared_halt_runs_actual_phases_and_independent_disk_replay(t
     for mutate, match in (
         (lambda d: d["recipe"].update(rom_sha256="wrong"), "provenance"),
         (lambda d: d["state"]["registers"].update({core.STATUS: 1}), "HALT"),
+        (lambda d: d["state"]["registers"].update({core.STATUS: 4}), "IME"),
         (lambda d: d["state"]["memory"].__setitem__(0xFF07, 5), "VBlank"),
     ):
         changed = copy.deepcopy(source)

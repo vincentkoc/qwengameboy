@@ -26,8 +26,17 @@ def create(compiled, weights, data, source):
     timing = state["source_timing"]
     # A completed HALT rules out an unobserved pending EI delay. Only VBlank,
     # idle timer/serial and a fresh renderer beginning at the next LY=0 qualify.
-    if not initial[core.STATUS] & 4 or initial[core.STATUS] & (2 | 8 | 16):
-        raise ValueError("prepared start requires a completed reference HALT")
+    if initial[core.STATUS] != 5:
+        raise ValueError("prepared start requires a completed reference HALT with IME enabled")
+    if (
+        not source["recipe"]["actions"]
+        or source["recipe"]["actions"][-1]["buttons"]
+        or len(source["pixels"]) != 160 * 144
+        or any(shade > 3 for shade in source["pixels"])
+    ):
+        raise ValueError(
+            "prepared start requires released buttons and a complete shade input image"
+        )
     machine = Machine(
         compiled,
         weights,

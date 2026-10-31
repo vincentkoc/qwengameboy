@@ -161,7 +161,9 @@ match the compiled profile. No ROM, artwork, save or private receipt is in Git.
 The obsolete missing-ROM blocker is removed. Private bounded boot/reference
 validation is active from a declared post-firmware cartridge entry, with no
 boot firmware/logo assets seeded. It does not yet establish commercial boot,
-frame, battle or trade compatibility. Suitable prepared saves are not supplied.
+frame, battle or trade compatibility. An ordinary-input reference session has
+now produced a checksum-valid private in-game save and a disclosed battle start;
+the emitted prepared-start qualification below remains bounded.
 Retain the owning checkout and ignored local proof checkpoints; preserve other
 checkouts, processes and tmux panes.
 
@@ -360,3 +362,23 @@ passes with RAM-image/reference checks: five tests, 29.09 s. Full 1 MiB re-emiss
 adds 1,940 declarative RAM replicas; numeric model identity is unchanged, proved
 against the preceding checkpoint. No commercial prepared-start result yet.
 See `docs/PREPARED_START.md` for the explicit initial-condition limits.
+
+## First actual prepared battle prefix
+The private ordinary-input reference recipe now obtains a starter, saves through
+the game's own menu, and enters the rival battle without RAM/party edits. Its
+32 KiB SRAM passes the original game's complemented bank-1 save-data checksum;
+saved party count is one. ROM, save, recipe, frames and source hashes stay private.
+
+Actual full-memory emitted weights start from the disclosed HALT/VBlank battle
+condition and pass 64 independently checked CPU commits and every bus phase:
+2,387 generated tokens / 624 T-cycles. Setup 2.960018 s; execution 8.535976 s.
+No complete newly rendered frame or attack outcome is claimed. A bounded
+continuation is checking the following handler/game code. This is a reference-
+prepared initial condition, not emitted boot-to-battle or hardware-state restore.
+The initial image remains explicitly reference input. IME-disabled HALT and
+held-button starts now reject; original qualification passes in 21.57 s.
+
+The separate uninterrupted-from-entry boot continues through 8,254 checked
+instructions / 298,230 generated tokens / 82,604 T-cycles. Last 1,024 execution
+135.601716 s, setup+restore 4.386237 s, snapshot I/O 1.357535 s. No complete
+commercial frame yet. Boot and prepared-battle snapshots remain separate.

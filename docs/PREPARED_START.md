@@ -8,7 +8,8 @@ from the same declared values, then computes every result independently; it
 never supplies production CPU results. Every subsequent fetch/read/write phase
 is checked against its own bus clock.
 
-Only a completed reference HALT in VBlank (LY 144–152, dot 0–455), LCD enabled,
+Only a completed reference HALT with IME enabled, released buttons, in VBlank
+(LY 144–152, dot 0–455), LCD enabled,
 timer disabled and serial idle is accepted. HALT excludes a pending EI delay.
 The declared divider and PPU position initialize the host; its shared STAT line
 starts at the already-held level. This does not import a C fetch FIFO, timer
@@ -42,3 +43,10 @@ the pending IRQ and matches all CPU/bus phases. An eight-instruction disk split
 replays exactly, including host state. Wrong provenance, missing HALT and an
 active timer reject. This qualifies the initialization mechanism, not Pokémon
 battle compatibility or pretrained game strategy.
+
+The first private Red battle prefix passes 64 actual emitted instructions /
+2,387 generated tokens / 624 T-cycles against independent CPU and bus phases.
+Setup/execution: 2.960018 / 8.535976 s. Its ordinary-button preparation obtains
+a starter, performs a genuine in-game save (original complemented checksum
+checked privately), then enters the rival battle. This bounded prefix produces
+no complete new frame or attack outcome. It is not emitted boot-to-battle.
