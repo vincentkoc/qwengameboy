@@ -96,3 +96,75 @@ def test_pinned_c_checker_samples_ly_before_instruction_clock_advance():
         # The adapter preserves upstream behavior: even 4 overshoot T are lost.
     finally:
         probe.close()
+
+
+def test_private_checked_snapshot_resumes_model_and_independent_reference(tmp_path):
+    import numpy as np
+
+    from qwengameboy import core as k
+    from qwengameboy.bootstate import private_path, restore_validated, save_validated
+    from qwengameboy.core_validate import compare
+    from qwengameboy.machine import Machine
+    from qwengameboy.phase_reference import PhaseBus
+    from qwengameboy.sparse_weights import emit
+
+    data = bytearray(cartridge())
+    data[0x155:0x159] = bytes([0xAF, 0xFA, 0, 0xC0])
+    data = bytes(data)
+    c = k.compile_core(
+        rom_size=len(data),
+        mapper="mbc3",
+        bus_control=True,
+        timed_reads=True,
+        timed_fetches=True,
+        timed_writes=True,
+        dmg_io=True,
+    )
+    weights = emit(c)
+    initial, memory = post_firmware()
+
+    def machine():
+        m = Machine(c, weights, data, initial, memory, timing="reads")
+        m.host.divider = 0xAB00
+        return m
+
+    def advance(m, reference, count):
+        for _ in range(count):
+            offset, start = len(m.input_trace), m.host.cycle
+            fields, _ = m.instruction()
+            reference.bus.begin(m.input_trace[offset:], start)
+            compare(list(m.commits[-1]), reference)
+            reference.bus.finish(fields[k.CYCLES])
+
+    original = machine()
+    reference = oracle(data, initial, memory, mapper="mbc3", dmg_io=True)
+    bus = PhaseBus(data, "mbc3", dmg_io=True)
+    bus.ram, bus.eram = reference.bus.ram, reference.bus.eram
+    reference.bus = bus
+    for event, _ in original.input_trace:
+        if event.address >= 0:
+            bus.ram[event.address] = event.value
+    advance(original, reference, 3)
+    path = tmp_path / "private.safetensors"
+    save_validated(original, reference, data, path)
+    assert path.stat().st_mode & 0o777 == 0o600
+    advance(original, reference, 3)
+    resumed = machine()
+    independent = restore_validated(resumed, data, path)
+    advance(resumed, independent, 3)
+    assert independent.state() == reference.state() and independent.a == 42
+    assert independent.cycles == reference.cycles
+    assert independent.bus.ram == reference.bus.ram
+    assert resumed.commits == original.commits and resumed.input_trace == original.input_trace
+    assert resumed.phase_tokens == original.phase_tokens
+    assert resumed.host.snapshot() == original.host.snapshot()
+    for a, b in zip(resumed.backend.state, original.backend.state):
+        assert np.array_equal(a["history"].view(np.uint32), b["history"].view(np.uint32))
+        for head in a["recurrent"]:
+            assert np.array_equal(
+                a["recurrent"][head].view(np.uint32), b["recurrent"][head].view(np.uint32)
+            )
+    with pytest.raises(ValueError, match="provenance"):
+        restore_validated(resumed, bytes(len(data)), path)
+    with pytest.raises(ValueError, match="outside"):
+        private_path(__file__)

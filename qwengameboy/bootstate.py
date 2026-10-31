@@ -1,0 +1,71 @@
+"""Private checked-boundary snapshots; scalar state is never a model input."""
+
+import hashlib
+import os
+import tempfile
+from dataclasses import fields
+from pathlib import Path
+
+from . import checkpoint
+from .phase_reference import PhaseBus
+from .reference import CPU
+
+FORMAT = "qwengameboy.private-boot.v1"
+BUS_FIELDS = ("ram", "eram", "bank", "ram_bank", "ram_enabled", "control", "clock")
+
+
+def private_path(path):
+    path = Path(path).resolve()
+    if path.is_relative_to(Path(__file__).resolve().parents[1]):
+        raise ValueError("private cartridge state and receipts must be outside the repository")
+    return path
+
+
+def save_validated(machine, reference, data, path):
+    path = private_path(path)
+    bus = reference.bus
+    if (
+        machine.pending_events is not None
+        or machine.decoder
+        or bus.clock != machine.host.cycle
+        or reference.cycles != bus.clock
+        or bus.cursor != len(bus.inputs)
+        or bus.read_cursor != len(bus.read_times)
+    ):
+        raise ValueError("validation snapshot requires a completely checked instruction boundary")
+    document = {
+        "format": FORMAT,
+        "rom_sha256": hashlib.sha256(data).hexdigest(),
+        "checked_commits": len(machine.commits),
+        "machine": machine.snapshot(),
+        "cpu": {f.name: getattr(reference, f.name) for f in fields(CPU) if f.name != "bus"},
+        "bus": {name: getattr(bus, name) for name in BUS_FIELDS},
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, scratch = tempfile.mkstemp(prefix=".qgb-boot-", dir=path.parent)
+    os.close(descriptor)
+    try:
+        checkpoint.save_snapshot(document, scratch)
+        os.chmod(scratch, 0o600)
+        os.replace(scratch, path)
+    finally:
+        Path(scratch).unlink(missing_ok=True)
+
+
+def restore_validated(machine, data, path):
+    document = checkpoint.load_snapshot(private_path(path))
+    if (
+        document["format"] != FORMAT
+        or document["rom_sha256"] != hashlib.sha256(data).hexdigest()
+        or document["machine"]["program"] != data
+        or document["checked_commits"] != len(document["machine"]["commits"])
+        or document["cpu"]["cycles"] != document["bus"]["clock"]
+        or document["bus"]["clock"] != document["machine"]["host"]["state"]["cycle"]
+    ):
+        raise ValueError("private validation snapshot provenance/boundary mismatch")
+    bus = PhaseBus(data, "mbc3", dmg_io=True)
+    for name in BUS_FIELDS:
+        setattr(bus, name, document["bus"][name])
+    reference = CPU(bus=bus, **document["cpu"])
+    machine.restore(document["machine"])
+    return reference

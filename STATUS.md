@@ -212,3 +212,16 @@ Pruned-runtime/501-path/stock-HF/independent-C full-frame gate: 8 tests, 202.91 
 Final native cache/signed-zero restore/all-65,536-bf16 activation gate:
 3 tests, 3.96 s. Private bounded boot validation continues; snapshot support is
 being added to preserve independently checked progress between segments.
+
+
+## Private boot continuation
+Private mode-0600 atomic snapshots now retain the complete model/peripheral/
+trace state and the independent reference's own CPU/RAM/bus clock. Restore
+checks cartridge and model identity; reference results never seed the model.
+CLI refuses snapshots/reports inside the repository and refuses C-oracle resume.
+An original cartridge split/replay, wrong-ROM and private-path gate passes with
+provenance/C checks: 4 tests, 6.60 s. Actual private Red64 -> disk -> Red128
+matches a fresh C-checked Red128 exactly in CPU/phase hashes and counters:
+4,665 generated tokens / 1,368 T-cycles / zero frames. Complete private snapshot:
+238,140,280 bytes. Setup, new execution and save costs: `docs/BOOT_PROOF.md`.
+The next bounded segment can continue this checked prefix without repeating it.

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import checkpoint
 from . import core as k
+from .bootstate import private_path, restore_validated, save_validated
 from .core_validate import compare, oracle
 from .machine import Machine
 from .phase_reference import PhaseBus
@@ -73,7 +74,7 @@ def verified_input(manifest, name):
     return data
 
 
-def validate(machine, data, instructions, progress=None, c_oracle=None):
+def new_reference(machine, data):
     initial, memory = post_firmware()
     reference = oracle(data, initial, memory, mapper="mbc3", dmg_io=True)
     old = reference.bus
@@ -83,6 +84,16 @@ def validate(machine, data, instructions, progress=None, c_oracle=None):
     for event, _ in machine.input_trace:
         if event.address >= 0:
             bus.ram[event.address] = event.value
+    return reference
+
+
+def validate(
+    machine, data, instructions, progress=None, c_oracle=None, reference=None, save_path=None
+):
+    if reference is None:
+        reference = new_reference(machine, data)
+    bus = reference.bus
+    prefix, start_cycle = len(machine.commits), machine.host.cycle
     start = time.perf_counter()
     for n in range(instructions):
         offset, cycle = len(machine.input_trace), machine.host.cycle
@@ -96,12 +107,16 @@ def validate(machine, data, instructions, progress=None, c_oracle=None):
             progress(n + 1, time.perf_counter() - start)
         if fields[k.STATUS] & 8:
             break
+    execution_seconds = time.perf_counter() - start
     trace = b"".join(t.to_bytes(2, "little") for r in machine.commits for t in r)
     phases = b"".join(
         c.to_bytes(8, "little") + t.to_bytes(2, "little") for c, t in machine.phase_tokens
     )
-    return {
-        "execution_seconds": time.perf_counter() - start,
+    report = {
+        "execution_seconds": execution_seconds,
+        "resumed_from_instructions": prefix,
+        "new_instructions": len(machine.commits) - prefix,
+        "start_t_cycles": start_cycle,
         "instructions": len(machine.commits),
         "cpu_record_tokens": len(trace) // 2,
         "bus_phase_tokens": len(machine.phase_tokens),
@@ -120,6 +135,12 @@ def validate(machine, data, instructions, progress=None, c_oracle=None):
         "independent_c_commits": c_oracle.checked if c_oracle else 0,
     }
 
+    if save_path:
+        start = time.perf_counter()
+        save_validated(machine, reference, data, save_path)
+        report["save_seconds"] = time.perf_counter() - start
+    return report
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -134,11 +155,19 @@ def main():
     parser.add_argument(
         "--profile", action="store_true", help="instrument native tensor projections"
     )
+    parser.add_argument("--save-state", type=Path, help="private checked-boundary snapshot")
+    parser.add_argument("--resume", type=Path, help="resume model and independent reference")
     args = parser.parse_args()
     if args.instructions <= 0:
         parser.error("positive instruction budget required")
-    if args.private_report.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
-        parser.error("private cartridge receipts must be outside the repository")
+    try:
+        for path in (args.private_report, args.save_state, args.resume):
+            if path is not None:
+                private_path(path)
+    except ValueError as error:
+        parser.error(str(error))
+    if args.resume and args.c_oracle:
+        parser.error("the independent C checker does not support snapshot resume")
     data = verified_input(args.manifest, args.name)
     start = time.perf_counter()
     if args.checkpoint.exists():
@@ -149,11 +178,19 @@ def main():
         weights = emit(c)
         args.checkpoint.parent.mkdir(parents=True, exist_ok=True)
         checkpoint.save(weights, args.checkpoint)
-    if not c.tables.get("timed_writes") or not c.tables.get("dmg_io"):
-        raise ValueError("proof requires full emitted bus phases and DMG I/O")
+    if (
+        not c.tables.get("timed_writes")
+        or not c.tables.get("dmg_io")
+        or c.tables.get("mapper") != "mbc3"
+        or c.tables.get("rom_size") != len(data)
+    ):
+        raise ValueError(
+            "proof requires matching MBC3 capacity, full emitted bus phases and DMG I/O"
+        )
     initial, memory = post_firmware()
     machine = Machine(c, weights, data, initial, memory, timing="reads")
     machine.host.divider = 0xAB00
+    reference = restore_validated(machine, data, args.resume) if args.resume else None
     setup = time.perf_counter() - start
     probe = None
     c_setup = time.perf_counter()
@@ -172,6 +209,8 @@ def main():
             args.instructions,
             lambda n, s: print(f"checked {n} instructions in {s:.3f}s", flush=True),
             c_oracle=probe,
+            reference=reference,
+            save_path=args.save_state,
         )
     except (AssertionError, RuntimeError, ValueError) as error:
         failure = {
@@ -217,6 +256,7 @@ def main():
                     "setup_seconds",
                     "execution_seconds",
                     "instructions",
+                    "new_instructions",
                     "generated_tokens",
                     "t_cycles",
                     "completed_frames",

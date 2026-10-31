@@ -72,3 +72,37 @@ not a claim of full hardware compliance; comparisons are not forced to pass by
 copying model registers into either reference. Private failure detail is retained.
 The attempted 256-instruction run stopped after 129 commits / 1,380 T-cycles;
 setup/C-setup/execution were 3.795704 / 0.552085 / 52.060754 s.
+
+## Private checked-boundary continuation
+
+`--save-state /private/path/checked.safetensors` atomically saves the complete
+model, host peripherals, mapper, decoder, input and generated histories together
+with the **independently computed** scalar registers/RAM and bus clock. It never
+seeds the production model from reference results. `--resume` verifies the ROM
+hash and model identity and restores each state to its own implementation.
+The numeric safetensors format does not execute pickle/code. Snapshots are
+mode 0600 and rejected inside the repository, just like private reports.
+They contain cartridge data and may contain commercial-derived graphics;
+never commit or redistribute them.
+
+`--instructions` is an additional instruction budget when resuming. Reports
+separate the old prefix, new instructions, start cycle and total counters.
+Execution time covers new checked instructions; snapshot I/O and construction/
+restore are separate. A failed segment retains the preceding saved boundary.
+Reusing `--save-state` with the same private path replaces it only after all
+new instructions match. The C checker cannot resume its private internal state;
+combining `--resume` and `--c-oracle` rejects explicitly.
+
+An original six-instruction cartridge checks that a three-instruction split
+preserves final CPU/phase/input traces, model history/recurrence and peripheral
+state bit for bit. It also checks ROM mismatch and in-repository path rejection.
+
+
+Actual private replay passes: Red64 -> disk -> Red128 has identical full CPU/
+phase hashes, counters and frame history to a fresh C-checked Red128. Totals:
+4,665 generated tokens / 1,368 T-cycles / zero frames. First64 setup/execution/
+save: 3.335936 / 15.723074 / 0.191844 s. Resumed64: 4.344693 / 15.993140 /
+0.128984 s. Fresh128 setup/execution: 3.132870 / 32.003053 s. The complete private
+snapshot is 238,140,280 bytes. The scoped original-cartridge/provenance/C/
+snapshot gate passes 4 tests in 6.60 s. This is continuation evidence, not a
+commercial boot-to-title or gameplay claim.
