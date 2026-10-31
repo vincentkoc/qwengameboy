@@ -6,7 +6,12 @@
 #include <string.h>
 #include <math.h>
 
-typedef struct { int32_t *rows, *cols; double *values; int n, height, width; int32_t *used; float *previous, *cached; int nused; uint64_t *profile; } Matrix;
+typedef struct {
+    int32_t *rows, *cols; double *values; int n, height, width;
+    int32_t *used; float *previous, *cached; int nused; uint64_t *profile;
+    int32_t *row_ptr,*row_order,*col_ptr,*col_order;uint8_t *dirty;
+    int32_t *dirty_rows;int valid,changed_rows;
+} Matrix;
 typedef struct {
     Matrix maps[8];
     float *norm1, *norm2, *conv, *a_log, *dt, *gated_norm, *history;
@@ -15,6 +20,7 @@ typedef struct {
     int count, kernel, finite_conv;
     int *conv_active;int conv_count;
     float *conv_cached;uint8_t *conv_valid;
+    int32_t *conv_pending;uint8_t *conv_marked;int conv_pending_count;
 } Layer;
 typedef struct {
     int hidden, nk, nv, layers, vocab;
@@ -56,20 +62,29 @@ static float silu(float x) {
     if(x<=-104.0f && isfinite(x))return -0.0f;
     return x/(1.0f+expf(-x));
 }
-static void mat(const Matrix *m, const float *x, float *y, double *scratch) {
+static void mat(Matrix *m, const float *x, float *y, double *scratch) {
     uint64_t start=profiling?now_ns():0;
-    int changed=0;
-    for(int i=0;i<m->nused;i++)if(memcmp(&m->previous[i],&x[m->used[i]],4)) {
-        changed++; if(!profiling)break;
+    int changed=0,count=0;
+    (void)scratch;
+    for(int i=0;i<m->nused;i++)if(!m->valid || memcmp(&m->previous[i],&x[m->used[i]],4)) {
+        changed++;m->previous[i]=x[m->used[i]];
+        for(int j=m->col_ptr[i];j<m->col_ptr[i+1];j++) {
+            int row=m->rows[m->col_order[j]];
+            if(!m->dirty[row]){m->dirty[row]=1;m->dirty_rows[count++]=row;}
+        }
     }
+    m->changed_rows=count;
     if(profiling){m->profile[0]++;m->profile[2]+=changed;}
-    if(!changed){memcpy(y,m->cached,m->height*sizeof(float));if(profiling){m->profile[1]++;m->profile[3]+=now_ns()-start;}return;}
-    for(int i=0;i<m->nused;i++)m->previous[i]=x[m->used[i]];
-    memset(scratch,0,m->height*sizeof(double));
-    for(int i=0;i<m->n;i++) if(x[m->cols[i]]!=0.0f)
-        scratch[m->rows[i]]+=m->values[i]*(double)x[m->cols[i]];
-    for(int i=0;i<m->height;i++)y[i]=bf((float)scratch[i]);
-    memcpy(m->cached,y,m->height*sizeof(float));
+    if(profiling && !changed)m->profile[1]++;
+    for(int r=0;r<count;r++) {
+        int row=m->dirty_rows[r];double value=0;
+        for(int j=m->row_ptr[row];j<m->row_ptr[row+1];j++) {
+            int i=m->row_order[j];
+            if(x[m->cols[i]]!=0.0f)value+=m->values[i]*(double)x[m->cols[i]];
+        }
+        m->cached[row]=bf((float)value);m->dirty[row]=0;
+    }
+    m->valid=1;memcpy(y,m->cached,m->height*sizeof(float));
     if(profiling)m->profile[3]+=now_ns()-start;
 }
 static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch) {
@@ -99,28 +114,41 @@ int qgb_forward(Model *m,int token) {
         if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[0],y,qkv,scratch);
         if(profiling)stage=now_ns();
-        for(int ci=0;ci<la->conv_count;ci++) {
-            int i=la->conv_active[ci];
+        /* Only a changed projection row or an unsettled history can change a
+           convolution. Stable rows reuse their previously computed activation. */
+        Matrix *projection=&la->maps[0];
+        for(int r=0;r<projection->changed_rows;r++) {
+            int i=projection->dirty_rows[r];
+            if(!la->conv_marked[i]){la->conv_marked[i]=1;la->conv_pending[la->conv_pending_count++]=i;}
+        }
+        memcpy(qkv,la->conv_cached,qdim*sizeof(float));
+        if(profiling){conv_calls+=la->conv_count;conv_hits+=la->conv_count-la->conv_pending_count;}
+        int pending=0;
+        for(int ci=0;ci<la->conv_pending_count;ci++) {
+            int i=la->conv_pending[ci];
+            float input=projection->cached[i];
             float *hist=la->history+i*la->kernel;
             /* A zero convolution window stays exactly zero for finite taps.
                Preserve the history bit for bit; do not skip a signed-zero input. */
-            uint32_t bits;memcpy(&bits,&qkv[i],4);
+            uint32_t bits;memcpy(&bits,&input,4);
             const float zero4[4]={0};
-            const float repeated[4]={qkv[i],qkv[i],qkv[i],qkv[i]};
-            if(profiling)conv_calls++;
+            const float repeated[4]={input,input,input,input};
             /* Cached activation belongs to the current history window. If the
                next input leaves that window bit-identical, nothing changes. */
             if(la->kernel==4 && la->conv_valid[i] && !memcmp(hist,repeated,sizeof(repeated))) {
-                qkv[i]=la->conv_cached[i];if(profiling)conv_hits++;continue;
+                if(profiling)conv_hits++;la->conv_marked[i]=0;continue;
             }
             if(la->finite_conv && la->kernel==4 && bits==0 && !memcmp(hist,zero4,sizeof(zero4))) {
-                qkv[i]=0;la->conv_cached[i]=0;la->conv_valid[i]=1;continue;
+                qkv[i]=0;la->conv_cached[i]=0;la->conv_valid[i]=1;la->conv_marked[i]=0;continue;
             }
-            memmove(hist,hist+1,(la->kernel-1)*sizeof(float));hist[la->kernel-1]=qkv[i];
+            memmove(hist,hist+1,(la->kernel-1)*sizeof(float));hist[la->kernel-1]=input;
             float v=0;for(int j=0;j<la->kernel;j++)v+=hist[j]*la->conv[i*la->kernel+j];
             v=bf(v);qkv[i]=v==0.0f?v:bf(silu(v));
             la->conv_cached[i]=qkv[i];la->conv_valid[i]=1;
+            if(la->kernel!=4 || memcmp(hist,repeated,sizeof(repeated)))la->conv_pending[pending++]=i;
+            else la->conv_marked[i]=0;
         }
+        la->conv_pending_count=pending;
         if(profiling)conv_ns+=now_ns()-stage;
         mat(&la->maps[1],y,z,scratch);mat(&la->maps[2],y,aa,scratch);
         mat(&la->maps[3],y,beta,scratch);

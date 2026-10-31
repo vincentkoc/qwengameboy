@@ -65,3 +65,62 @@ void activation(const float *x,float *fast,float *original,int n) {
     fast, original = np.empty_like(values), np.empty_like(values)
     function(*(a.ctypes.data_as(pointer) for a in (values, fast, original)), len(values))
     assert np.array_equal(fast.view(np.uint32), original.view(np.uint32))
+
+
+def test_affected_matrix_rows_preserve_original_coo_sum_bits(tmp_path):
+    from types import SimpleNamespace
+
+    from qwengameboy.native_backend import Matrix, fp, matrix
+
+    source = tmp_path / "matrix.c"
+    source.write_text("""#include "tensor_kernel.c"
+void products(Matrix *m,const float *x,float *incremental,float *original) {
+    double *s=calloc(m->height,sizeof(double));
+    mat(m,x,incremental,s);
+    for(int i=0;i<m->n;i++)if(x[m->cols[i]]!=0.0f)
+        s[m->rows[i]]+=m->values[i]*(double)x[m->cols[i]];
+    for(int i=0;i<m->height;i++)original[i]=bf((float)s[i]);
+    free(s);
+}
+""")
+    library = tmp_path / "matrix.dylib"
+    subprocess.run(
+        [
+            "cc",
+            "-O3",
+            "-ffp-contract=off",
+            "-shared",
+            "-fPIC",
+            "-I",
+            str(Path(__file__).parents[1] / "qwengameboy"),
+            str(source),
+            "-lm",
+            "-o",
+            str(library),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    function = ctypes.CDLL(str(library)).products
+    pointer = ctypes.POINTER(ctypes.c_float)
+    function.argtypes = [ctypes.POINTER(Matrix), pointer, pointer, pointer]
+    rng = np.random.default_rng(8462)
+    # Unsorted/duplicate coordinates and cancellation-sensitive contributions
+    # ensure sorting by row cannot reorder a row's floating-point additions.
+    rows = np.r_[rng.integers(0, 17, 160), [2, 2, 2]].astype(np.int32)
+    cols = np.r_[rng.integers(0, 23, 160), [1, 2, 3]].astype(np.int32)
+    values = np.r_[rng.normal(size=160), [1e20, 1, -1e20]].astype(np.float64)
+    sparse = SimpleNamespace(rows=rows, cols=cols, values=values, shape=(18, 24))
+    bound = matrix(sparse)
+    x = np.full(24, np.nan, np.float32)  # First-call NaNs must not hit an uninitialized cache.
+    incremental, original = (np.empty(18, np.float32) for _ in range(2))
+    edges = np.array([0, -0.0, np.inf, -np.inf, np.nan, 1, -2, 1e-30], np.float32)
+    for step in range(180):
+        if step == 1:
+            x[:] = 1
+        elif step % 5:
+            column = int(rng.integers(0, 24))
+            x[column] = edges[int(rng.integers(0, len(edges)))]
+        function(ctypes.byref(bound), fp(x), fp(incremental), fp(original))
+        assert np.array_equal(incremental.view(np.uint32), original.view(np.uint32)), step
+    assert bound.valid and not np.any(sparse.native_cache[-2])

@@ -147,4 +147,51 @@ are checked privately. Native/restore/all-bf16 arithmetic gate: 3 tests, 4.53 s.
 A continued private Red128->512 segment checks 384 new instructions in
 71.388063 s, setup+restore 3.711364 s; totals 18,489 generated tokens /
 5,464 T-cycles. These differently sized runs are not a speed comparison.
-The longer stock-HF/phase/full-frame gate is running as a separate validation.
+Stock-HF/phase qualification passes five tests in 105.42 s; the full-phased
+independent frame gate passes in 100.07 s with unchanged hashes.
+
+## Affected rows and settled convolution histories
+
+Sparse products now recompute only rows that depend on a bit-changed input.
+Each affected row starts from zero and accumulates its original COO terms in
+their original order. Cached sums are never adjusted by subtraction/addition.
+Stable column adjacency locates those rows. Empty rows remain zero. A separate
+validity flag prevents a first-call NaN from matching an uninitialized cache.
+
+Convolution keeps a work list of changed projection rows and unsettled history
+windows. A settled channel needs no visit until its raw projection changes;
+its previously computed activation is copied. Restored arbitrary histories,
+signed zero and nonfinite taps remain represented. All these derived caches
+are discarded and rebuilt on reset/restore, with no guest semantic knowledge.
+Profiler window totals include the settled channels reused as a batch.
+
+A paired run uses the same compiled weights and original full-memory programs,
+alternating the previous `3289c26` kernel and the new kernel three times.
+The old source is compiled in task-owned temporary storage, without a checkout
+or model change. A separate checked boot continued during both variants.
+
+| Workload | Previous kernel, three runs | New kernel, three runs |
+|---|---:|---:|
+| boundary17 | 2.399963 / 2.272490 / 2.227638 s | 1.850710 / 1.719120 / 1.692365 s |
+| store5 | 0.652440 / 0.642549 / 0.609502 s | 0.614628 / 0.460782 / 0.452186 s |
+
+Mean additional steady-state gains: 1.31x / 1.25x. Every trace retains the
+earlier exact hash and independent comparison. Shared compile/emission:
+6.023240 / 15.640179 s. Previous/new executor setup: 2.141105 / 1.752181 s.
+Previous reset+ROM: 0.189108–0.400942 s; new: 0.391337–0.502654 s.
+Previous seed: 0.016495–0.018833 s; new: 0.021309–0.025068 s.
+Adjacency/cache construction increases reset cost; none is hidden in inference.
+
+The same private full-phased Red64 retains both CPU and bus hashes: setup
+2.989865 s, checked execution 10.490564 s, compared with the preceding
+12.899705-s run. This is an overlapping diagnostic rather than a controlled
+paired game benchmark. Forward profile: 10.463605 s; convolution 0.744440 s,
+projection 3.384240 s, norms 2.171025 s, GDN 0.600923 s. Generated work is
+unchanged. No commercial frame or gameplay FPS follows.
+
+Final native/arithmetic gate: four tests, 5.93 s, including 180 edge transitions
+against the original COO expression and every bf16 activation bit pattern.
+Stock HF and all 501 legal timed paths: five tests, 137.37 s. Both independent
+C/formula full-frame profiles: two tests, 193.54 s, with unchanged CPU/phase/
+pixel hashes. Full-phased frame setup/execution: 3.257857 / 124.159707 s;
+these regression times overlap other checks and are not speed comparisons.

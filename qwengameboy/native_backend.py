@@ -27,6 +27,14 @@ class Matrix(c.Structure):
         ("cached", P),
         ("nused", c.c_int),
         ("profile", c.POINTER(c.c_uint64)),
+        ("row_ptr", I),
+        ("row_order", I),
+        ("col_ptr", I),
+        ("col_order", I),
+        ("dirty", c.POINTER(c.c_uint8)),
+        ("dirty_rows", I),
+        ("valid", c.c_int),
+        ("changed_rows", c.c_int),
     ]
 
 
@@ -44,6 +52,9 @@ class Layer(c.Structure):
             ("conv_count", c.c_int),
             ("conv_cached", P),
             ("conv_valid", c.POINTER(c.c_uint8)),
+            ("conv_pending", I),
+            ("conv_marked", c.POINTER(c.c_uint8)),
+            ("conv_pending_count", c.c_int),
         ]
     )
 
@@ -97,11 +108,33 @@ def fp(a):
 def matrix(m):
     m.rows = np.ascontiguousarray(m.rows, dtype=np.int32)
     m.cols = np.ascontiguousarray(m.cols, dtype=np.int32)
-    used = np.unique(m.cols).astype(np.int32)
+    used, counts = np.unique(m.cols, return_counts=True)
+    used = used.astype(np.int32)
     previous = np.full(len(used), np.nan, np.float32)
     cached = np.zeros(m.shape[0], np.float32)
     profile = np.zeros(4, np.uint64)
-    m.native_cache = (used, previous, cached, profile)
+    row_ptr = np.concatenate(([0], np.cumsum(np.bincount(m.rows, minlength=m.shape[0])))).astype(
+        np.int32
+    )
+    col_ptr = np.concatenate(([0], np.cumsum(counts))).astype(np.int32)
+    # Stable row ordering preserves the original COO accumulation order. Column
+    # adjacency only chooses rows to recompute; it never updates a cached sum.
+    row_order = np.argsort(m.rows, kind="stable").astype(np.int32)
+    col_order = np.argsort(m.cols, kind="stable").astype(np.int32)
+    dirty = np.zeros(m.shape[0], np.uint8)
+    dirty_rows = np.empty(m.shape[0], np.int32)
+    m.native_cache = (
+        used,
+        previous,
+        cached,
+        profile,
+        row_ptr,
+        row_order,
+        col_ptr,
+        col_order,
+        dirty,
+        dirty_rows,
+    )
     return Matrix(
         m.rows.ctypes.data_as(I),
         m.cols.ctypes.data_as(I),
@@ -113,6 +146,11 @@ def matrix(m):
         fp(cached),
         len(used),
         profile.ctypes.data_as(c.POINTER(c.c_uint64)),
+        *[a.ctypes.data_as(I) for a in (row_ptr, row_order, col_ptr, col_order)],
+        dirty.ctypes.data_as(c.POINTER(c.c_uint8)),
+        dirty_rows.ctypes.data_as(I),
+        0,
+        0,
     )
 
 
@@ -153,7 +191,13 @@ class NativeExecutor(Executor):
             ).astype(np.int32)
             conv_cached = np.zeros(len(layer["conv"]), np.float32)
             conv_valid = np.zeros(len(layer["conv"]), np.uint8)
-            self.references.extend([pointers, active, conv_active, conv_cached, conv_valid])
+            conv_pending = np.empty(len(layer["conv"]), np.int32)
+            conv_pending[: len(conv_active)] = conv_active
+            conv_marked = np.zeros(len(layer["conv"]), np.uint8)
+            conv_marked[conv_active] = 1
+            self.references.extend(
+                [pointers, active, conv_active, conv_cached, conv_valid, conv_pending, conv_marked]
+            )
             self.c_layers[i] = Layer(
                 (Matrix * 8)(*[matrix(layer["maps"][n]) for n in names]),
                 *[fp(layer[n]) for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm")],
@@ -167,6 +211,9 @@ class NativeExecutor(Executor):
                 len(conv_active),
                 fp(conv_cached),
                 conv_valid.ctypes.data_as(c.POINTER(c.c_uint8)),
+                conv_pending.ctypes.data_as(I),
+                conv_marked.ctypes.data_as(c.POINTER(c.c_uint8)),
+                len(conv_active),
             )
         self.model = Model(
             self.embedding.shape[1],

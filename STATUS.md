@@ -296,3 +296,26 @@ this reference frontend; this is not an emitted boot-to-title result. A genuine
 prepared battle save is still being produced through normal inputs, with no
 party-data edits. See `docs/REFERENCE_PLAY.md` for the boundary and known oracle
 timing limits. Commercial artwork, recipes and state remain outside Git.
+
+## Further exact tensor-runtime acceleration
+Generic sparse products now recompute affected rows in original accumulation
+order. Convolution visits changed projections and unsettled histories, reusing
+settled channels as a batch. No guest opcode/address logic or idle skipping.
+Paired, alternating previous/new kernels on identical full-memory weights and
+programs show mean additional steady-state gains of 1.31x / 1.25x; unchanged
+trace hashes and separate setup/reset/seed costs are in `docs/PERFORMANCE.md`.
+Native/arithmetic gate: four tests, 5.93 s. Stock HF and 501 legal timed paths:
+five tests, 137.37 s. Both independent C/formula full-frame profiles: two tests,
+193.54 s; complete CPU/phase/pixel hashes unchanged. No gameplay speed claim.
+
+## First actual private boot milestone
+Fresh schema-6 Red executes 6,206 instructions through its first guest LCD
+disable, with every CPU commit and bus access phase independently checked.
+Totals: 223,476 generated tokens / 66,196 T-cycles / zero completed frames.
+Setup 2.949514 s; checked execution 1,275.313641 s; periodic/final private
+snapshot I/O 4.371212 s; peak process RSS 3,564,929,024 bytes. This run uses the
+preceding window-cache kernel while its successor is qualified independently.
+The complete checked boundary is retained privately; a bounded post-disable
+segment now continues with the new kernel. No commercial title, battle or frame
+claim. ROM data is available; remaining gates concern execution and preparation,
+not missing ROM input.
