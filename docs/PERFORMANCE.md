@@ -654,3 +654,17 @@ wall rises 0.166235 to 0.176823 s. The isolated profiled normalization cost also
 rises for store5. This mixed result does not justify the extra path. The
 candidate and its candidate-only fixture are removed; the published cache-view
 kernel remains unchanged. Raw measurements and source hashes stay private.
+
+An immutable-embedding inverse-normalization cache is also removed after an
+initial two-pair screening. Eight native/arithmetic cases pass (9.54 s), and
+four warm-reuse/restore cases pass again after strengthening (7.66 s). All
+eight full-memory states/traces agree. Both store5 process-CPU pairs regress:
+0.231457 / 0.290665 s baseline versus 0.245243 / 0.317749 s candidate.
+Boundary17 is mixed, 0.753431 / 1.099104 versus 0.896911 / 0.963649 s.
+These screening runs overlap two functional compiled runs and reference
+preparation; they are not an isolated performance comparison. Separate profiles
+save only 422 of 34,652 and 104 of 9,659 normalization reductions. No useful
+benefit is established, so the candidate and candidate-only test changes are
+removed without extending qualification. The original entry point and qualified
+cache-view kernel remain maintained. The ongoing commercial CPU/frame proofs
+retain the qualified kernel.

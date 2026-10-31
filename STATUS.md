@@ -39,8 +39,10 @@ not a hardware-completeness or commercial-compatibility claim.
   peak process RSS for the bounded capacity run is 2.78 GB. Full dense HF
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
-  mapper and peripherals. Current schemas: machine 4, peripherals 7. Serial-idle
+  mapper and peripherals. Current schemas: machine 4, peripherals 8. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
+  Peripheral-6/7 states without the fine-scroll latch reject during active visible
+  transfer; inactive states establish the latch at the next transfer.
   Other incompatible snapshots reject explicitly. Fresh-process checkpoint/CLI
   execution and mid-record disk replay pass.
 
@@ -1098,3 +1100,32 @@ C VBlank button deadlines differ from the controller's LY=0 deadlines. The
 next actual compiled interval will use the declared script and preserve its
 own exact scalar CPU/access proof. Trade preparation has also legitimately
 cleared Nugget Bridge and the Rocket; Abra/Kadabra remain pending.
+
+The next immutable-embedding normalization cache passes numerical tests and
+all eight screening states/traces, but saves only about one percent of
+normalization reductions and establishes no performance benefit. It is removed;
+the qualified cache-view kernel stays in use. Screening is explicitly concurrent
+with functional work, as recorded in `docs/PERFORMANCE.md`; it is not a new
+controlled speed claim. Uninterrupted boot and the actual scripted battle
+interval continue without interruption under the maintained kernel.
+
+Uninterrupted execution reaches 69,694 checked records / 555,048 T-cycles
+with LCD still disabled and no generated frame. The latest 16,384-record
+budget takes 1,289.060678 s execution, 7.911271 s setup and 48.716805 s
+snapshot writing during concurrent functional work. CPU trace SHA-256 is
+`acf7860b645a58c314ce43bae2b3bc3330fb696aba12fd86a3d0148e372d2314`;
+phase trace is
+`e0ecd81c26dce793da7dd7d6f4dd7165d6a610a793888b8fc7559995fe15a4fd`.
+The next bounded continuation retains the exact published cache-view kernel
+while a separate arithmetic candidate is screened. This is continued cartridge
+initialization, not a compiled boot/title-frame claim.
+
+A separate 256-record active cartridge interval is profiled from the same
+checked initial state in two alternating fixed-point/periodic-cache pairs.
+All four final numeric states, positions, host fields, input records, CPU traces
+and phase traces agree. Neither policy reuses a record or nominates a period;
+the periodic policy supplies no benefit here. The first physical pass spends
+23.326250 s in forward, including 8.972219 s projection, 3.273564 s RMS,
+2.215336 s convolution and 3.498268 s gated delta. Its output projection alone
+takes 3.767048 s. These are instrumented diagnostics concurrent with functional
+runs, not an isolated speed comparison or gameplay throughput claim.
