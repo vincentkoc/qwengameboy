@@ -20,7 +20,7 @@ no firmware, commercial cartridge, save or generated library is distributed.
 Compiler scratch uses a task-owned temporary directory. Debugger, cheats,
 rewind and wall-clock timekeeping are disabled. The adapter selects DMG-B,
 no border, and a grey palette. It declares deterministic post-firmware registers
-and empty ordinary RAM; no firmware executes and no game preparation or image
+and empty ordinary RAM, including wave RAM; no firmware executes and no game preparation or image
 is installed. Battery input must have the exact cartridge RAM size and arrive
 before the first guest run. The game loads and validates its own save.
 
@@ -44,3 +44,9 @@ mismatch remains disclosed. A separate battery-admission test passes in 4.06 s.
 This qualifies selected homebrew bytes, pixels and timer observations. It does
 not establish cycle-aligned SameBoy/compiled traces, serial divider phase,
 dual-master behavior, commercial boot, prepared trade or an evolution clip.
+
+The optional `frame()` method batches unchanged `GB_run` calls until one
+callback or a strict caller-supplied run budget. A partial result retains the
+exact CPU state and reports the consumed run calls. Connected peers reject
+this method because both clocks need shared scheduling. Counts are run calls,
+not a claim that each call is one retired instruction.

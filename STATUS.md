@@ -1367,3 +1367,13 @@ wrong size or live replacement. Source blobs, notices, clock units, acquisition
 and precise limits are in `docs/SAMEBOY_REFERENCE.md`. No commercial trade or
 equal edge-clock claim follows. The genuine Kadabra in-game save is now privately
 checksum-verified; no party data was edited.
+
+The optional bit reference now has bounded callback batching without Python
+instruction dispatch. Ten qualification cases pass in 34.29 s, including
+unchanged actual emitted-byte comparisons. Partial batches retain exact state;
+connected contexts reject single-peer batching. Four callbacks match ordinary
+`GB_run` stepping in clocks, all CPU-bus bytes and pixels. This exposed SameBoy
+randomized power-on wave RAM; the declared oracle entry now zeroes it explicitly.
+A private reference boot with the genuine game save reaches the title through
+ordinary execution. It advances link preparation only; no additional compiled
+boot or trade gate is claimed.

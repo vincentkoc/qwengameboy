@@ -139,3 +139,28 @@ def test_battery_input_is_only_accepted_before_guest_execution(sources):
         assert p.memory()[0xA000] == 42  # The ordinary guest performs this store.
     finally:
         p.close()
+
+
+def test_bounded_frame_runner_matches_instruction_stepping(sources):
+    slow, fast = (SameBoyReference(original_cartridge(), sources) for _ in range(2))
+    try:
+        for value in (True, 0, 1000001):
+            with pytest.raises(ValueError, match="run limit"):
+                fast.frame(run_limit=value)
+        partial = fast.frame(run_limit=1)
+        assert not partial["frame_callback_complete"] and partial["run_calls"] == 1
+        for _ in range(4):
+            target = fast.stats()["frame_callbacks"] + 1
+            result = fast.frame()
+            assert result["frame_callback_complete"]
+            while slow.stats()["frame_callbacks"] < target:
+                slow.step()
+            assert slow.stats() == fast.stats()
+            assert slow.memory() == fast.memory() and slow.pixels() == fast.pixels()
+            assert slow.run_calls == fast.run_calls
+        fast.connect(slow)
+        with pytest.raises(ValueError, match="shared step"):
+            fast.frame()
+    finally:
+        slow.close()
+        fast.close()

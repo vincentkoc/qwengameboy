@@ -113,6 +113,7 @@ def library(root):
             lib.qgb_sameboy_buttons.argtypes = [c.c_void_p, c.c_uint8]
             lib.qgb_sameboy_destroy.argtypes = [c.c_void_p]
             lib.qgb_sameboy_battery.argtypes = [c.c_void_p, c.c_void_p, c.c_size_t]
+            lib.qgb_sameboy_frame.argtypes = [c.c_void_p, c.c_uint8, c.c_uint, c.POINTER(c.c_uint)]
         except BaseException:
             scratch.cleanup()
             raise
@@ -131,7 +132,7 @@ class SameBoyReference:
     def __init__(self, data, sources):
         self.lib = library(sources)
         self.context, self.peer = None, None
-        self.instructions = 0
+        self.run_calls = 0
         self.buffer = c.create_string_buffer(data)
         io = bytearray(256)
         for address, value in post_firmware()[1].items():
@@ -158,7 +159,7 @@ class SameBoyReference:
         cycles = self.lib.qgb_sameboy_step(self.context)
         if not cycles:
             raise RuntimeError("SameBoy reference did not advance")
-        self.instructions += 1
+        self.run_calls += 1
         return cycles
 
     def stats(self):
@@ -185,6 +186,26 @@ class SameBoyReference:
         if type(mask) is not int or not 0 <= mask <= 255:
             raise ValueError("byte button mask required")
         self.lib.qgb_sameboy_buttons(self.context, mask)
+
+    def frame(self, mask=0, *, run_limit=100000):
+        """Advance one reference callback, or retain a bounded partial result.
+
+        This cannot drive a connected pair: its other CPU must share elapsed
+        scheduling. Callback completion alone does not qualify visible pixels.
+        """
+        self.check_open()
+        if self.peer:
+            raise ValueError("connected peers require shared step scheduling")
+        if type(mask) is not int or not 0 <= mask <= 255:
+            raise ValueError("byte button mask required")
+        if type(run_limit) is not int or not 1 <= run_limit <= 1000000:
+            raise ValueError("reference run limit must be 1..1000000")
+        count = c.c_uint()
+        result = self.lib.qgb_sameboy_frame(self.context, mask, run_limit, c.byref(count))
+        self.run_calls += count.value
+        if result < 0:
+            raise RuntimeError("SameBoy reference did not advance")
+        return {"frame_callback_complete": bool(result), "run_calls": count.value, **self.stats()}
 
     def load_battery(self, data):
         """Owner-provided save, before execution; never a live party-state edit."""

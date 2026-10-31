@@ -51,6 +51,8 @@ void *qgb_sameboy_create(const uint8_t *rom,size_t size,const uint8_t *io){
     r->af=0x01B0;r->bc=0x0013;r->de=0x00D8;r->hl=0x014D;r->sp=0xFFFE;r->pc=0x0100;
     p->gb.ime=false;p->gb.boot_rom_finished=true;
     for(unsigned i=0;i<256;i++)if(io[i])GB_write_memory(&p->gb,0xFF00+i,io[i]);
+    /* SameBoy randomizes power-on wave RAM; declare zeroes for replay. */
+    for(unsigned i=0;i<16;i++)GB_write_memory(&p->gb,0xFF30+i,0);
     p->gb.div_counter=0xAB00;
     GB_set_serial_transfer_bit_start_callback(&p->gb,bit_start);
     GB_set_serial_transfer_bit_end_callback(&p->gb,bit_end);
@@ -87,4 +89,14 @@ int qgb_sameboy_battery(void *context,const uint8_t *data,size_t size){
     struct qgb_sameboy *p=context;
     if(p->clocks || size!=p->gb.mbc_ram_size)return -1;
     GB_load_battery_from_buffer(&p->gb,data,size);return 0;
+}
+
+int qgb_sameboy_frame(void *context,uint8_t buttons,unsigned limit,unsigned *steps){
+    struct qgb_sameboy *p=context;uint64_t target=p->frames+1;
+    qgb_sameboy_buttons(context,buttons);*steps=0;
+    while(p->frames<target && *steps<limit){
+        if(!qgb_sameboy_step(context))return -1;
+        (*steps)++;
+    }
+    return p->frames>=target;
 }
