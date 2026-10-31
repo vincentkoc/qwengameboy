@@ -38,6 +38,8 @@ class Matrix(c.Structure):
         ("changed_rows", c.c_int),
         ("runs", I),
         ("run_count", c.c_int),
+        ("nonzero_rows", c.c_int),
+        ("track_nonzero", c.c_int),
     ]
 
 
@@ -156,7 +158,7 @@ def fp(a):
     return a.ctypes.data_as(P)
 
 
-def matrix(m):
+def matrix(m, *, track_nonzero=False):
     m.rows = np.ascontiguousarray(m.rows, dtype=np.int32)
     m.cols = np.ascontiguousarray(m.cols, dtype=np.int32)
     used, counts = np.unique(m.cols, return_counts=True)
@@ -210,6 +212,8 @@ def matrix(m):
         0,
         runs.ctypes.data_as(I),
         run_count,
+        0,
+        int(track_nonzero),
     )
 
 
@@ -314,7 +318,12 @@ class NativeExecutor(Executor):
                 }
             )
             self.c_layers[i] = Layer(
-                (Matrix * 8)(*[matrix(layer["maps"][n]) for n in names]),
+                (Matrix * 8)(
+                    *[
+                        matrix(layer["maps"][n], track_nonzero=n in ("out_proj", "down_proj"))
+                        for n in names
+                    ]
+                ),
                 *[fp(layer[n]) for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm")],
                 fp(state["history"]),
                 pointers,

@@ -211,3 +211,14 @@ reject the divider profile before CPU/restore mutation. See
 SAMEBOY_REFERENCE.md for independent sample scope and actual received-byte/IRQ
 proof. CPU instruction execution and serial peripheral simulation remain
 separate.
+
+
+Residual producers also maintain a derived nonzero-row count alongside their
+cached numeric outputs. A wholly zero projection can skip its residual addition
+only after the existing input proof establishes bf16 rounding, finiteness and
+absence of negative zero. NaN/Inf outputs force the original path; unrounded or
+exceptional inputs retain full handling. Only attention/MLP output projections
+pay this bookkeeping cost. Invalidation retains the count with the corresponding
+cached values until recomputation; reset/binding reconstructs both. Counts are
+excluded from persisted numeric state. This is generic tensor arithmetic, with
+no opcode, guest address or reference result involved.

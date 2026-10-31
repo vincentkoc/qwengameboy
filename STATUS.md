@@ -2011,3 +2011,28 @@ Two tests pass with that one expected failure in 11.45 s, and three observer /
 independent rapid-toggle regressions pass in 4.04 s. Earlier checks with no raw
 timer observations are excluded. This extends independent timer/IRQ evidence
 and records a real limit; production timing and all active routes are unchanged.
+
+
+The generic native runtime now skips a wholly zero attention/MLP residual only
+when its input is already bf16-rounded, finite and free of negative zero.
+A derived count follows only those two projection producers; NaNs/infinities
+force the original path. No CPU semantics, coefficients or persistent state
+change. Numeric invalidation retains counts with their cached values until
+recomputation; binding/reset reconstruct both.
+
+On the same progressed full-memory boot prefix, 16 warmup / 512 measured
+records execute 20,175 physical forwards without replay in every run. Steady
+CPU improves 20.575077→18.643534 s and 21.068474→17.681032 s. Every numeric bit,
+token, position and complete CPU/access/input/host/reference state agrees.
+Both original full-memory programs also improve in both trial orders, with
+all eight complete states/traces and independent counts exact. PERFORMANCE.md
+separates construction, reset/ROM, seed, warmup and inference; reset is mixed.
+No gameplay-FPS or compounded speedup claim.
+
+Qualification: 23 native/cache/arithmetic/journal/span cases pass in 20.64 s;
+three stock-HF/literal/every-replayed-token cases pass in 340.88 s; six independent
+DMA/object full frames pass in 92.48 s with unchanged hashes/counts. A broader
+all-projection counter and a per-forward normalization-column cache both pass
+exact comparisons but have mixed CPU timings and are rejected. Their code
+remains temporary. The commercial boot, full-turn and Kadabra pair retain their
+loaded runtimes until natural budget boundaries; all three gates remain open.

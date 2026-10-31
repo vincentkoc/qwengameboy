@@ -1470,3 +1470,70 @@ CPU/access/pixel hashes and counts in 99.91 s, including both DMA profiles and
 both bus profiles. Two start-of-M live-OAM fresh/restart cases also retain every
 independent boundary and pending disk replay in 33.27 s. The earlier DMA
 qualification on the baseline kernel is not counted as candidate evidence.
+
+
+## Proven-zero residual producers
+
+The native kernel tracks the number of nonzero cached output rows only for
+attention/MLP residual producers. If every output is either zero sign, and the
+residual input is already bf16-rounded, finite and free of negative zero, the
+addition is bit-inert. Other inputs retain the original full/sparse pass.
+NaNs/infinities count as nonzero. Changed rows update the count alongside their
+original ordered sum; invalidation retains the count together with its cached
+row values. Binding/reset reconstruct both. No CPU-specific rule or persistent
+state is added.
+
+A broader temporary variant tracking all projections is rejected: its two
+512-record busy-prefix CPU pairs are 18.565084→20.579316 s and
+18.630287→16.825128 s. All four numeric/trace comparisons pass, but performance
+is mixed. The adopted candidate counts only the two residual producers.
+
+The narrower candidate uses the same 307,557-record full-memory boot source,
+16 warmup / 512 measured records and 20,175 physical forwards per run, without
+replay. Every numeric bit, next token, position, complete CPU/access/input
+history and host/reference state agrees at warmup and measurement boundaries.
+Every instruction/access is independently checked. Shared load: 0.911001 s.
+
+| Trial | Producer zero check | Setup/restore / warmup s | Steady wall / process CPU s |
+|---|---|---|---|
+| 0 | absent | 19.301555 / 0.621714 | 21.366046 / 20.575077 |
+| 0 | present | 13.952250 / 0.651030 | 19.718083 / 18.643534 |
+| 1 | present | 16.208551 / 0.607212 | 18.332640 / 17.681032 |
+| 1 | absent | 14.122454 / 0.631856 | 21.655692 / 21.068474 |
+
+The same original full-memory boundary17/store5 programs preserve every numeric
+bit, next token, position, complete token trace and independent counts/cycles
+across eight alternating runs. Compilation/emission: 6.749007 / 23.321541 s.
+Original/reuse construction is 2.431992 / 2.363573 s wall and 1.620197 / 1.603413 s process CPU.
+Reset/ROM and seed costs remain separate from steady inference:
+
+| Trial | Comparison | Program | Reset/ROM wall s | Seed wall s | Steady wall / process CPU s |
+|---|---|---|---|---|---|
+| 0 | original | boundary17 | 0.726114 | 0.025119 | 0.530153 / 0.511646 |
+| 0 | original | store5 | 0.668692 | 0.024275 | 0.144607 / 0.138437 |
+| 0 | reused | boundary17 | 0.959854 | 0.024913 | 0.439800 / 0.426367 |
+| 0 | reused | store5 | 0.685233 | 0.024546 | 0.128305 / 0.122892 |
+| 1 | reused | boundary17 | 0.698160 | 0.025291 | 0.452485 / 0.439148 |
+| 1 | reused | store5 | 0.698761 | 0.024895 | 0.129875 / 0.125591 |
+| 1 | original | boundary17 | 0.699564 | 0.025109 | 0.541105 / 0.518975 |
+| 1 | original | store5 | 0.685248 | 0.025550 | 0.154012 / 0.147931 |
+
+Both steady CPU pairs improve on the busy prefix and each original program;
+reset costs remain mixed. Trace hashes and instruction/token/T counts are
+unchanged. Concurrent project jobs overlap all measurements. These are bounded
+raw comparisons, not gameplay FPS or compounded historical speedups.
+
+Qualification: 23 native arithmetic/cache/journal/span cases pass in 20.64 s,
+including zero→nonzero→zero, both zero signs, NaN payloads, infinities,
+unrounded inputs and invalidation against the original dense residual operation.
+Three stock-HF/literal/every-replayed-token checks pass in 340.88 s. Six complete
+independent DMA/object frames pass in 92.48 s, retaining all CPU/access/pixel
+hashes and counts across both bus profiles and both DMA profiles. Post-screen
+source edits are Python formatting and C explanatory comments only.
+
+A further temporary per-forward normalization-column cache is rejected. Identical
+normalization weights share a binding; unchanged residual inputs allow reuse
+of already computed columns without a full-input copy. All four 512-record
+full-state/trace comparisons pass, but CPU pairs are mixed:
+18.865841→18.526421 s and 19.616451→19.930702 s. No part of that candidate is
+adopted. The qualified zero-residual runtime remains the execution route.

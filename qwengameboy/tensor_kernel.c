@@ -11,7 +11,7 @@ typedef struct {
     int32_t *used; float *previous, *cached; int nused; uint64_t *profile;
     int32_t *row_ptr,*row_order,*col_ptr,*col_order;uint8_t *dirty;
     int32_t *dirty_rows;int valid,changed_rows;
-    int32_t *runs;int run_count;
+    int32_t *runs;int run_count;int nonzero_rows,track_nonzero;
 } Matrix;
 typedef struct {
     uintptr_t *addresses;uint32_t *values;size_t capacity,count;int overflow;
@@ -143,7 +143,11 @@ static void mat(Matrix *m, const float *x, float *y, double *scratch) {
             int i=m->row_order[j];
             if(x[m->cols[i]]!=0.0f)value+=m->values[i]*(double)x[m->cols[i]];
         }
-        m->cached[row]=bf((float)value);m->dirty[row]=0;
+        float rounded=bf((float)value);
+        /* Count only residual producers. NaNs/infinities count as nonzero;
+           invalidation retains both this count and its cached row values. */
+        if(m->track_nonzero)m->nonzero_rows+=(rounded!=0.0f)-(m->cached[row]!=0.0f);
+        m->cached[row]=rounded;m->dirty[row]=0;
     }
     m->valid=1;if(y)memcpy(y,m->cached,m->height*sizeof(float));
     if(profiling)m->profile[3]+=now_ns()-start;
@@ -189,6 +193,8 @@ static void norm(const float *x,const float *w,float *y,int n,float eps,float *s
 /* Fuse exact input-change detection with the existing residual update. No
    cached input copy, extra scan, or changed reduction order is needed. */
 static int residual(float *x,const Matrix *m,int n,int *safe) {
+    /* For already rounded finite x without -0, either zero sign is inert. */
+    if(*safe && m->track_nonzero && !m->nonzero_rows)return 1;
     const float *delta=m->cached;
     uint32_t changed=0,exceptional=0;
     /* Outside the coefficient row support, the projection is exactly +0.
