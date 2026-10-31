@@ -804,3 +804,21 @@ Private ordinary-input reference preparation has legitimately completed Oak's
 parcel/Pokédex cutscene, purchased one Poké Ball and restored the evolved party
 at a Pokémon Center. This advances trade preparation only; no emitted trade or
 new compiled boot/title proof follows from those reference-only inputs.
+
+
+## TMA reload hardware observation and continued boot
+An additional original emitted-CPU fixture adapts the pinned Mooneye TMA-write
+experiment. Independent expected C/D/E/L values `FE / 7F / 7F / FE` agree,
+distinguishing writes within and after the reload window. Both TIMA and TMA
+fixtures now check fetch/read/write phases independently at every instruction.
+Two tests pass in 18.55 s; the existing host behavior needs no change. MIT
+attribution and exact source links remain in `docs/DMA_TIMER.md`. This is
+selected hardware-observation coverage, not an upstream ROM/suite pass.
+
+Uninterrupted private compiled boot resumes its original 8,254-record / 82,604-T
+checked prefix under the published RMS kernel. Its first additional 1,024-record
+checked snapshot has reached 9,278 records / 90,792 T with zero completed frames.
+The bounded continuation remains running, with periodic validated snapshots.
+This is independent of reference-prepared evolution/display intervals; no
+compiled title or completed boot is claimed. The verified visible Charmeleon
+export remains preserved outside Git.

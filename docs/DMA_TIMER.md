@@ -10,7 +10,8 @@ The independently recorded expectations come from
 [restart](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_restart.s),
 [duration](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_timing.s),
 [DMG source aliases](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma/sources-GS.s),
-and [TIMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tima_write_reloading.s).
+[TIMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tima_write_reloading.s),
+and [TMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tma_write_reloading.s).
 
 ## DMA corrections
 
@@ -44,13 +45,22 @@ OAM read; the new exact-boundary fixtures use emitted fetch/read/write phases.
 
 ## Timer reload experiment
 
-An actual compiled 32 KiB recurrent-ROM fixture reproduces the four reload
-write offsets from the pinned TIMA experiment. Results C/D/E/L are
+Actual compiled 32 KiB recurrent-ROM fixtures reproduce four reload-write
+offsets each from the pinned TIMA and TMA experiments. Results C/D/E/L are
 `FE / 80 / 7F / 7F`, matching the hardware source. Every CPU commit also matches
-the independent CPU reference with visible peripheral feedback. This validates
+the independent CPU reference with timestamped peripheral feedback and independently
+checked fetch/read/write phases. This validates
 the existing four-T-cycle reload delay and load-window behavior through the
 emitted write and read phases. The host remains responsible for timer edges;
 it never computes the guest's register results.
+
+The additional TMA fixture obtains C/D/E/L = `FE / 7F / 7F / FE`, matching
+its independently recorded hardware result. The two later writes distinguish
+updating TMA during the reload window from updating it after that window. This
+qualifies the existing host behavior without changing it. Both timer fixtures
+now use the independent phase bus at every instruction, rather than applying
+all feedback before the scalar instruction. Two tests pass in 18.55 s while a
+separate boot proof runs; this duration is functional evidence only.
 
 ```sh
 uv run pytest -q tests/test_dma_hardware.py tests/test_timer_hardware.py
