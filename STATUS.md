@@ -1882,3 +1882,22 @@ and existing reference cases pass in 5.10 s, including peer rejection before
 advancement. SAMEBOY_REFERENCE.md records scope and vectors. This is reference
 characterization only: production serial timing and the active compiled trade
 route retain the disclosed fixed-512-T ABI until a separate profile is qualified.
+
+
+Contiguous projection-input span checks now reduce unchanged-input scan work
+without changing ordered tensor sums. Both alternating full-memory busy-prefix
+process-CPU pairs improve: 6.050197→5.339871 s and 6.425051→5.464065 s for the
+same 128 records / 5,045 physical forwards. The original boundary17/store5
+programs retain all numeric bits, complete traces and reference cycles in eight
+runs, with improved steady CPU in each pair; reset costs are mixed. PERFORMANCE.md
+separates compilation/emission, construction, reset, seed, warmup and inference.
+These overlapping project measurements are not isolated FPS or compounded ratios.
+
+Twenty-one native arithmetic/cache/journal cases pass in 22.09 s; five stronger
+span edge cases pass in 4.61 s. Three stock-HF/literal/replayed-token cases pass
+in 344.86 s. Four independently checked full-frame DMA/window/object cases pass
+in 76.44 s with unchanged CPU/access/pixel hashes in both profiles. An earlier
+baseline test run is explicitly excluded. A normalization-consumer union is
+rejected after both process-CPU comparisons regress despite exact states.
+The uninterrupted commercial boot, pending full-turn controller and Kadabra pair
+continue their existing checked routes; no completed boot/turn/trade is claimed.

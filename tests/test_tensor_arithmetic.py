@@ -263,7 +263,7 @@ void products(Matrix *m,const float *x,float *incremental,float *original) {
             x[column] = edges[int(rng.integers(0, len(edges)))]
         function(ctypes.byref(bound), fp(x), fp(incremental), fp(original))
         assert np.array_equal(incremental.view(np.uint32), original.view(np.uint32)), step
-    assert bound.valid and not np.any(sparse.native_cache[-2])
+    assert bound.valid and not np.any(np.ctypeslib.as_array(bound.dirty, shape=(bound.height,)))
 
 
 def test_shared_prefix_projection_preserves_original_coo_sum_bits(tmp_path):

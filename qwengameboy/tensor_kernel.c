@@ -11,6 +11,7 @@ typedef struct {
     int32_t *used; float *previous, *cached; int nused; uint64_t *profile;
     int32_t *row_ptr,*row_order,*col_ptr,*col_order;uint8_t *dirty;
     int32_t *dirty_rows;int valid,changed_rows;
+    int32_t *runs;int run_count;
 } Matrix;
 typedef struct {
     uintptr_t *addresses;uint32_t *values;size_t capacity,count;int overflow;
@@ -111,6 +112,21 @@ static void mat(Matrix *m, const float *x, float *y, double *scratch) {
     uint64_t start=profiling?now_ns():0;
     int changed=0,count=0;
     (void)scratch;
+    if(m->valid && m->run_count) {
+        int same=1;
+        for(int r=0;r<m->run_count;r++) {
+            int at=m->runs[r],end=m->runs[r+1];
+            if(memcmp(m->previous+at,x+m->used[at],(size_t)(end-at)*sizeof(float))) {
+                same=0;break;
+            }
+        }
+        if(same) {
+            m->changed_rows=0;
+            if(y)memcpy(y,m->cached,m->height*sizeof(float));
+            if(profiling){m->profile[0]++;m->profile[1]++;m->profile[3]+=now_ns()-start;}
+            return;
+        }
+    }
     for(int i=0;i<m->nused;i++)if(!m->valid || memcmp(&m->previous[i],&x[m->used[i]],4)) {
         changed++;m->previous[i]=x[m->used[i]];
         for(int j=m->col_ptr[i];j<m->col_ptr[i+1];j++) {

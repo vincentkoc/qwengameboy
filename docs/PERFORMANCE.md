@@ -1328,3 +1328,67 @@ all 4,943 saved tensor names/dtypes/shapes/bytes and parsed metadata of the
 preceding chunked-row CLI. CPU/phase hashes and all counts remain unchanged.
 Setup/execution/save: 19.099978 / 0.181299 / 3.479812 s, including conversion in
 setup. These functional CLI timings are separate from the encoder screen.
+
+
+## Contiguous projection-input span checks
+
+Sparse projections with at least 32 consumed columns and eight columns per
+contiguous span on average now try bulk bit comparisons against their cached
+inputs. Matching every span reuses the existing output; any changed bit takes
+the unchanged scalar scan and original ordered COO sums. Holes are never read.
+The span metadata comes only from coefficient layout and is rebuilt on bind;
+invalid caches cannot hit. No CPU opcode, address or architectural rule is used.
+
+The progressed 307,557-record commercial boot prefix supplies the same 16 warmup
+and 128 measured records / 5,045 physical forwards, with no replay. Common
+coefficient/ROM loading is 0.800566 s outside setup/restore and inference. All four runs
+match every numeric bit, next token, logical position, host/reference state and
+CPU/phase/input history at warmup and measured boundaries.
+
+| Trial | Comparison | Setup/restore / warmup s | Steady wall / process CPU s |
+|---|---|---|---|
+| 0 | scalar scan | 19.059729 / 1.021903 | 6.209773 / 6.050197 |
+| 0 | spans | 13.263388 / 0.770037 | 5.434792 / 5.339871 |
+| 1 | spans | 15.608351 / 0.679939 | 5.565585 / 5.464065 |
+| 1 | scalar scan | 15.223121 / 0.901286 | 6.733091 / 6.425051 |
+
+The same original boundary17/store5 full-memory programs also retain all eight
+complete recurrent/convolution states, next tokens, positions, trace hashes,
+independent instruction counts and cycles. One common coefficient object is
+emitted by `core.compile_core(core.dmg_pages(), 0x100000, "mbc3", True)`.
+Shared compilation/emission: 8.806604 / 24.577492 s. Original/span executor
+construction is 2.613349 / 2.522048 s wall and 1.739199 / 1.671882 s process CPU.
+Reset/ROM and seed costs are separate from steady inference:
+
+| Trial | Comparison | Program | Reset/ROM wall s | Seed wall s | Steady wall / process CPU s |
+|---|---|---|---|---|---|
+| 0 | original | boundary17 | 0.695314 | 0.025731 | 0.670551 / 0.646560 |
+| 0 | original | store5 | 0.696697 | 0.026072 | 0.186021 / 0.180149 |
+| 0 | spans | boundary17 | 0.706926 | 0.027690 | 0.669697 / 0.633986 |
+| 0 | spans | store5 | 1.042802 | 0.026728 | 0.169894 / 0.165189 |
+| 1 | spans | boundary17 | 0.710169 | 0.027053 | 0.633485 / 0.614267 |
+| 1 | spans | store5 | 0.697431 | 0.027660 | 0.176608 / 0.171339 |
+| 1 | original | boundary17 | 0.692244 | 0.027134 | 0.767930 / 0.729773 |
+| 1 | original | store5 | 0.805024 | 0.029970 | 0.214819 / 0.203498 |
+
+Both steady process-CPU pairs improve for each program. Reset costs are mixed,
+including the span store5 reset at 1.042802 s. Project qualification/commercial
+runs overlap; these are bounded measured comparisons, not isolated FPS or
+compounded speed ratios. The original CPU trace hashes remain
+`d5f3abda149e90c6751e600637ebc112d9e731fe44d6541785aef62835d7f2ca` /
+`7866510e1df0223b4f497550d1643ca4404993b3994a74c23fbea4a5ea494a89`.
+
+A separate normalization-consumer union is rejected. It would remove 6,757 of
+106,819 repeated output applications per forward, with unchanged RMS reductions.
+All four complete busy-boot states/traces agree, but steady process CPU rises
+5.394824→6.038675 s and 5.395790→5.408685 s. Its candidate code is never adopted.
+
+Qualification: 21 native arithmetic/cache/journal cases pass in 22.09 s; the five
+span edge cases pass again in 4.61 s after strengthening invalid-cache NaN
+coverage. Three selected stock-HF/literal-token/every-replayed-token cases pass
+in 344.86 s. Four complete DMA/window/object frame cases pass in 76.44 s,
+preserving every previous CPU/access/frame hash and count in both bus profiles.
+The earlier 34-case baseline run is excluded from candidate qualification.
+Span tests include sparse holes, fragmented/tiny/empty layouts, signed zero,
+distinct NaN payloads, invalidation and changed final spans; cached values and
+dirty flags agree bit for bit with the original scalar scan.

@@ -133,7 +133,7 @@ their existing format. Measurements and qualification are in
 [the performance report](PERFORMANCE.md).
 
 
-Private full-machine snapshots write the `qwengameboy.snapshot.v4` container.
+Private full-machine snapshots write the `qwengameboy.snapshot.v5` container.
 Rectangular integer trace tables and long integer vectors use losslessly
 compressed little-endian int64 payloads when smaller, otherwise raw int64 tensors;
 container, row types and compressed shapes remain explicit. Remaining tree metadata is compressed
@@ -141,7 +141,8 @@ JSON in a uint8 tensor, keeping it outside safetensors' bounded header. This
 prevents long checked runs from failing at the header-size ceiling. No CPU state,
 trace value or numeric model bit is discarded. Sparse coefficient checkpoints
 and the inner machine/peripheral schemas are unchanged. The loader still accepts
-legacy `qwengameboy.snapshot.v1`, `.v2` and `.v3` files; older readers reject v4. Long
+legacy `qwengameboy.snapshot.v1`, `.v2`, `.v3` and `.v4` files; older readers
+reject v5. Long
 event/input-token sequences also use lossless compressed binary storage with
 explicit source strings and container flags; see BOOT_PROOF.md.
 
@@ -162,3 +163,23 @@ still use ordinary deep copy with one shared memo, preserving mutable aliases
 and cycles. Numeric payloads, host mirrors, decoder state and peripheral data
 retain their existing independent copies. No runtime history can follow a
 later mutation of a saved snapshot, and no event or token is discarded.
+
+
+The checked boot/link CLIs accept `--packed-histories` to replace their CPU and
+phase lists with lossless append-only 4,096-row integer chunks. One decoded
+block and a partial tail support existing indexing/slice/append behavior;
+snapshots preserve the compressed representation with isolated outer containers.
+Legacy snapshots retain plain lists until explicitly converted. Input-event and
+host histories are unchanged, so this does not bound total process memory.
+Trace hashes stream read-only numeric blocks using the original byte contracts.
+Every row remains available; no hash-only or sampled-history substitute is used.
+
+Native projection caches can compare long contiguous spans of consumed input
+columns in bulk. A complete bitwise match returns the already computed output;
+any changed bit takes the original column scan and ordered COO row sums. Sparse
+holes are excluded. Runs are immutable metadata derived from coefficient layout,
+rebuilt at bind/reset/restore, and excluded from numeric snapshots. The generic
+heuristic requires at least 32 consumed columns and eight columns per span on
+average; other matrices retain the existing path. Signed zero/NaN payloads use
+bit comparisons, and invalid caches always recompute. No guest opcode or
+architectural state participates in this decision.

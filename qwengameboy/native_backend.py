@@ -36,6 +36,8 @@ class Matrix(c.Structure):
         ("dirty_rows", I),
         ("valid", c.c_int),
         ("changed_rows", c.c_int),
+        ("runs", I),
+        ("run_count", c.c_int),
     ]
 
 
@@ -172,6 +174,11 @@ def matrix(m):
     col_order = np.argsort(m.cols, kind="stable").astype(np.int32)
     dirty = np.zeros(m.shape[0], np.uint8)
     dirty_rows = np.empty(m.shape[0], np.int32)
+    runs = np.concatenate(([0], np.flatnonzero(np.diff(used) != 1) + 1, [len(used)])).astype(
+        np.int32
+    )
+    # Amortize bulk comparison calls over long spans; sparse holes stay excluded.
+    run_count = len(runs) - 1 if len(used) >= 32 and (len(runs) - 1) * 8 <= len(used) else 0
     m.native_cache = (
         used,
         previous,
@@ -183,6 +190,7 @@ def matrix(m):
         col_order,
         dirty,
         dirty_rows,
+        runs,
     )
     return Matrix(
         m.rows.ctypes.data_as(I),
@@ -200,6 +208,8 @@ def matrix(m):
         dirty_rows.ctypes.data_as(I),
         0,
         0,
+        runs.ctypes.data_as(I),
+        run_count,
     )
 
 
