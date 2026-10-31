@@ -67,3 +67,8 @@ The original local homebrew harness checks 142 adapted cases, not the upstream
 compiled ROM. No commercial ROM or upstream test binary is included. I/O mask
 research also uses the pinned Pan Docs timer, serial, interrupt, joypad and STAT
 register documentation. Audio semantics remain outside this qualification.
+
+Original DMA start/restart/duration/source and TIMA reload timing fixtures adapt
+the same pinned Mooneye experiments, with the same retained MIT notice. Exact
+source links and the qualification scope are in `docs/DMA_TIMER.md`. These
+exercise the emitted CPU rather than distributing or claiming upstream ROMs.

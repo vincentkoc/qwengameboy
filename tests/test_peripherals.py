@@ -34,14 +34,14 @@ def test_dma_order_and_snapshot_resume():
     p.write(0xFF46, 0xC0)
     p.tick(319)
     snapshot = p.snapshot()
-    p.tick(321)
+    p.tick(329)
     expected = p.snapshot()
     assert p.mirror[0xFE00:0xFEA0] == bytes(range(160))
     p.restore(snapshot)
-    p.tick(321)
+    p.tick(329)
     assert p.snapshot() == expected
     events = [e for e in p.events if e.source == "dma"]
-    assert [(e.cycle, e.address, e.value) for e in events[:2]] == [(8, 0xFE01, 1), (12, 0xFE02, 2)]
+    assert [(e.cycle, e.address, e.value) for e in events[:2]] == [(16, 0xFE01, 1), (20, 0xFE02, 2)]
 
 
 def test_background_expected_formula_and_frame_boundary():

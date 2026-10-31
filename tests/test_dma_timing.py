@@ -7,7 +7,7 @@ from qwengameboy.sparse_weights import emit
 
 def test_compiled_dma_bus_and_last_mcycle_write_timing():
     c = core.compile_core(core.DEFAULT_PAGES + ((0xC080, "ram"), (0xFE80, "ram")), bus_control=True)
-    code = bytes([0x3E, 0xC0, 0xE0, 0x46, 0x06, 40, 0x05, 0x20, 0xFD, 0xFA, 0, 0xFE, 0x10, 0])
+    code = bytes([0x3E, 0xC0, 0xE0, 0x46, 0x06, 41, 0x05, 0x20, 0xFD, 0xFA, 0, 0xFE, 0x10, 0])
     memory = dict(enumerate(code, 0xFF80)) | {0xC000 + i: (i * 37 + 1) & 255 for i in range(160)}
     initial = {core.PCHI: 0xFF, core.PCLO: 0x80}
     m = Machine(c, emit(c), b"", initial, memory, backend=NativeExecutor, timing="mcycle")
@@ -25,7 +25,7 @@ def test_compiled_dma_bus_and_last_mcycle_write_timing():
     else:
         raise AssertionError("DMA fixture exceeded budget")
     dma = [e for e, _ in m.input_trace if e.source == "dma"]
-    assert dma[0].cycle == 24 and dma[-1].cycle == 660
+    assert dma[0].cycle == 32 and dma[-1].cycle == 668
     assert m.host.mirror[0xFE00:0xFEA0] == bytes((i * 37 + 1) & 255 for i in range(160))
     assert fields[core.A] == 1
     assert any(e.address == -1 and e.value & 1 for e, _ in m.input_trace)

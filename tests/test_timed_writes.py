@@ -112,7 +112,7 @@ def test_write_phases_match_reference_and_disk_replay_mid_record(compiled, tmp_p
     assert m.commits == wanted["commits"] and m.host.snapshot() == wanted["host"]
 
 
-def test_dma_start_blocks_second_write_and_guest_reads_unchanged_palette(compiled):
+def test_dma_start_delay_allows_second_write_and_snapshot_does_not_restart(compiled):
     c, w = compiled
     code = bytes([0x08, 0x46, 0xFF, 0x06, 40, 0x05, 0x20, 0xFD, 0xF0, 0x47, 0x10, 0])
     memory = (
@@ -136,13 +136,13 @@ def test_dma_start_blocks_second_write_and_guest_reads_unchanged_palette(compile
         m.backend.forward(t)
     saved = m.snapshot()
     fields, _ = m.instruction()
-    assert fields[k.CYCLES] == 20 and m.host.mirror[0xFF47] == 0xE4
-    assert m.host.dma_index == 1
+    assert fields[k.CYCLES] == 20 and m.host.mirror[0xFF47] == 0x80
+    assert m.host.dma_index == 160 and m.host.dma_start_cycle == 24
     m.restore(saved)
     m.instruction()
-    assert m.host.dma_index == 1  # Resume must not restart FF46's side effect.
+    assert m.host.dma_index == 160 and m.host.dma_start_cycle == 24
     fields = m.run()
-    assert fields[k.A] == 0xE4 and m.host.dma_index == 160
+    assert fields[k.A] == 0x80 and m.host.dma_index == 160
     assert m.host.mirror[0xFE00:0xFEA0] == bytes((i * 37) & 255 for i in range(160))
 
 
@@ -283,6 +283,6 @@ def test_phase_mapper_writes_and_initial_dma_mirror():
     assert m.host.mirror[0x4000] == 0x23 and m.host.mirror[0xA000] == 7
     assert m.instruction()[0][k.A] == 7
     assert m.instruction()[0][k.A] == 0x23
-    for _ in range(3):
+    for _ in range(5):
         m.instruction()
     assert m.host.mirror[0xFE00] == 0x23 and m.host.dma_index == 1

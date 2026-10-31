@@ -113,7 +113,8 @@ class Machine:
         pages = set(tables.get("pages", ()))
         if not {(0xFE00, "ram"), (0xFE80, "ram")} <= pages:
             raise RuntimeError("DMA destination requires both compiled OAM memory pages")
-        for address in range(value * 256, value * 256 + 160):
+        for index in range(160):
+            address = self.host.dma_address(value * 256, index)
             if address < min(len(self.program), 32768):
                 continue
             address = address - 0x2000 if 0xE000 <= address < 0xFE00 else address

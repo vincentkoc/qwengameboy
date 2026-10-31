@@ -1,0 +1,67 @@
+# Hardware-derived DMA and timer qualification
+
+These are original local emitted-CPU fixtures based on selected experiments in
+the MIT Mooneye Test Suite, revision
+`31510e12eea6286d36eea060a6adde755e1067aa`. Its complete notice is retained in
+`tests/oracles/mooneye.LICENSE`. No upstream compiled ROM is downloaded or run.
+
+The independently recorded expectations come from
+[DMA start](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_start.s),
+[restart](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_restart.s),
+[duration](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_timing.s),
+[DMG source aliases](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma/sources-GS.s),
+and [TIMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tima_write_reloading.s).
+
+## DMA corrections
+
+The previous host implementation immediately replaced a DMA transfer on FF46
+write. This was wrong: the first machine cycle remains accessible on a fresh
+request; a running transfer continues during a restart's delay. The new transfer
+becomes active at M=2. The host now retains a pending source/start cycle and
+continues advancing any old DMA until activation. Its pending state is included
+in peripheral snapshot schema 4; older peripheral snapshots reject explicitly.
+
+In the current end-of-M-cycle sampling convention, the new transfer activates
+8 T-cycles after the write, copies its first byte four T-cycles later, and ends
+at +648. A compiled 40-iteration DEC/JR loop reads OAM at +644 and obtains FF;
+one additional NOP moves that read to +648 and obtains the source byte. Both
+fresh and restarted cases agree with the independent hardware expectations.
+Every CPU commit in these four fixtures also matches the scalar CPU reference
+given the same timestamped peripheral inputs and generated bus permission.
+
+DMG DMA sources E000–FFFF alias C000–DFFF, including FE/FF. The previous
+implementation incorrectly sampled OAM/IO for those last two source pages.
+Actual emitted HRAM programs now copy distinct DE/DF patterns and read back the
+expected OAM byte. Capacity qualification checks effective WRAM storage before
+accepting a DMA request, so a reduced circuit cannot invent missing source RAM.
+
+A two-store instruction writing FF46 then FF47 four T-cycles later must permit
+the second write during startup. The former immediate-blocking test was wrong
+and is corrected. Its mid-record snapshot replay checks that resuming does not
+restart the pending transfer. Existing active-DMA denial tests remain separate.
+The legacy final-M-cycle profile waits long enough before its boundary-sampled
+OAM read; the new exact-boundary fixtures use emitted fetch/read/write phases.
+
+## Timer reload experiment
+
+An actual compiled 32 KiB recurrent-ROM fixture reproduces the four reload
+write offsets from the pinned TIMA experiment. Results C/D/E/L are
+`FE / 80 / 7F / 7F`, matching the hardware source. Every CPU commit also matches
+the independent CPU reference with visible peripheral feedback. This validates
+the existing four-T-cycle reload delay and load-window behavior through the
+emitted write and read phases. The host remains responsible for timer edges;
+it never computes the guest's register results.
+
+```sh
+uv run pytest -q tests/test_dma_hardware.py tests/test_timer_hardware.py
+```
+
+The qualified results do not establish all silicon sub-cycle bus edges, PPU DMA
+collision pixels, OAM corruption, CGB DMA, or an upstream compliance-suite pass.
+No idle skipping or host opcode execution is used.
+
+Qualification evidence: seven new DMA cases passed; the timer experiment and
+remaining peripheral/write regressions passed together (15 tests, 41.39 s).
+Pending-DMA disk replay, legacy HRAM DMA replay and DMA-before-fetch completion
+passed together (3 tests, 21.96 s). Ruff and whitespace checks pass. The compiler
+circuit and native tensor arithmetic are unchanged by these host corrections.

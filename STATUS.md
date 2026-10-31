@@ -170,3 +170,17 @@ C branch checks passed in 3.01 s. Exact hashes, architecture, reproduction and
 private caption draft are in `docs/DEMO.md`. No vision, autonomous strategy,
 fused learned weights, commercial-game or public-post claim.
 Next: hardware-derived DMA start/restart/source and timer reload qualification.
+
+## Hardware-derived DMA/timer correction
+Pinned Mooneye experiments exposed immediate DMA start/restart as incorrect.
+DMA now retains the first-cycle bus access, continues the old transfer during
+restart delay, activates at M=2 and matches the +644 blocked / +648 completed
+OAM read cases through emitted phases. DMG FE/FF sources correctly alias DE/DF
+WRAM, with effective-source capacity checks. Seven new DMA cases pass. The
+actual compiled TIMA reload experiment matches C/D/E/L = FE/80/7F/7F; timer and
+remaining peripheral/write regressions pass (15 tests, 41.39 s). Pending DMA
+survives disk replay; legacy DMA replay and DMA-before-fetch completion also
+pass (3 tests, 21.96 s). Peripheral snapshot schema 4 records pending requests.
+The old immediate-blocking two-store assertion was wrong: the second write
+four T-cycles after FF46 is allowed during startup. Details and source pins:
+`docs/DMA_TIMER.md`. Next: latch the PPU window Y condition across scanlines.

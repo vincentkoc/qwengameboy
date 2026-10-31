@@ -2,7 +2,8 @@
 
 Guest-addressable storage in this object is a render/DMA mirror. The compiled
 core receives every peripheral write as a visible input and remains authoritative.
-Bus writes are applied before advancing the committed instruction's T-cycles.
+Bus writes follow the selected runtime profile; the complete profile applies
+them at each emitted write phase.
 PPU emits pixels progressively with documented scroll/window/object stalls.
 This is not a complete tile-fetch FIFO or OAM-corruption implementation.
 """
@@ -33,6 +34,8 @@ class Peripherals:
     dma_source: int = 0
     dma_index: int = 160
     dma_dot: int = 0
+    dma_pending_source: int | None = None
+    dma_start_cycle: int = 0
     serial_bits: int = 0
     serial_dot: int = 0
     buttons: int = 0
@@ -160,7 +163,9 @@ class Peripherals:
                 self.update_stat()
         elif address == 0xFF46:
             self.mirror[address] = value
-            self.dma_source, self.dma_index, self.dma_dot = value << 8, 0, 0
+            # M=1 retains the old bus/transfer. The new DMA starts at M=2.
+            self.dma_pending_source = value << 8
+            self.dma_start_cycle = self.cycle + 8
         elif address == 0xFF02:
             self.mirror[address] = value
             if value & 128:
@@ -220,15 +225,14 @@ class Peripherals:
                 if self.dma_dot == 4:
                     self.emit(
                         0xFE00 + self.dma_index,
-                        self.mirror[
-                            (self.dma_source + self.dma_index - 0x2000)
-                            if 0xE000 <= self.dma_source + self.dma_index < 0xFE00
-                            else self.dma_source + self.dma_index
-                        ],
+                        self.mirror[self.dma_address(self.dma_source, self.dma_index)],
                         "dma",
                     )
                     self.dma_index += 1
                     self.dma_dot = 0
+            if self.dma_pending_source is not None and self.cycle == self.dma_start_cycle:
+                self.dma_source, self.dma_index, self.dma_dot = self.dma_pending_source, 0, 0
+                self.dma_pending_source = None
             if self.mirror[0xFF40] & 128:
                 self.tick_ppu()
         return self.events[start:]
@@ -236,6 +240,12 @@ class Peripherals:
     def bus_flags(self):
         mode = self.mirror[0xFF41] & 3 if self.mirror[0xFF40] & 128 else 0
         return int(self.dma_index < 160) | (int(mode == 3) << 1) | (int(mode in (2, 3)) << 2)
+
+    @staticmethod
+    def dma_address(source, index):
+        # DMG DMA decodes E000-FFFF as C000-DFFF, including FE/FF sources.
+        address = source + index
+        return address - 0x2000 if address >= 0xE000 else address
 
     @staticmethod
     def cpu_accessible(address, flags, write=False):
@@ -391,10 +401,10 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 3, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 4, "state": copy.deepcopy(self.__dict__)}
 
     def restore(self, snapshot):
-        if snapshot["version"] != 3:
+        if snapshot["version"] != 4:
             raise ValueError("incompatible peripheral snapshot")
         self.__dict__ = copy.deepcopy(snapshot["state"])
 

@@ -43,3 +43,6 @@ hardware-derived Mooneye vectors through original compiled homebrew.
 The [private reproducible demo](docs/DEMO.md) now checks a local pretrained
 RIGHT action through STOP wake, guest logic and a complete independently checked
 homebrew frame: 2,994 emitted CPU instructions, no idle skipping.
+
+[Hardware-derived DMA and timer checks](docs/DMA_TIMER.md) cover start/restart
+delay, source aliases and timer reload write windows through emitted CPU phases.
