@@ -109,6 +109,8 @@ def library():
         _library = c.CDLL(str(target))
         _library.qgb_forward.argtypes = [c.POINTER(Model), c.c_int]
         _library.qgb_forward.restype = c.c_int
+        _library.qgb_numeric_state.argtypes = [c.POINTER(Model), c.c_void_p, c.c_size_t, c.c_int]
+        _library.qgb_numeric_state.restype = c.c_int
     return _library
 
 
@@ -301,6 +303,33 @@ class NativeExecutor(Executor):
     def restore(self, snapshot):
         super().restore(snapshot)
         self.bind()
+
+    def capture_numeric_state(self):
+        """Local fixed-point proof only; the durable snapshot format is unchanged."""
+        size = sum(
+            state["history"].nbytes + sum(a.nbytes for a in state["recurrent"].values())
+            for state in self.state
+        )
+        bits = np.empty(size, np.uint8)
+        if self.lib.qgb_numeric_state(c.byref(self.model), bits.ctypes.data, bits.nbytes, 0) != 1:
+            raise ValueError("native numeric capture shape mismatch")
+        return {
+            "model_hash": self.model_hash,
+            "next_token": self.next_token,
+            "position": self.position,
+            "numeric_bits": bits,
+        }
+
+    def matches_numeric_state(self, saved):
+        if saved["model_hash"] != self.model_hash or saved["next_token"] != self.next_token:
+            return False
+        bits = saved["numeric_bits"]
+        if bits.dtype != np.uint8 or not bits.flags.c_contiguous:
+            raise ValueError("numeric comparison requires contiguous byte storage")
+        result = self.lib.qgb_numeric_state(c.byref(self.model), bits.ctypes.data, bits.nbytes, 1)
+        if result < 0:
+            raise ValueError("native numeric comparison shape mismatch")
+        return bool(result)
 
     def numeric_state_changed(self):
         """In-place numeric replay invalidates derived operator caches lazily."""

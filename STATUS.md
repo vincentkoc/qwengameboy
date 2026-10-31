@@ -1175,3 +1175,22 @@ cases also passed during qualification. C VBlank and compiled-host LY=0 input
 deadlines are disclosed as different clocks, not exact input-cycle equivalence.
 The ongoing commercial script remains incomplete; this tool qualification does
 not assert a complete cartridge turn.
+
+
+Native fixed-point candidate capture now stores and compares every numeric byte
+in C, reducing Python object/comparison overhead without changing tensor math
+or cache eligibility. Fifteen qualification cases pass: five native, eight
+no-cache/reference/stock-HF idle and both actual full-frame homebrew bus profiles
+(the latter in 97.22 s, including all 23,040 C pixels and coordinate checks).
+Four alternating 512-record full-memory pairs retain identical complete state
+and traces. Mean wall is 4.784201 versus 4.724459 s and process CPU 4.580077 versus
+4.464337 s; one pair regresses. These overlapping screens support only a modest,
+noisy result, not another isolated speedup claim. Exact evidence and setup costs
+are in `docs/PERFORMANCE.md`.
+
+Both ongoing long runs encounter safetensors' bounded header limit when writing
+growing exact trace metadata (`Error while serializing: header too large`).
+Atomic writes preserve the previous durable states: uninterrupted boot 86,078
+records and the prepared button-script run 106,496 records. The issue is snapshot
+storage, with no observed CPU/phase mismatch. A trace-packing/tree-storage fix is
+under qualification; neither failed save is a completed cartridge gate.

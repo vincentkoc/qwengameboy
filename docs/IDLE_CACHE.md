@@ -125,3 +125,21 @@ Use `--loop-cache` on the private prepared/boot validator to opt in; reports
 identify `reuse_policy` and disclose reused versus actual forward counts. Cached
 proofs remain local and must qualify again after restore. These are bounded
 waiting-loop results, with no active-gameplay FPS claim.
+
+## Native full-state comparison
+
+The native backend captures local fixed-point candidates into one byte buffer
+and compares them in C. It copies every convolution history and every active
+recurrent matrix, including numerically dormant entries. Comparisons use exact
+bytes: signed zero and distinct NaN payloads remain distinct. Model identity and
+next token are checked; position remains separately tracked logical bookkeeping.
+This changes only proof storage and comparison, not emitted arithmetic, record
+eligibility, per-T peripheral advancement or input rejection. The NumPy path
+retains its array snapshot comparison. Durable snapshots keep their schema and
+independent arrays. Periodic delta capture retains its existing array format.
+
+Native tests compare the captured bytes with complete array serialization,
+mutate both ends of every history/matrix, reject malformed sizes, and check
+restoration without aliasing. Existing no-cache/reference/HF cases qualify the
+same fixed-point admission. Full-memory measurements are modest and noisy;
+see the separate screening record in [performance](PERFORMANCE.md).

@@ -731,3 +731,42 @@ unchanged coordinate formula. No coefficient or authoritative-state format
 changes are needed. The active boot and battle processes finish their current
 budgets under the preceding kernel; later continuations can use this qualified
 operator without replacing their current execution route.
+
+
+## Native numeric-capture screening
+
+A profile of 512 checked full-memory commercial wait records finds repeated
+Python deep copies and per-array comparisons in fixed-point qualification.
+The maintained native capture path packs all numeric state bytes and compares
+them in C; it changes no tensor arithmetic or CPU execution. An eight-run
+screen restores the same checked 106,496-record source in four alternating
+Python-capture/native-capture pairs. Every run executes 512 more records,
+reuses 451 proved records and physically forwards 2,345 tokens. Every final
+recurrent/history bit, position, host field, controller continuation, independent
+CPU/bus state and input/CPU/phase trace agrees. Final clock is 522,936 T.
+
+| Trial | Python wall / process CPU (s) | Native capture wall / process CPU (s) |
+|---|---:|---:|
+| 0 | 4.862735 / 4.698882 | 4.495147 / 4.290921 |
+| 1 | 4.966944 / 4.703639 | 4.667968 / 4.472526 |
+| 2 | 4.552581 / 4.359341 | 5.072263 / 4.715307 |
+| 3 | 4.754544 / 4.558448 | 4.662460 / 4.378594 |
+
+Mean wall is 4.784201 versus 4.724459 s; process CPU is 4.580077 versus
+4.464337 s. One pair regresses in both measures. These runs overlap functional
+boot, battle, reference and qualification work: they establish exactness and
+a modest screening result, not an isolated causal speedup or gameplay FPS.
+Source load is 3.693604 s, model setup 4.178092 s, and each restoration
+2.493277–3.723771 s, all outside the checked block. The source file is opened
+once and retained by file descriptor, so ongoing atomic checkpoint replacement
+cannot change the screened initial condition. Full-state equality checks and
+report construction are also outside the timed block.
+
+The private receipt SHA-256 is
+`6e72042afba129e0898ad995c5e917229f7cf5acd0741174f23ddd4049e07a40`;
+frozen source hash is
+`98af4aed6b6896ae36903361f901e99726cc9148fc30d4bc095560d8a48428cb`.
+All private source/replay paths stay outside Git. Five native cases pass in
+6.93 s, including complete captured-byte and signed-zero/NaN-payload checks.
+Eight no-cache/reference/stock-HF idle cases pass in 227.97 s, covering HALT,
+slow/fast timer, joypad, DMA, PPU, self-branch and disk restoration.

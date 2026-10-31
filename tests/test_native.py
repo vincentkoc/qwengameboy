@@ -111,3 +111,51 @@ def test_residual_norm_reuse_matches_numpy_with_unrounded_embeddings():
                     a["recurrent"][head].view(np.uint32),
                     b["recurrent"][head].view(np.uint32),
                 )
+
+
+def test_compact_numeric_capture_covers_all_bits_without_aliasing():
+    import copy
+
+    import pytest
+
+    weights = emit(compile_spike())
+    native = NativeExecutor(weights)
+    before = native.snapshot()
+    captured = native.capture_numeric_state()
+    expected = b"".join(
+        state["history"].tobytes()
+        + b"".join(state["recurrent"][head].tobytes() for head in layer["active"])
+        for layer, state in zip(native.layers, native.state, strict=True)
+    )
+    assert captured["numeric_bits"].tobytes() == expected
+    assert native.matches_numeric_state(captured)
+    # The comparator covers every history and active recurrent matrix, even
+    # entries whose current projection is zero. Signed zeros and NaN payloads
+    # compare as bits, never approximately or with NaN equality exceptions.
+    for state in native.state:
+        for array in (state["history"], *state["recurrent"].values()):
+            flat = array.view(np.uint32).reshape(-1)
+            for index in (0, len(flat) - 1):
+                old = flat[index].copy()
+                for bits in (0x80000000, 0x7FC01234, 0x7FC05678):
+                    flat[index] = bits
+                    assert not native.matches_numeric_state(captured)
+                flat[index] = old
+                assert native.matches_numeric_state(captured)
+    assert captured["numeric_bits"].tobytes() == expected
+    native.next_token = 1
+    assert not native.matches_numeric_state(captured)
+    native.next_token = before["next_token"]
+    native.position += 1  # Position is logical bookkeeping, not recurrence.
+    assert native.matches_numeric_state(captured)
+    broken = copy.copy(captured)
+    broken["numeric_bits"] = captured["numeric_bits"][:-1]
+    with pytest.raises(ValueError, match="shape mismatch"):
+        native.matches_numeric_state(broken)
+    assert native.matches_numeric_state(captured)
+    # Durable restoration keeps its independent arrays and unchanged schema.
+    native.restore(before)
+    assert native.matches_numeric_state(captured)
+    native.state[0]["history"].view(np.uint32).reshape(-1)[0] = 0x80000000
+    assert not native.matches_numeric_state(captured)
+    assert before["state"][0]["history"].view(np.uint32).reshape(-1)[0] == 0

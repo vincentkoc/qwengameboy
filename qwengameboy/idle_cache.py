@@ -13,6 +13,8 @@ from .peripherals import Event
 
 
 def same_state(before, backend):
+    if "numeric_bits" in before:
+        return backend.matches_numeric_state(before)
     if before["model_hash"] != backend.model_hash or before["next_token"] != backend.next_token:
         return False
     for old, new in zip(before["state"], backend.state, strict=True):
@@ -85,7 +87,8 @@ class IdleCache:
             earlier = dict(zip(core.FIELDS, (t % 256 for t in m.commits[-2])))
             if any(previous[r] != earlier[r] for r in (core.PCLO, core.PCHI)):
                 return m.instruction()
-        before = m.backend.snapshot()
+        capture = getattr(m.backend, "capture_numeric_state", m.backend.snapshot)
+        before = capture()
         start, phases, inputs = m.host.cycle, len(m.phase_tokens), len(m.input_trace)
         fields, continuation = m.instruction()
         new_inputs = m.input_trace[inputs:]

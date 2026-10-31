@@ -150,6 +150,31 @@ static int residual(float *x,const Matrix *m,int n,int *safe) {
     return changed==0;
 }
 
+/* Full numeric capture/comparison for fixed-point proofs, with no arithmetic
+   or interpretation of the emitted state. Derived operator caches are excluded. */
+int qgb_numeric_state(Model *m,unsigned char *buffer,size_t bytes,int compare) {
+    size_t required=0;
+    for(int l=0;l<m->layers;l++) {
+        Layer *la=&m->layer[l];
+        required+=((size_t)(2*m->nk+m->nv)*128*la->kernel+(size_t)la->count*16384)*sizeof(float);
+    }
+    if(bytes!=required || (bytes && !buffer))return -1;
+    for(int l=0;l<m->layers;l++) {
+        Layer *la=&m->layer[l];
+        size_t n=(size_t)(2*m->nk+m->nv)*128*la->kernel*sizeof(float);
+        if(compare) {if(memcmp(buffer,la->history,n))return 0;}
+        else memcpy(buffer,la->history,n);
+        buffer+=n;
+        for(int vi=0;vi<la->count;vi++) {
+            n=16384*sizeof(float);
+            if(compare) {if(memcmp(buffer,la->recurrent[la->active[vi]],n))return 0;}
+            else memcpy(buffer,la->recurrent[la->active[vi]],n);
+            buffer+=n;
+        }
+    }
+    return 1;
+}
+
 int qgb_forward(Model *m,int token) {
     uint64_t start=profiling?now_ns():0;
     int h=m->hidden,nk=m->nk,nv=m->nv,qdim=(2*nk+nv)*128;
