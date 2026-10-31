@@ -770,3 +770,54 @@ All private source/replay paths stay outside Git. Five native cases pass in
 6.93 s, including complete captured-byte and signed-zero/NaN-payload checks.
 Eight no-cache/reference/stock-HF idle cases pass in 227.97 s, covering HALT,
 slow/fast timer, joypad, DMA, PPU, self-branch and disk restoration.
+
+
+## Exact gated-delta decay reuse
+
+A small generic arithmetic cache retains the gated-delta decay value only while
+the rounded `a + dt` operand and `A_log` are bit-identical. Its key distinguishes
+signed zero and NaN payloads. Changed operands recompute the original float
+expression; reset/restore rebuild derived caches. Recurrent updates, key/query
+math, coefficients and bf16 boundaries are unchanged. An optional null cache
+executes the original expression and provides the comparison control.
+
+The same full-memory boundary/store programs are screened in two alternating
+pairs, with eight final numeric states/positions/traces matching reference and
+each other. The native kernel is the same in both controls; only its decay-cache
+pointer is disabled for the baseline. Setup/reset/ROM seeding remain separate.
+
+| Program / trial | Uncached wall / process CPU (s) | Cached wall / process CPU (s) |
+|---|---:|---:|
+| Boundary / 0 | 0.835104 / 0.791120 | 0.806981 / 0.778681 |
+| Boundary / 1 | 0.710385 / 0.696423 | 0.632004 / 0.624448 |
+| Store / 0 | 0.262179 / 0.243829 | 0.217862 / 0.208586 |
+| Store / 1 | 0.250126 / 0.240682 | 0.200348 / 0.199033 |
+
+Compile/emission are 8.133810 / 24.333283 s. Executor setup is 3.000222 /
+1.688846 s; those cold/order-sensitive values do not establish a setup gain.
+Each run separately records reset/ROM and seed time in its private receipt,
+SHA-256 `3d20000d4c5e444c4c0607cb8855f3d04905f9aa72cecc1ca68e030987a196ec`.
+
+A distinct active cartridge source repeats the same 128 physical records / 5,238
+forwards in four alternating pairs, with no idle reuse. All eight final numeric,
+host, independent CPU/bus and trace states agree. Two additional instrumented
+passes agree separately.
+
+| Trial | Uncached wall / process CPU (s) | Cached wall / process CPU (s) |
+|---|---:|---:|
+| 0 | 9.025828 / 8.587705 | 7.471016 / 7.310178 |
+| 1 | 10.079030 / 9.175312 | 7.550172 / 7.365931 |
+| 2 | 9.477391 / 8.944225 | 8.875207 / 8.625050 |
+| 3 | 9.802907 / 9.290713 | 9.678510 / 9.209593 |
+
+Mean wall is 9.596289 versus 8.393726 s, process CPU 8.999489 versus 8.127688 s.
+The source load is 0.606945 s, model setup 4.198149 s and restoration outside
+execution is 0.682713–0.980408 s. Separate diagnostics report gated-delta time
+2.200849 versus 1.756473 s; forward totals are 12.107062 versus 10.677339 s.
+These instrumented totals are not the uninstrumented measurements above.
+The private active-source receipt, including diagnostics, has SHA-256
+`5e168c2677ff5246097e01eb43675ef0814f32a4e0beb405be30e736a20834f2`;
+source checkpoint SHA-256 is
+`e93dbb21c0c1d108a48e8a6b2762a87bd9351390af60d11b974e1eec9a9da7ff`.
+All screens overlap functional jobs and qualification. Gains vary substantially;
+no isolated causal speedup, compounded multiplier or gameplay FPS is claimed.

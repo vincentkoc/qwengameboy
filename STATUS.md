@@ -1208,3 +1208,23 @@ atomic replacement. The 86,078-record boot file shrinks from 334,022,312 to
 these are functional measurements, not controlled snapshot speedup claims.
 Their exact pending controller and CPU/peripheral states remain intact, ready
 for continuation. The prior header failure no longer blocks snapshot storage.
+
+The generic gated-delta decay cache is now qualified: eleven native/arithmetic
+cases pass in 9.56 s, ten expanded ISA/stock-HF/phase cases in 750.52 s, and both
+actual full-frame homebrew profiles in 143.84 s. Every frame retains scalar
+CPU/access checks, all 23,040 independent C pixels and coordinate expectations.
+The cache reuses only bit-identical rounded operands, including signed zero and
+NaN payloads; it supplies no guest semantics. Sixteen uninstrumented full-state
+screens and two separate diagnostic runs agree. The original full-memory programs
+and active 128-record source retain separate setup/restoration measurements in
+`docs/PERFORMANCE.md`. Active-source mean wall is 9.596289 versus 8.393726 s;
+process CPU 8.999489 versus 8.127688 s. Concurrent load and variable gains limit
+these to screening results, with no compounded speedup or FPS claim.
+
+Both long continuations have successfully written new-format durable snapshots
+past their former header failure. Uninterrupted initialization has passed 107,390
+checked records / 809,276 T, LCD still off, with no generated frame. The prepared
+button script has passed 212,160 records / 975,432 T and fourteen host frames;
+its complete declared action plan remains pending. These are live checked
+progress observations, not completed boot or full-turn proofs. Existing runs
+retain their already loaded qualified kernel until their next safe continuation.

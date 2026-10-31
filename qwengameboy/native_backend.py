@@ -38,6 +38,10 @@ class Matrix(c.Structure):
     ]
 
 
+class Decay(c.Structure):
+    _fields_ = [(n, c.c_float) for n in ("a", "log", "value")] + [("valid", c.c_int)]
+
+
 class Layer(c.Structure):
     _fields_ = (
         [("maps", Matrix * 8)]
@@ -55,6 +59,7 @@ class Layer(c.Structure):
             ("conv_pending", I),
             ("conv_marked", c.POINTER(c.c_uint8)),
             ("conv_pending_count", c.c_int),
+            ("decay_cache", c.POINTER(Decay)),
         ]
     )
 
@@ -252,7 +257,8 @@ class NativeExecutor(Executor):
             conv_pending[: len(conv_active)] = conv_active
             conv_marked = np.zeros(len(layer["conv"]), np.uint8)
             conv_marked[conv_active] = 1
-            self.references.extend([pointers, active])
+            decays = (Decay * self.nv)()
+            self.references.extend([pointers, active, decays])
             self.convolutions.append(
                 {
                     "active": conv_active,
@@ -278,6 +284,7 @@ class NativeExecutor(Executor):
                 conv_pending.ctypes.data_as(I),
                 conv_marked.ctypes.data_as(c.POINTER(c.c_uint8)),
                 len(conv_active),
+                decays,
             )
         head = matrix(self.head)
         self.head_prefix = prefix_matrix(self.head)

@@ -339,3 +339,53 @@ void products(Matrix *m,Prefix *p,const float *x,float *actual,float *original) 
             sparse.native_prefix[3][1:] = np.nan
         function(ctypes.byref(bound), ctypes.byref(prefix), fp(x), fp(actual), fp(original))
         assert np.array_equal(actual.view(np.uint32), original.view(np.uint32)), step
+
+
+def test_delta_decay_cache_preserves_exceptional_bits_and_operand_changes(tmp_path):
+    from qwengameboy.native_backend import Decay, fp
+
+    source = tmp_path / "decay.c"
+    source.write_text("""#include "tensor_kernel.c"
+void decays(Decay *cache,float *a,float *logs,float *actual,float *expected,int n) {
+    for(int i=0;i<n;i++) {
+        actual[i]=delta_decay(cache,a[i],logs[i]);
+        float soft=fmaxf(a[i],0.0f)+log1pf(expf(-fabsf(a[i])));
+        expected[i]=expf(-expf(logs[i])*soft);
+    }
+}
+""")
+    library = tmp_path / "decay.dylib"
+    subprocess.run(
+        [
+            "cc",
+            "-O3",
+            "-ffp-contract=off",
+            "-shared",
+            "-fPIC",
+            "-I",
+            str(Path(__file__).parents[1] / "qwengameboy"),
+            str(source),
+            "-lm",
+            "-o",
+            str(library),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    function = ctypes.CDLL(str(library)).decays
+    function.argtypes = (
+        [ctypes.POINTER(Decay)] + [ctypes.POINTER(ctypes.c_float)] * 4 + [ctypes.c_int]
+    )
+    edge = np.array(
+        [0, 0x80000000, 0x7F800000, 0xFF800000, 0x7FC01234, 0x7FC05678], np.uint32
+    ).view(np.float32)
+    rng = np.random.default_rng(91471)
+    for a in (*edge, *rng.standard_normal(40).astype(np.float32)):
+        for log in (*edge, np.float32(-100), np.float32(1)):
+            # Exercise hits, independent changes to either operand and returns.
+            aa = np.array([a, a, a, 1, 1, a, a], np.float32)
+            logs = np.array([log, log, 0, 0, log, log, log], np.float32)
+            actual, expected = np.empty(7, np.float32), np.empty(7, np.float32)
+            cache = Decay()
+            function(ctypes.byref(cache), fp(aa), fp(logs), fp(actual), fp(expected), 7)
+            assert np.array_equal(actual.view(np.uint32), expected.view(np.uint32))

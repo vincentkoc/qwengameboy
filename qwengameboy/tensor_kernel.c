@@ -12,6 +12,15 @@ typedef struct {
     int32_t *row_ptr,*row_order,*col_ptr,*col_order;uint8_t *dirty;
     int32_t *dirty_rows;int valid,changed_rows;
 } Matrix;
+typedef struct {float a,log,value;int valid;} Decay;
+static float delta_decay(Decay *cache,float a,float log) {
+    if(cache && cache->valid && !memcmp(&cache->a,&a,4) && !memcmp(&cache->log,&log,4))
+        return cache->value;
+    float soft=fmaxf(a,0.0f)+log1pf(expf(-fabsf(a)));
+    float value=expf(-expf(log)*soft);
+    if(cache){cache->a=a;cache->log=log;cache->value=value;cache->valid=1;}
+    return value;
+}
 typedef struct {
     Matrix maps[8];
     float *norm1, *norm2, *conv, *a_log, *dt, *gated_norm, *history;
@@ -21,6 +30,7 @@ typedef struct {
     int *conv_active;int conv_count;
     float *conv_cached;uint8_t *conv_valid;
     int32_t *conv_pending;uint8_t *conv_marked;int conv_pending_count;
+    Decay *decay_cache;
 } Layer;
 typedef struct {
     int32_t *parents,*cols;double *values,*sums;int32_t *leaves;int count;
@@ -243,8 +253,7 @@ int qgb_forward(Model *m,int token) {
             float *keys=qkv+nk*128+kh*128,*query=qkv+kh*128;
             float *values=qkv+2*nk*128+v*128,*state=la->recurrent[v];
             float a=aa[v]+la->dt[v];
-            float soft=fmaxf(a,0.0f)+log1pf(expf(-fabsf(a)));
-            float decay=expf(-expf(la->a_log[v])*soft);
+            float decay=delta_decay(la->decay_cache?&la->decay_cache[v]:NULL,a,la->a_log[v]);
             if(decay!=1.0f)for(int i=0;i<16384;i++)state[i]*=decay;
             int kn=0,qn=0,row=0;for(int j=0;j<128;j++) {
                 if(keys[j]!=0){kn++;row=j;} if(query[j]!=0)qn++;
