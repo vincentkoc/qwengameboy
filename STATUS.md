@@ -319,3 +319,17 @@ The complete checked boundary is retained privately; a bounded post-disable
 segment now continues with the new kernel. No commercial title, battle or frame
 claim. ROM data is available; remaining gates concern execution and preparation,
 not missing ROM input.
+
+## Prepared-start RAM loading
+The compiler now serializes declarative RAM slot coordinates without changing
+its numeric coefficients. Optional paired initial RAM images populate every
+ordinary/banked recurrent read replica before the first token. This avoids
+replaying per-byte seed tokens; production CPU reads still execute in weights.
+Checkpoint-reloaded direct initialization matches explicit seed-token states
+bit for bit across ordinary RAM and all four cartridge banks. An actual guest
+loads those banks, and image-provided IF/IE trigger a compiled interrupt.
+Capacity/old-layout errors reject without state mutation. RAM-image/checkpoint/
+Machine regression: 11 tests, 21.85 s; final image/IRQ cases: two tests, 6.90 s.
+`docs/RAM_IMAGES.md` distinguishes initial conditions from complete execution
+snapshots. Genuine commercial battle preparation and qualified peripheral-state
+import remain unfinished; no prepared battle or save-restore claim follows.

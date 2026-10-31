@@ -22,6 +22,8 @@ class Machine:
         memory=None,
         backend=None,
         timing="boundary",
+        ram_image=None,
+        eram_image=None,
     ):
         if timing not in ("boundary", "mcycle", "reads"):
             raise ValueError("invalid bus timing")
@@ -49,7 +51,16 @@ class Machine:
             for r in (k.ROMBANK, k.RAMBANK, k.RAMENABLE)
         }
         self.program = bytes(program)
-        self.eram = bytearray(32768)
+        if ram_image is not None or eram_image is not None:
+            if (
+                ram_image is None
+                or eram_image is None
+                or len(ram_image) != 65536
+                or len(eram_image) != 32768
+            ):
+                raise ValueError("paired 64 KiB / 32 KiB initial RAM images required")
+            self.host.mirror[:] = ram_image
+        self.eram = bytearray(eram_image) if eram_image is not None else bytearray(32768)
         self.host.mirror[: min(len(program), 32768)] = program[:32768]
         for address, value in (memory or {}).items():
             physical = address - 0x2000 if 0xE000 <= address < 0xFE00 else address
@@ -61,6 +72,13 @@ class Machine:
             self.host.mirror[address] = (initial or {}).get(field, self.host.mirror[address])
         self.sync_mapper(self.mapper_fields, [])
         self.host.initialize_io()
+        if ram_image is not None:
+            from .ram import initialize as initialize_ram
+
+            initialize_ram(self.backend, compiled, self.host.mirror, self.eram)
+            initial = dict(initial or {})
+            for field, address in ((k.IF, 0xFF0F), (k.IE, 0xFFFF)):
+                initial.setdefault(field, self.host.mirror[address])
         if compiled.tables and compiled.tables["rom_size"]:
             initialize(self.backend, compiled, program)
             prompt = k.seed(b"", initial, memory)

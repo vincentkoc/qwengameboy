@@ -115,8 +115,11 @@ def emit(compiled):
     check_bf16("final norm", norm)
     weights["model.norm.weight"], weights["lm_head.weight"] = norm, head
     from .rom import locations
+    from .ram import locations as ram_locations
 
     machine = dict(compiled.tables or {})
     machine["rom_locations"] = locations(compiled)
+    machine["ram_locations"] = ram_locations(compiled)
     machine.pop("rom_heads", None)
+    machine.pop("ram_heads", None)
     return TensorCircuit(weights, tc, layout, graph.n_layers(), machine)

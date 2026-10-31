@@ -148,6 +148,7 @@ def compile_core(
     from . import rom as packed_rom
 
     tables = {}
+    ram_heads = []
     family_bits = 6
     g = Logic(Target(key_heads=16, value_heads=32 if rom_size else 16, intermediate=3584))
     one = g.one
@@ -343,6 +344,8 @@ def compile_core(
                 {i + 2: b for i, b in enumerate(val)},
                 one,
             )
+            if kind != "rom":
+                ram_heads.append((len(g.nodes) - 1, base, kind))
             output = [a + b for a, b in zip(output, data)]
         if mapper == "mbc3":
             cartridge = eq(bits[13:16], 5, name + ".eram")
@@ -1116,6 +1119,7 @@ def compile_core(
         family_bits=family_bits,
         tables={
             "rom_heads": tables,
+            "ram_heads": ram_heads,
             "rom_size": rom_size,
             "mapper": mapper,
             "pages": pages,
