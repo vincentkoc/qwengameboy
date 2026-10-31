@@ -18,6 +18,7 @@ def test_native_actual_tensors_match_numpy_tokens_and_cache():
         assert native.forward(token) == numpy.forward(token)
     profile = native.profile_stop()
     assert profile["forward_calls"] == len(prompt) + 251
+    assert profile["norm_reductions"] > 0 and profile["norm_cache_hits"] > 0
     assert 0 < profile["convolution_seconds"] < profile["forward_seconds"]
     assert sum(m["calls"] for m in profile["matrices"]) > 0
     assert 0 < profile["convolution_cache_hits"] < profile["convolution_windows"]
@@ -89,3 +90,24 @@ def test_in_place_numeric_replay_invalidates_derived_caches_without_losing_profi
     profile = replay.profile_stop()
     assert profile["forward_calls"] == len(prompt) + 31 + 16
     assert next(m for m in profile["matrices"] if m["name"] == "head")["calls"] == len(prompt) + 39
+
+
+def test_residual_norm_reuse_matches_numpy_with_unrounded_embeddings():
+    weights = emit(compile_spike())
+    numpy, native = Executor(weights), NativeExecutor(weights)
+    for executor in (numpy, native):
+        # First residual rounding can change input bits even with zero delta.
+        # Signed zero also participates in exact input-change detection.
+        embedding = executor.embedding
+        used = embedding != 0
+        embedding[used] = np.nextafter(embedding[used], np.float32(np.inf))
+        embedding[:, -1] = -0.0
+    for token in seed_tokens(HOME_BREW)[:8]:
+        assert native.forward(token) == numpy.forward(token)
+        for a, b in zip(numpy.state, native.state, strict=True):
+            assert np.array_equal(a["history"].view(np.uint32), b["history"].view(np.uint32))
+            for head in a["recurrent"]:
+                assert np.array_equal(
+                    a["recurrent"][head].view(np.uint32),
+                    b["recurrent"][head].view(np.uint32),
+                )

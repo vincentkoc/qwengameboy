@@ -425,3 +425,42 @@ pairs. The physical controls vary substantially from the preceding unfiltered
 measurement, despite unchanged physical tensor arithmetic. These are raw wall
 times with uncontrolled host load, not an isolated causal speedup or gameplay
 FPS result. Runtime source hashes now accompany the measurement source hash.
+
+
+## Fused residual/RMS reuse
+
+The preceding RMS candidates copied or rescanned complete inputs and were
+rejected. This candidate detects input changes inside the residual update that
+already executes. It retains an RMS inverse only while every input bit remains
+identical, including signed zero and first-residual rounding. A changed input
+uses the original full reduction tree; learned weights and selected outputs are
+reapplied. The scalar lives only within one physical token forward.
+
+Four alternating pairs compare the published `b4a2e6b` C kernel with this
+candidate on both original full-memory programs. Complete final numeric state,
+position, instruction counts and CPU traces agree. No inference or reference
+advancement overlaps timing. Mean costs follow; CPU time excludes descheduling,
+and both CPU and wall setup/seed costs remain in the private report.
+
+| Program / kernel | ROM reset wall s | Seed wall s | Steady wall s | Steady CPU s |
+|---|---:|---:|---:|---:|
+| boundary17 / published | 0.599913 | 0.026719 | 1.506263 | 1.452355 |
+| boundary17 / fused residual | 0.662528 | 0.028018 | 1.400397 | 1.334971 |
+| store5 / published | 0.584029 | 0.025868 | 0.430535 | 0.416846 |
+| store5 / fused residual | 0.680676 | 0.025801 | 0.391979 | 0.381310 |
+
+Mean steady CPU improvement is 1.088x for the 17-record boundary program and
+1.093x for the five-record store program. Mean wall improvement is 1.076x /
+1.098x. One boundary pair has a small regression; the other three improve. All
+four store pairs improve. These are bounded kernel measurements, not FPS.
+Circuit compilation takes 7.091408 s, emission 22.468498 s, and executor setup
+1.397832 / 1.312998 s, separate from the measured program execution.
+
+Separate instrumented passes report 34,652 actual RMS reductions / 135,088
+reused scalars for 492 boundary forwards and 9,659 / 40,021 for 144 store
+forwards. Profiling timings are excluded from the uninstrumented pairs. The
+benchmark now reports process CPU time alongside wall time for reset, seed and
+steady execution. Four native/NumPy tests pass in 6.74 s. Eight expanded tests
+pass in 486.12 s: arithmetic edges, two separate stock-HF checks, all base/CB
+opcode paths and both actual full-frame homebrew profiles against the unchanged
+independent C renderer. The candidate is retained as the maintained kernel.

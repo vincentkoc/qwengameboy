@@ -16,7 +16,9 @@ void norms(const float *x,const float *w,float *selected,float *original,
     Matrix consumers[2]={{0},{0}};
     consumers[0].used=used;consumers[0].nused=count;
     consumers[1].used=used;consumers[1].nused=count;
-    norm(x,w,selected,n,1e-6f,scratch,consumers,2);
+    float inverse=0;int valid=0;
+    norm(x,w,selected,n,1e-6f,scratch,consumers,2,&inverse,&valid);
+    norm(x,w,selected,n,1e-6f,scratch,consumers,2,&inverse,&valid);
     for(int i=0;i<n;i++)scratch[i]=x[i]*x[i];
     float inv=1.0f/sqrtf(sum(scratch,n)/(float)n+1e-6f);
     for(int i=0;i<n;i++)original[i]=bf((x[i]*inv)*(1.0f+w[i]));

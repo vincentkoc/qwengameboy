@@ -280,7 +280,7 @@ class NativeExecutor(Executor):
         self.lib.qgb_profile(1)
 
     def profile_stop(self):
-        totals = (c.c_uint64 * 7)()
+        totals = (c.c_uint64 * 9)()
         self.lib.qgb_profile_totals(totals)
         self.lib.qgb_profile(0)
         matrices = []
@@ -303,6 +303,8 @@ class NativeExecutor(Executor):
             "forward_calls": totals[0],
             "forward_seconds": totals[1] / 1e9,
             "norm_seconds": totals[2] / 1e9,
+            "norm_reductions": totals[7],
+            "norm_cache_hits": totals[8],
             "convolution_seconds": totals[3] / 1e9,
             "gated_delta_seconds": totals[4] / 1e9,
             "convolution_windows": totals[5],

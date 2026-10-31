@@ -31,13 +31,13 @@ typedef struct {
 } Model;
 
 static int profiling;
-static uint64_t forward_ns, forward_calls, norm_ns, conv_ns, gdn_ns, conv_calls, conv_hits;
+static uint64_t forward_ns, forward_calls, norm_ns, conv_ns, gdn_ns, conv_calls, conv_hits, norm_reductions, norm_hits;
 static uint64_t now_ns(void) {
     struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t);
     return (uint64_t)t.tv_sec*1000000000ULL+t.tv_nsec;
 }
-void qgb_profile(int enabled) { profiling=enabled; forward_ns=forward_calls=norm_ns=conv_ns=gdn_ns=conv_calls=conv_hits=0; }
-void qgb_profile_totals(uint64_t *out) { out[0]=forward_calls;out[1]=forward_ns;out[2]=norm_ns;out[3]=conv_ns;out[4]=gdn_ns;out[5]=conv_calls;out[6]=conv_hits; }
+void qgb_profile(int enabled) { profiling=enabled; forward_ns=forward_calls=norm_ns=conv_ns=gdn_ns=conv_calls=conv_hits=norm_reductions=norm_hits=0; }
+void qgb_profile_totals(uint64_t *out) { out[0]=forward_calls;out[1]=forward_ns;out[2]=norm_ns;out[3]=conv_ns;out[4]=gdn_ns;out[5]=conv_calls;out[6]=conv_hits;out[7]=norm_reductions;out[8]=norm_hits; }
 
 static float bf(float x) {
     uint32_t u; memcpy(&u, &x, 4);
@@ -88,9 +88,13 @@ static void mat(Matrix *m, const float *x, float *y, double *scratch) {
     if(profiling)m->profile[3]+=now_ns()-start;
 }
 static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch,
-                 const Matrix *consumers,int count) {
-    for(int i=0;i<n;i++)scratch[i]=x[i]*x[i];
-    float inv=1.0f/sqrtf(sum(scratch,n)/(float)n+eps);
+                 const Matrix *consumers,int count,float *inverse,int *valid) {
+    if(!*valid) {
+        for(int i=0;i<n;i++)scratch[i]=x[i]*x[i];
+        *inverse=1.0f/sqrtf(sum(scratch,n)/(float)n+eps);*valid=1;
+        if(profiling)norm_reductions++;
+    } else if(profiling)norm_hits++;
+    float inv=*inverse;
     /* Every input participates in the unchanged reduction. Only columns
        consumed by the next sparse projections need an output value. */
     int used=0;for(int m=0;m<count;m++)used+=consumers[m].nused;
@@ -99,6 +103,18 @@ static void norm(const float *x,const float *w,float *y,int n,float eps,float *s
     } else for(int m=0;m<count;m++)for(int j=0;j<consumers[m].nused;j++) {
         int i=consumers[m].used[j];y[i]=bf((x[i]*inv)*(1.0f+w[i]));
     }
+}
+
+/* Fuse exact input-change detection with the existing residual update. No
+   cached input copy, extra scan, or changed reduction order is needed. */
+static int residual(float *x,const float *delta,int n) {
+    uint32_t changed=0;
+    for(int i=0;i<n;i++) {
+        uint32_t before,after;memcpy(&before,&x[i],4);
+        float value=bf(x[i]+delta[i]);memcpy(&after,&value,4);
+        changed|=before^after;x[i]=value;
+    }
+    return changed==0;
 }
 
 int qgb_forward(Model *m,int token) {
@@ -115,10 +131,11 @@ int qgb_forward(Model *m,int token) {
     float *out=z+nv*128,*aa=out+nv*128,*beta=aa+nv,*tmp=beta+nv;
     float *gate=tmp+max,*up=gate+max,*result=up+max;
     memcpy(x,m->embedding+(size_t)token*h,h*sizeof(float));
+    float inverse=0;int norm_valid=0;
     for(int l=0;l<m->layers;l++) {
         Layer *la=&m->layer[l];
         uint64_t stage=profiling?now_ns():0;
-        norm(x,la->norm1,y,h,m->eps,tmp,la->maps,4);
+        norm(x,la->norm1,y,h,m->eps,tmp,la->maps,4,&inverse,&norm_valid);
         if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[0],y,qkv,scratch);
         if(profiling)stage=now_ns();
@@ -200,9 +217,9 @@ int qgb_forward(Model *m,int token) {
         }
         if(profiling)gdn_ns+=now_ns()-stage;
         mat(&la->maps[4],out,delta,scratch);
-        for(int i=0;i<h;i++)x[i]=bf(x[i]+delta[i]);
+        norm_valid&=residual(x,delta,h);
         if(profiling)stage=now_ns();
-        norm(x,la->norm2,y,h,m->eps,tmp,la->maps+5,2);
+        norm(x,la->norm2,y,h,m->eps,tmp,la->maps+5,2,&inverse,&norm_valid);
         if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[5],y,gate,scratch);mat(&la->maps[6],y,up,scratch);
         for(int j=0;j<la->maps[7].nused;j++) {
@@ -210,9 +227,9 @@ int qgb_forward(Model *m,int token) {
             gate[i]=bf(bf(gate[i]==0.0f?gate[i]:silu(gate[i]))*up[i]);
         }
         mat(&la->maps[7],gate,delta,scratch);
-        for(int i=0;i<h;i++)x[i]=bf(x[i]+delta[i]);
+        norm_valid&=residual(x,delta,h);
     }
-    norm(x,m->norm,y,h,m->eps,tmp,&m->head,1);mat(&m->head,y,result,scratch);
+    norm(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid);mat(&m->head,y,result,scratch);
     int best=0;float runner=-INFINITY;
     for(int i=0;i<m->vocab;i++) {
         if(!isfinite(result[i])){best=-1;break;}

@@ -23,16 +23,21 @@ def workloads():
 
 def measure(executor, compiled, data, *, profile=False):
     start = time.perf_counter()
+    cpu_start = time.process_time()
     executor.reset()
     rom.initialize(executor, compiled, data)
     reset_rom = time.perf_counter() - start
+    reset_cpu = time.process_time() - cpu_start
     start = time.perf_counter()
+    cpu_start = time.process_time()
     for t in core.seed(b""):
         executor.forward(t)
     seed_seconds = time.perf_counter() - start
+    seed_cpu = time.process_time() - cpu_start
     if profile:
         executor.profile_start()
     start = time.perf_counter()
+    cpu_start = time.process_time()
     tokens = []
     for _ in range(2000):
         t = executor.next_token
@@ -43,13 +48,17 @@ def measure(executor, compiled, data, *, profile=False):
     else:
         raise AssertionError("benchmark budget exceeded")
     seconds = time.perf_counter() - start
+    cpu_seconds = time.process_time() - cpu_start
     profile_result = executor.profile_stop() if profile else None
     reference = oracle(data, mapper="mbc3")
     count = compare(tokens, reference)
     report = {
         "reset_rom_seconds": reset_rom,
+        "reset_rom_cpu_seconds": reset_cpu,
         "seed_seconds": seed_seconds,
+        "seed_cpu_seconds": seed_cpu,
         "steady_seconds": seconds,
+        "steady_cpu_seconds": cpu_seconds,
         "instructions": count,
         "tokens": len(tokens),
         "t_cycles": reference.cycles,

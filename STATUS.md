@@ -784,3 +784,23 @@ qualifications, reusing five records / 198 forwards. Cached wall times are
 vary substantially from the preceding pair, so these raw measurements do not
 isolate a causal game-runtime speedup. The earlier negative timing remains
 recorded; every T and full physical closure are still required.
+
+
+## Fused residual/RMS qualification
+The generic C kernel now retains the normalization inverse only when the
+existing residual update leaves every input bit unchanged. It adds no input
+copy or second scan, preserves the full reduction tree on change, and recomputes
+weighted outputs on every normalization. Four native/NumPy checks pass in
+6.74 s, including unrounded embeddings, signed zero and numeric-state restore.
+Four alternating pairs on both original full-memory programs match complete
+model state and traces. Mean steady CPU improvements are 1.088x / 1.093x;
+setup, seed and wall costs are separate in `docs/PERFORMANCE.md`. This is a
+maintained optimization after eight expanded tests pass in 486.12 s: arithmetic
+edges, separate stock-HF CPU and write/IRQ checks, every base/CB opcode path and
+both actual full-frame homebrew profiles against the independent C renderer.
+No gameplay FPS is inferred.
+
+Private ordinary-input reference preparation has legitimately completed Oak's
+parcel/Pokédex cutscene, purchased one Poké Ball and restored the evolved party
+at a Pokémon Center. This advances trade preparation only; no emitted trade or
+new compiled boot/title proof follows from those reference-only inputs.
