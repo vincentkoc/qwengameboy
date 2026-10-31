@@ -668,3 +668,66 @@ benefit is established, so the candidate and candidate-only test changes are
 removed without extending qualification. The original entry point and qualified
 cache-view kernel remain maintained. The ongoing commercial CPU/frame proofs
 retain the qualified kernel.
+
+An incremental RMS reduction tree also passes eight native/arithmetic cases
+(10.04 s) and a direct 14-size sum/output-bit fixture (1.20 s), including
+nonfinite values and unchanged queries. Eight original-program screening
+states/traces and six active-cartridge states/traces agree. It reduces RMS
+work but both active-cartridge process-CPU pairs regress: baseline
+10.099477 / 9.441006 s versus 10.320554 / 10.803440 s for the same 128 records.
+Its per-change bookkeeping does not establish a useful overall improvement.
+The candidate and candidate-only test are removed. These overlapping functional
+screenings are not isolated performance comparisons.
+
+## Exact output-projection prefix sharing
+
+Stable COO row order exposes identical double-addition prefixes. A generic
+coefficient trie evaluates each identical prefix once, with the original term
+order, zero-input handling and final bf16 rounding. It neither approximates
+logits nor uses guest meanings. The full phased output matrix has 172,032
+coefficient terms in 12,288 nonempty rows; the trie uses 24,590 non-root nodes.
+Empty rows remain +0. A coefficient-count threshold keeps the ordinary sparse
+operator for projections with insufficient sharing. Derived sums rebuild on
+reset/restore and invalidate with other projection caches on numeric replay.
+
+Two alternating screening pairs use both unchanged original 1 MiB programs.
+All eight complete numeric states, positions, CPU traces and counts agree.
+Compilation/emission take 9.399626 / 26.537418 s, and executor setup takes
+1.484130 / 1.312378 s; reset/ROM initialization and seeding are also separate
+in the private report. Both C variants use the same Python setup, including
+trie construction; the published C ignores the added optional pointer.
+
+| Program / kernel | Steady wall s, two runs | Steady process CPU s, two runs |
+|---|---|---|
+| boundary17 / published | 0.806255 / 0.820765 | 0.778272 / 0.779787 |
+| boundary17 / prefix | 0.601959 / 0.901621 | 0.598839 / 0.789723 |
+| store5 / published | 0.255027 / 0.224945 | 0.239886 / 0.218508 |
+| store5 / prefix | 0.218804 / 0.213954 | 0.213826 / 0.201051 |
+
+One boundary pair regresses. Separate uninstrumented active-cartridge pairs
+execute the same 128 records / 5,238 forwards from an existing checked
+full-memory state. All six final numeric/host states and CPU/input/phase
+transcripts agree, including two separate instrumented passes.
+
+| Kernel | Active interval wall s, two runs | Process CPU s, two runs |
+|---|---|---|
+| published | 12.645581 / 12.508037 | 12.009578 / 11.654913 |
+| prefix | 10.322627 / 9.328384 | 9.848590 / 9.136465 |
+
+Load/setup costs are separate: weights load 1.199767 s, machine setup
+2.304023 / 2.225969 s, with each source restore measured outside execution.
+The separate instrumented output projection falls from 2.128552 to 0.315865 s;
+this component measurement is not a whole-runtime speedup. Uninterrupted boot,
+scripted battle, reference preparation and qualification overlap these
+screenings. They are not an isolated causal speedup or gameplay FPS claim.
+
+The prefix operator is retained after qualification: eight native/arithmetic
+checks pass in 10.45 s, and its new direct COO-prefix edge fixture passes in
+1.30 s. Six further checks pass in 498.42 s: all 512 base/CB decode paths,
+stock-HF execution, both stock-HF staged-read cases and both write/load/early-IRQ
+profiles. Both actual full-frame homebrew profiles pass in 138.78 s, including
+every scalar CPU/access comparison, all 23,040 independent C pixels and the
+unchanged coordinate formula. No coefficient or authoritative-state format
+changes are needed. The active boot and battle processes finish their current
+budgets under the preceding kernel; later continuations can use this qualified
+operator without replacing their current execution route.

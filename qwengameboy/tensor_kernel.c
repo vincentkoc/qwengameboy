@@ -23,11 +23,15 @@ typedef struct {
     int32_t *conv_pending;uint8_t *conv_marked;int conv_pending_count;
 } Layer;
 typedef struct {
+    int32_t *parents,*cols;double *values,*sums;int32_t *leaves;int count;
+} Prefix;
+typedef struct {
     int hidden, nk, nv, layers, vocab;
     float eps;
     float *embedding, *norm;
     Matrix head;
     Layer *layer;
+    Prefix *head_prefix;
 } Model;
 
 static int profiling;
@@ -85,6 +89,26 @@ static void mat(Matrix *m, const float *x, float *y, double *scratch) {
         m->cached[row]=bf((float)value);m->dirty[row]=0;
     }
     m->valid=1;if(y)memcpy(y,m->cached,m->height*sizeof(float));
+    if(profiling)m->profile[3]+=now_ns()-start;
+}
+/* A shared prefix repeats exactly the same double additions as each COO row.
+   Parent indices precede children; neither terms nor rounding are reordered. */
+static void prefix_mat(Matrix *m,Prefix *p,const float *x) {
+    uint64_t start=profiling?now_ns():0;
+    int changed=0;
+    for(int i=0;i<m->nused;i++)if(!m->valid || memcmp(&m->previous[i],&x[m->used[i]],4)) {
+        changed++;m->previous[i]=x[m->used[i]];
+    }
+    if(profiling){m->profile[0]++;m->profile[2]+=changed;if(!changed)m->profile[1]++;}
+    if(changed || !m->valid) {
+        for(int i=1;i<p->count;i++) {
+            double value=p->sums[p->parents[i]];
+            if(x[p->cols[i]]!=0.0f)value+=p->values[i]*(double)x[p->cols[i]];
+            p->sums[i]=value;
+        }
+        for(int i=0;i<m->height;i++)m->cached[i]=bf((float)p->sums[p->leaves[i]]);
+    }
+    m->valid=1;
     if(profiling)m->profile[3]+=now_ns()-start;
 }
 static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch,
@@ -240,7 +264,10 @@ int qgb_forward(Model *m,int token) {
         mat(&la->maps[7],gate,NULL,scratch);
         norm_valid&=residual(x,&la->maps[7],h,&residual_safe);
     }
-    norm(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid);mat(&m->head,y,result,scratch);
+    norm(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid);
+    if(m->head_prefix)prefix_mat(&m->head,m->head_prefix,y);
+    else mat(&m->head,y,NULL,scratch);
+    result=m->head.cached;
     int best=0;float runner=-INFINITY;
     for(int i=0;i<m->vocab;i++) {
         if(!isfinite(result[i])){best=-1;break;}

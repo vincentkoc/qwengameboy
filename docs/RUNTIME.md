@@ -95,9 +95,11 @@ implemented. These limits prevent a complete hardware-compatibility claim.
 ## Current demonstration wording
 
 “QwenGameBoy compiles the SM83 directly into Qwen3.5-compatible weights. Actual
-emitted tensors execute homebrew, banked recurrent memory and a two-instance
-serial test, with independent trace checks. Rendering and peripheral timing are
-currently host-side. Pokémon and pretrained language-model play are future gates.”
+emitted tensors execute homebrew, banked recurrent memory, serial tests and
+bounded reference-prepared Pokémon intervals, with independent trace checks.
+Rendering and peripheral timing are host-side. A separate pretrained Qwen issues
+buttons from text observations. Continuous cartridge boot, full battles and
+authentic trade remain unverified.”
 
 This is a private project description, not a public posting instruction.
 
@@ -113,3 +115,19 @@ The text-only pretrained controller bridge is documented in `PLAYER.md`.
 The optional [compiled data-read phases](READ_TIMING.md) advance timer/PPU/DMA
 before the actual in-model load. Legacy boundary and final-write timing remain
 available; the current read/fetch and write-permission limits are explicit there.
+
+## Exact shared projection prefixes
+
+The native output projection may share identical addition prefixes across its
+rows. Setup builds a coefficient trie in stable COO row order. Every node
+performs the same double multiplication/addition as the original row; bf16
+rounding still occurs only at the final row value. Empty rows retain +0.
+Selection depends only on coefficient sharing, with ordinary sparse evaluation
+retained when fewer than one quarter of terms would be eliminated. No guest
+instruction, address or token meaning selects this arithmetic path.
+
+Prefix sums are derived operator caches. Reset/restore rebuild them, and
+in-place numeric replay invalidates the projection before its next use.
+Authoritative convolution/recurrent snapshots and emitted coefficients retain
+their existing format. Measurements and qualification are in
+[the performance report](PERFORMANCE.md).

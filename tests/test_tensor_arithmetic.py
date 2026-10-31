@@ -264,3 +264,78 @@ void products(Matrix *m,const float *x,float *incremental,float *original) {
         function(ctypes.byref(bound), fp(x), fp(incremental), fp(original))
         assert np.array_equal(incremental.view(np.uint32), original.view(np.uint32)), step
     assert bound.valid and not np.any(sparse.native_cache[-2])
+
+
+def test_shared_prefix_projection_preserves_original_coo_sum_bits(tmp_path):
+    from types import SimpleNamespace
+
+    from qwengameboy.native_backend import Matrix, Prefix, fp, matrix, prefix_matrix
+
+    source = tmp_path / "prefix.c"
+    source.write_text("""#include "tensor_kernel.c"
+void products(Matrix *m,Prefix *p,const float *x,float *actual,float *original) {
+    double *s=calloc(m->height,sizeof(double));
+    prefix_mat(m,p,x);memcpy(actual,m->cached,m->height*sizeof(float));
+    for(int i=0;i<m->n;i++)if(x[m->cols[i]]!=0.0f)
+        s[m->rows[i]]+=m->values[i]*(double)x[m->cols[i]];
+    for(int i=0;i<m->height;i++)original[i]=bf((float)s[i]);
+    free(s);
+}
+""")
+    library = tmp_path / "prefix.dylib"
+    subprocess.run(
+        [
+            "cc",
+            "-O3",
+            "-ffp-contract=off",
+            "-shared",
+            "-fPIC",
+            "-I",
+            str(Path(__file__).parents[1] / "qwengameboy"),
+            str(source),
+            "-lm",
+            "-o",
+            str(library),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    function = ctypes.CDLL(str(library)).products
+    pointer = ctypes.POINTER(ctypes.c_float)
+    function.argtypes = [ctypes.POINTER(Matrix), ctypes.POINTER(Prefix), pointer, pointer, pointer]
+    # Interleaved COO rows retain a cancellation-sensitive prefix, repeated
+    # columns and distinct tails. The final row has no coefficients.
+    terms = [(1, 1e20), (2, 1.0), (1, -1e20), (3, -0.0), (4, 0.5)]
+    rows, cols, values = [], [], []
+    for column, weight in terms:
+        for row in range(16):
+            rows.append(row)
+            cols.append(column)
+            values.append(weight)
+    for row in range(16):
+        rows.append(row)
+        cols.append(5 + row % 3)
+        values.append(row / 16 - 0.5)
+    sparse = SimpleNamespace(
+        rows=np.array(rows, np.int32),
+        cols=np.array(cols, np.int32),
+        values=np.array(values, np.float64),
+        shape=(17, 9),
+    )
+    bound = matrix(sparse)
+    prefix = prefix_matrix(sparse)
+    assert prefix.count == 22 and prefix.count < bound.n
+    x = np.full(9, np.nan, np.float32)
+    actual, original = np.empty(17, np.float32), np.empty(17, np.float32)
+    edges = np.array([0, -0.0, np.inf, -np.inf, np.nan, 1, -2, 1e-30], np.float32)
+    rng = np.random.default_rng(831740)
+    for step in range(180):
+        if step % 17 == 1:
+            x[:] = 1
+        elif step % 5:
+            x[int(rng.integers(0, 9))] = rng.choice(edges)
+        if step == 79:
+            bound.valid = 0  # Numeric replay/restore discards derived head sums.
+            sparse.native_prefix[3][1:] = np.nan
+        function(ctypes.byref(bound), ctypes.byref(prefix), fp(x), fp(actual), fp(original))
+        assert np.array_equal(actual.view(np.uint32), original.view(np.uint32)), step

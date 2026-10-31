@@ -1129,3 +1129,25 @@ the periodic policy supplies no benefit here. The first physical pass spends
 2.215336 s convolution and 3.498268 s gated delta. Its output projection alone
 takes 3.767048 s. These are instrumented diagnostics concurrent with functional
 runs, not an isolated speed comparison or gameplay throughput claim.
+
+The next maintained native increment shares exact output-projection addition
+prefixes. The full phased matrix's 172,032 coefficient terms become 24,590
+shared non-root nodes without reordering a row's arithmetic or changing bf16
+rounding. Original full-memory and active-cartridge screening states/traces
+agree. The two active 128-record process-CPU pairs measure baseline
+12.009578 / 11.654913 s versus prefix 9.848590 / 9.136465 s; these overlap
+functional work and are not an isolated performance claim. Setup, source
+restoration, original-program results and negative RMS experiments are recorded
+separately in `docs/PERFORMANCE.md`.
+
+Seventeen focused qualification cases pass: nine native/arithmetic checks,
+six ISA/stock-HF checks and both actual full-frame homebrew profiles. The
+full-frame cases retain all scalar CPU/access and independent C-pixel checks.
+Existing long-running boot/battle budgets retain their already loaded kernel;
+the qualified prefix operator is available for subsequent continuations.
+
+Reference-only trade preparation has now caught an Abra through ordinary
+unmodified gameplay and healed both party members. Its captured level is 10;
+Kadabra training, authentic link trade and Alakazam remain pending. No compiled
+capture claim or game-state edit is involved. Private source/replay receipts
+remain outside Git.

@@ -59,6 +59,17 @@ class Layer(c.Structure):
     )
 
 
+class Prefix(c.Structure):
+    _fields_ = [
+        ("parents", I),
+        ("cols", I),
+        ("values", D),
+        ("sums", D),
+        ("leaves", I),
+        ("count", c.c_int),
+    ]
+
+
 class Model(c.Structure):
     _fields_ = [(n, c.c_int) for n in ("hidden", "nk", "nv", "layers", "vocab")] + [
         ("eps", c.c_float),
@@ -66,6 +77,7 @@ class Model(c.Structure):
         ("norm", P),
         ("head", Matrix),
         ("layer", c.POINTER(Layer)),
+        ("head_prefix", c.POINTER(Prefix)),
     ]
 
 
@@ -166,6 +178,43 @@ def convolution_support(layer, state):
     ).astype(np.int32)
 
 
+def prefix_matrix(m):
+    """Share only identical left-to-right coefficient-addition prefixes."""
+    parents, cols, values = [0], [0], [0.0]
+    leaves = np.zeros(m.shape[0], np.int32)
+    edges = {}
+    previous = None
+    parent = 0
+    for at in m.native_cache[5]:  # Stable row order preserves every original sum.
+        row = int(m.rows[at])
+        if row != previous:
+            parent, previous = 0, row
+        key = parent, int(m.cols[at]), m.values[at].tobytes()
+        node = edges.get(key)
+        if node is None:
+            node = edges[key] = len(parents)
+            parents.append(parent)
+            cols.append(key[1])
+            values.append(m.values[at])
+        parent = leaves[row] = node
+    arrays = (
+        np.array(parents, np.int32),
+        np.array(cols, np.int32),
+        np.array(values, np.float64),
+        np.zeros(len(parents), np.float64),
+        leaves,
+    )
+    m.native_prefix = arrays
+    return Prefix(
+        arrays[0].ctypes.data_as(I),
+        arrays[1].ctypes.data_as(I),
+        arrays[2].ctypes.data_as(D),
+        arrays[3].ctypes.data_as(D),
+        arrays[4].ctypes.data_as(I),
+        len(parents),
+    )
+
+
 class NativeExecutor(Executor):
     def __init__(self, weights):
         self.lib = library()
@@ -228,6 +277,8 @@ class NativeExecutor(Executor):
                 conv_marked.ctypes.data_as(c.POINTER(c.c_uint8)),
                 len(conv_active),
             )
+        head = matrix(self.head)
+        self.head_prefix = prefix_matrix(self.head)
         self.model = Model(
             self.embedding.shape[1],
             self.nk,
@@ -237,8 +288,9 @@ class NativeExecutor(Executor):
             self.eps,
             fp(self.embedding),
             fp(self.norm),
-            matrix(self.head),
+            head,
             self.c_layers,
+            c.pointer(self.head_prefix) if self.head_prefix.count * 4 < head.n * 3 else None,
         )
 
     def reset(self):
