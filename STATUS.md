@@ -14,8 +14,9 @@ Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
 implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
 validation is active. Prepared battle rendering and an authentic HP application
-pass below. A separate damage-calculation interval also passes; continuous full
-turns, evolution and trade remain unverified.
+pass below. Separate damage-calculation and normal-evolution completion intervals
+also pass; continuous full turns, full evolution animations and authentic trade
+remain unverified.
 This is a staged DMG implementation,
 not a hardware-completeness or commercial-compatibility claim.
 
@@ -601,3 +602,26 @@ Setup 2.949855 s; execution 757.160000 s; snapshot I/O 1.798238 s. Concurrent
 qualification makes these functional costs, not a controlled speed comparison.
 Exact routine-entry commits, commercial hashes, state and comparisons remain
 private. The host PPU and reference-prepared start remain disclosed.
+
+## Actual prepared normal-evolution completion
+Ordinary-input reference training reaches level 16 and the game's normal starter
+evolution without ROM/RAM edits. From the last eligible pre-change condition,
+actual emitted code changes both the party list and party-mon species from
+Charmander to Charmeleon. Level remains 16, battle flag zero and party count one.
+Every CPU record and bus phase matches independent scalar execution. A separate
+replay of the embedded 328,632-frame reference recipe and one further frame
+matches all 23,040 newly rendered pixels and five selected state bytes, including
+explicit before/after assertions for both species locations.
+
+Totals: 11,396 logical records / 408,670 output tokens / 37,718 input tokens /
+74,784 T. Boundaries 4,560 and 74,784 enclose one new 70,224-T interval.
+Optional exact HALT reuse: 5,258 records / 194,546 forwards; physical execution
+performs 251,860 forwards including inputs/prefill. Setup 3.719889 s; execution
+877.641801 s; checked snapshot I/O 4.966013 s. Other qualification overlapped;
+these are functional costs, not a controlled performance benchmark.
+
+The initial condition follows most of the original animation. This proves a
+prepared normal-evolution completion, not emitted training or execution of the
+entire animation. The separate earlier sequence start and complete ordinary
+button recipe remain private. Authentic Kadabra/Alakazam trade is still open;
+ROM input is available and is not its blocker.

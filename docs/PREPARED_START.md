@@ -152,3 +152,13 @@ pixel match the separate C replay. All 7,853 records execute physically, with
 zero memoized forwards. The earlier HP application uses its own preparation;
 these separate intervals are not presented as a continuous full turn. Exact
 commercial entry counters and initial/result data remain in the private receipt.
+
+Normal starter evolution also has a bounded prepared completion proof. Ordinary
+reference battles train the starter to level 16 without editing guest data.
+From a later admitted boundary, original code changes both party species bytes
+from Charmander to Charmeleon. All 11,396 CPU records and phases, 23,040 new-frame
+pixels and five selected state bytes agree independently; explicit transitions
+require both species changes. Most of the animation precedes this initial
+condition. This is not an emitted training or whole-animation claim, and it
+does not qualify authentic serial trade. Exact costs are in `STATUS.md`; all
+commercial inputs and proof artifacts remain private.
