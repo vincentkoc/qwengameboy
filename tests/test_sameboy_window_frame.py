@@ -16,20 +16,22 @@ from qwengameboy.sameboy_reference import SameBoyReference
 from qwengameboy.sparse_weights import emit
 
 
-def cartridge():
+def cartridge(signed_tiles=False):
     data = bytearray(32768)
     data[0x100:0x103] = b"\xc3\x50\x01"
     data[0x134:0x13F] = b"QGBWINPROOF"
-    body = bytearray([0xF3, 0xAF, 0xE0, 0x40, 0xE0, 0x0F, 0x21, 0, 0x80])
-    for pattern in (0xAA, 0xF0):
+    base = 0x8FF0 if signed_tiles else 0x8000
+    body = bytearray([0xF3, 0xAF, 0xE0, 0x40, 0xE0, 0x0F, 0x21, base & 255, base >> 8])
+    for pattern in (0xF0, 0xAA) if signed_tiles else (0xAA, 0xF0):
         # Two original tiles alternate their bitplanes on each row.
         body += bytes([0x06, 8, 0x3E, pattern, 0x22, 0xEE, 0xFF, 0x22, 0x05, 0x20, 0xF9])
-    body += bytes([0x21, 0, 0x98, 0x01, 0, 4, 0x3E, 1])
-    body += bytes([0x22, 0x0D, 0x20, 0xFC, 0x05, 0x20, 0xF9])  # All 1024 BG entries = tile 1.
+    bg_tile = 0xFF if signed_tiles else 1
+    body += bytes([0x21, 0, 0x98, 0x01, 0, 4, 0x3E, bg_tile])
+    body += bytes([0x22, 0x0D, 0x20, 0xFC, 0x05, 0x20, 0xF9])  # Fill all 1024 BG entries.
     for register, value in ((0x43, 5), (0x42, 3), (0x4B, 10), (0x4A, 37), (0x47, 0xE4)):
         body += bytes([0x3E, value, 0xE0, register])
     body += bytes([0xF0, 0x43, 0xEA, 0, 0xC0, 0xF0, 0x4B, 0xEA, 1, 0xC0])
-    body += bytes([0x3E, 0xF1, 0xE0, 0x40, 0x76])
+    body += bytes([0x3E, 0xE1 if signed_tiles else 0xF1, 0xE0, 0x40, 0x76])
     data[0x150 : 0x150 + len(body)] = body
     data[0x14D] = -sum(data[0x134:0x14D]) - 25 & 255
     return bytes(data)
@@ -45,15 +47,17 @@ def expected_frame():
 
 
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
-def test_actual_scrolled_window_frame_matches_independent_sameboy(sources, bus_start):  # noqa: F811
-    data, expected = cartridge(), expected_frame()
+@pytest.mark.parametrize("signed_tiles", [False, True], ids=("unsigned-tiles", "signed-tiles"))
+def test_actual_scrolled_window_frame_matches_independent_sameboy(sources, bus_start, signed_tiles):  # noqa: F811
+    data, expected = cartridge(signed_tiles), expected_frame()
     independent = SameBoyReference(data, sources)
     try:
         for _ in range(6):
             assert independent.frame()["frame_callback_complete"]
         assert independent.pixels() == expected
         observed = independent.memory()
-        assert observed[0x9800:0x9C00] == bytes([1]) * 1024
+        assert observed[0x9800:0x9C00] == bytes([0xFF if signed_tiles else 1]) * 1024
+        assert observed[0x9C00:0xA000] == bytes(1024)
         assert observed[0xC000:0xC002] == bytes([5, 10])
         stats = independent.stats()
     finally:
@@ -107,13 +111,15 @@ def test_actual_scrolled_window_frame_matches_independent_sameboy(sources, bus_s
     execution = time.perf_counter() - start
     assert machine.host.frame_cycles[0] - enable == 70224
     assert machine.host.last_frame == expected
-    assert machine.host.mirror[0x8000:0x8020] == observed[0x8000:0x8020]
+    base = 0x8FF0 if signed_tiles else 0x8000
+    assert machine.host.mirror[base : base + 32] == observed[base : base + 32]
     assert machine.host.mirror[0x9800:0x9C00] == observed[0x9800:0x9C00]
     assert machine.host.mirror[0xC000:0xC002] == reference.bus.ram[0xC000:0xC002] == bytes([5, 10])
     assert tape.atomic_records > 17000
     print(
         {
             "bus_start": bus_start,
+            "signed_tiles": signed_tiles,
             "setup_seconds": setup,
             "execution_seconds": execution,
             "checked_records": len(machine.commits),

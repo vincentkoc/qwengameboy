@@ -313,3 +313,37 @@ from the host's frame-edge contract. The start-of-M profile's additional live
 OAM-copy/restart proof and the known end-of-M raw-clock offset are recorded in
 [DMA timing](DMA_TIMER.md). Stable pixel agreement does not qualify LCD startup
 or DMA/PPU collision pixels.
+
+## Signed tile addressing across zero
+
+The original scrolled/window cartridge now also draws with LCDC.4 clear.
+Its background map contains FF (signed -1), selecting 8FF0; its window map
+contains 00, selecting 9000. The guest writes different original tiles across
+that boundary, with the same displayed coordinate formula as the unsigned
+case. Both maps and both tiles are independently observed; no reference pixels
+are supplied to emitted execution. Both bus sampling profiles pass every
+scalar CPU/access record and all 23,040 SameBoy/formula pixels.
+
+| Tiles / sampling | Setup / execution s | Records / T | LCD enable / complete-frame T |
+|---|---|---|---|
+| Unsigned / end | 6.581604 / 35.791830 | 20,745 / 95,776 | 25,552 / 95,776 |
+| Unsigned / start | 3.623872 / 31.235347 | 20,744 / 95,772 | 25,548 / 95,772 |
+| Signed / end | 3.227942 / 37.421533 | 20,745 / 95,776 | 25,552 / 95,776 |
+| Signed / start | 4.932274 / 39.920257 | 20,744 / 95,772 | 25,548 / 95,772 |
+
+Four tests pass in 168.48 s during concurrent project work. Each case executes
+130,360 physical forwards. End/start profiles retain 17,550/17,549 atomic HALT
+records and 649,350/649,313 proved reused forwards; all records remain checked.
+Every display interval is 70,224 T. SameBoy independently advances 744,216
+half-T units over six stable callbacks; startup edges are not equated.
+All four frame hashes remain
+`3bcd8710b97f7431786057b63aa7571075965dadcc18789da929135981cb6ff1`.
+
+Signed CPU hashes (end/start):
+`cceb7bf54f915e84938cd3c12d43d75a28ae4f74479dabd864125118114b457d` /
+`c654847e232ab8399185a96d9f0a74b89f058784bd1f70b7e619ee865595eab4`.
+Signed phase hashes:
+`95e7140771c887bbf7b3a54f11a4154264b6b3a6ec2d0d9d8f8e9aa7a3a23bbf` /
+`ae5fd80b7333525f7c9060e57e4961437ae523cc28bace07328a64b24c2aeade`.
+This extends stable tile-addressing evidence. Dynamic fetch FIFO, startup and
+collision behavior retain their existing limits.

@@ -2036,3 +2036,22 @@ all-projection counter and a per-forward normalization-column cache both pass
 exact comparisons but have mixed CPU timings and are rejected. Their code
 remains temporary. The commercial boot, full-turn and Kadabra pair retain their
 loaded runtimes until natural budget boundaries; all three gates remain open.
+
+
+The independent full-frame scrolled/window cartridge now also covers signed
+tile addressing across FF/-1 at 8FF0 and 00/0 at 9000. Both signed and unsigned
+cases pass every actual emitted CPU/access record, guest markers, tile/map
+observations and all 23,040 SameBoy/formula pixels in both bus profiles. Four
+tests pass in 168.48 s; each executes 130,360 physical forwards, with exact
+70,224-T display intervals. The existing frame hash remains unchanged.
+FRAME_PROOF.md records counts, actual/reused forwards and signed trace hashes.
+This extends stable pixel evidence; full FIFO and LCD startup equivalence remain
+unqualified. The host PPU remains disclosed and no reference pixels feed it.
+
+The full-turn controller completes another 1,048,576-record checked budget:
+2,465,792 total records, 10,898,996 T and 156 frames. Its action index is 19/58,
+with the existing release pending to frame 160. Setup/execution/save take
+21.213853 / 4,805.813140 / 305.572505 s under its previously loaded runtime.
+It resumes the same controller, coefficient checkpoint and peripheral profiles
+under the qualified zero-residual runtime, enabling lossless packed histories.
+No completed battle turn, uninterrupted title boot or compiled trade is claimed.
