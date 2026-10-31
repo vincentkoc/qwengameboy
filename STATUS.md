@@ -1036,3 +1036,9 @@ but three boundary CPU pairs regress and mean store5 CPU rises 0.163924 to
 0.172877 s. Candidate code/tests are removed; the qualified cache-view kernel
 is retained. Boot resumes its checked state for another bounded 8,192 records;
 reference trade preparation continues from Route 4.
+
+The next uninterrupted boot budget passes all 8,192 CPU/access checks: 45,118
+records / 377,516 T, still LCD off and zero frames. Execution takes 423.012035 s
+with snapshot I/O separate; full private state and proof hashes are retained.
+It continues across the next budget. Reference preparation is now healed and
+supplied in Cerulean, with its Rival battle underway; it remains reference-only.
