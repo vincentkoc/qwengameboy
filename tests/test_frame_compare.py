@@ -53,6 +53,9 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
     saved_recipe = recipe.read_bytes()
     play = ReferencePlay(data, recipe, None)
     try:
+        forged_guard = dict(source, ei_settled=not source["ei_settled"])
+        with pytest.raises(ValueError, match="provenance"):
+            compare_frame(data, forged_guard, checked, play)
         partial = copy.deepcopy(checked)
         partial["machine"]["host"]["state"]["completed_frames"] = 1
         with pytest.raises(ValueError, match="complete new"):

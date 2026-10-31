@@ -34,6 +34,8 @@ class CartridgeOracle:
             ctypes.c_void_p,
             ctypes.c_void_p,
         ]
+        self.library.cartridge_ei_settled.argtypes = [ctypes.c_void_p]
+        self.library.cartridge_ei_settled.restype = ctypes.c_int
         self.library.cartridge_destroy.argtypes = [ctypes.c_void_p]
         self.data = ctypes.create_string_buffer(data)
         io = bytearray(256)
@@ -93,6 +95,10 @@ class CartridgeOracle:
         out = (ctypes.c_uint8 * 32768)()
         self.library.cartridge_ram(self.context, out)
         return bytes(out)
+
+    def ei_settled(self):
+        """Conservative reference-only admission check; never a CPU input."""
+        return bool(self.library.cartridge_ei_settled(self.context))
 
     def initial_state(self):
         """Read-only declared-start data, NOT a complete machine snapshot."""

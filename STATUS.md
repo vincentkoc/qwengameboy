@@ -554,3 +554,18 @@ argument-rejection gate passes two tests in 69.99 s. The private commercial HP
 proof also passes the explicit 20-to-17 assertion. All commercial offsets and
 artifacts remain private. Reference-only ordinary-input preparation has won the
 rival battle and reached level 6; that result is not an emitted victory claim.
+
+## EI-settled active preparation
+An active reference CPU can now be imported in VBlank when a conservative,
+read-only reference guard excludes a just-completed EI. It checks the immutable
+ROM predecessor only during export, never during production execution. Missing,
+ambiguous and non-ROM cases reject; completed HALT exports remain admissible.
+No pending EI state is guessed. Every subsequent instruction still fetches and
+executes in recurrent weights. Original EI/DI/non-ROM guard and actual active-
+loop preparation checks pass with HALT/replay regressions: five tests, 46.36 s.
+Independent actual full-frame/forged-guard rejection and private-boot regressions:
+six tests, 71.25 s. The earlier private HP replay still matches through the
+unchanged adapter identity.
+An earlier ordinary-input commercial damage interval is now executing from an
+admitted active boundary; no calculation result is claimed until checked.
+Reference-only normal training has reached level 13 without party-data edits.

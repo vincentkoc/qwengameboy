@@ -8,9 +8,16 @@ from the same declared values, then computes every result independently; it
 never supplies production CPU results. Every subsequent fetch/read/write phase
 is checked against its own bus clock.
 
-Only a completed reference HALT with IME enabled, released buttons, in VBlank
+Only an EI-settled reference CPU with IME enabled, released buttons, in VBlank
 (LY 144–152, dot 0–455), LCD enabled,
-timer disabled and serial idle is accepted. HALT excludes a pending EI delay.
+timer disabled and serial idle is accepted. A completed HALT excludes a pending
+EI delay. An active CPU additionally requires the reference export's conservative
+guard: PC-1 is in immutable ROM and its byte excludes EI. EI cannot change the
+mapper or branch, so a just-completed EI would fail this check. Ambiguous cases
+reject; a safe state can also reject conservatively. This reference-only check
+does not fetch instructions during production execution. The loader accepts
+only the declared guard; independent frame replay verifies it against the same
+reference state. Legacy HALT exports remain admissible without a guard.
 The declared divider and PPU position initialize the host; its shared STAT line
 starts at the already-held level. This does not import a C fetch FIFO, timer
 reload in flight, DMA progress or serial transfer. Those cases are unsupported.
@@ -40,7 +47,7 @@ result can continue through the ordinary private boot snapshot runner.
 An original stripe guest normally executes RAM writes, enables VBlank IRQs
 and waits in HALT. A reference export starts actual full-phase weights, services
 the pending IRQ and matches all CPU/bus phases. An eight-instruction disk split
-replays exactly, including host state. Wrong provenance, missing HALT and an
+replays exactly, including host state. Wrong provenance, missing EI proof and an
 active timer reject. This qualifies the initialization mechanism, not Pokémon
 battle compatibility or pretrained game strategy.
 

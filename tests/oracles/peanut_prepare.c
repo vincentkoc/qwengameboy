@@ -22,3 +22,13 @@ void cartridge_initial_state(void *context,uint32_t *out,uint8_t *memory){
     memcpy(memory+0xFE00,g->oam,160);
     memcpy(memory+0xFF00,g->hram_io,256);
 }
+
+/* Preparation admission only. The unchanged reference enables IME immediately
+   on EI. If the completed instruction was EI, its immutable ROM byte must be
+   at PC-1: EI changes neither PC flow nor the mapper. Reject ambiguous cases,
+   including all non-ROM successors. This is sufficient, not necessary. */
+int cartridge_ei_settled(void *context){
+    struct gb_s *g=&((struct cartridge_probe *)context)->gb;
+    uint16_t pc=g->cpu_reg.pc.reg;
+    return g->gb_ime && pc>0 && pc<=0x8000 && __gb_read(g,pc-1)!=0xFB;
+}

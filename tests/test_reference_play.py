@@ -120,3 +120,17 @@ def test_reference_frame_rejects_unwakeable_lcd_off_halt():
             probe.frame(256)
     finally:
         probe.close()
+
+
+def test_reference_only_ei_guard_excludes_immediate_ei_and_non_rom_successors():
+    data = bytearray(original_cartridge())
+    data[0x100:0x107] = bytes([0xFB, 0, 0xF3, 0xFB, 0xC3, 0, 0xC0])
+    probe = CartridgeOracle(bytes(data), post_firmware()[1])
+    try:
+        for expected in (False, True, False, False, False):
+            probe.step()
+            before = probe.initial_state()
+            assert probe.ei_settled() is expected
+            assert probe.initial_state() == before
+    finally:
+        probe.close()

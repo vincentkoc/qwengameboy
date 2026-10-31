@@ -24,10 +24,13 @@ def create(compiled, weights, data, source):
     state = source["state"]
     initial = state["registers"]
     timing = state["source_timing"]
-    # A completed HALT rules out an unobserved pending EI delay. Only VBlank,
-    # idle timer/serial and a fresh renderer beginning at the next LY=0 qualify.
-    if initial[core.STATUS] != 5:
-        raise ValueError("prepared start requires a completed reference HALT with IME enabled")
+    # A completed HALT, or the reference export's conservative ROM-predecessor
+    # check, rules out an unobserved pending EI delay. No opcode is fetched by
+    # this loader or the production host while the compiled CPU executes.
+    if initial[core.STATUS] not in (1, 5) or (
+        initial[core.STATUS] == 1 and source.get("ei_settled") is not True
+    ):
+        raise ValueError("prepared start requires HALT or a settled EI guard, with IME enabled")
     if (
         not source["recipe"]["actions"]
         or source["recipe"]["actions"][-1]["buttons"]
@@ -106,8 +109,10 @@ def main():
     )
     report.update(
         setup_seconds=setup,
-        initial_condition="reference-prepared HALT/VBlank; not emitted boot or hardware-state restore",
+        initial_condition="reference-prepared EI-settled VBlank; not emitted boot or hardware-state restore",
         reference_recipe_summary=source["summary"],
+        initial_cpu_status=source["state"]["registers"][core.STATUS],
+        reference_ei_settled=source.get("ei_settled"),
         initial_ppu={
             "ly": source["state"]["source_timing"]["ly"],
             "source_timing": source["state"]["source_timing"],

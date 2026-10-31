@@ -60,7 +60,13 @@ def test_declared_prepared_halt_runs_actual_phases_and_independent_disk_replay(t
     assert replay.host.snapshot() == m.host.snapshot()
     for mutate, match in (
         (lambda d: d["recipe"].update(rom_sha256="wrong"), "provenance"),
-        (lambda d: d["state"]["registers"].update({core.STATUS: 1}), "HALT"),
+        (
+            lambda d: (
+                d["state"]["registers"].update({core.STATUS: 1}),
+                d.pop("ei_settled", None),
+            ),
+            "settled EI",
+        ),
         (lambda d: d["state"]["registers"].update({core.STATUS: 4}), "IME"),
         (lambda d: d["state"]["memory"].__setitem__(0xFF07, 5), "VBlank"),
     ):
@@ -69,3 +75,37 @@ def test_declared_prepared_halt_runs_actual_phases_and_independent_disk_replay(t
         mutate(changed)
         with pytest.raises(ValueError, match=match):
             create(c, w, data, changed)
+
+
+def test_actual_active_prepared_start_requires_reference_ei_guard(tmp_path):
+    data = bytearray(original_cartridge())
+    # After EI/NOP the original guest runs an active ROM loop, not HALT.
+    data[36:47] = bytes([0x3E, 1, 0xEA, 255, 255, 0xFB, 0, 0, 0xC3, 43, 0])
+    data[0x40] = 0xD9
+    data = bytes(data)
+    play = ReferencePlay(data, None, None)
+    try:
+        play.apply(Action.parse('{"buttons":[],"frames":3}'))
+        source = play.start_document()
+        assert source["state"]["registers"][core.STATUS] == 1 and source["ei_settled"]
+    finally:
+        play.close()
+    c = core.compile_core(
+        core.dmg_pages(),
+        len(data),
+        "mbc3",
+        True,
+        bus_control=True,
+        timed_reads=True,
+        timed_fetches=True,
+        timed_writes=True,
+        dmg_io=True,
+    )
+    w = emit(c)
+    m, ref = create(c, w, data, source)
+    result = validate(m, data, 16, reference=ref)
+    assert result["instructions"] == 16 and result["t_cycles"] > 0
+    for guard in (False, 1, None):
+        source["ei_settled"] = guard
+        with pytest.raises(ValueError, match="settled EI"):
+            create(c, w, data, source)

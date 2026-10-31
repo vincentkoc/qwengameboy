@@ -136,6 +136,7 @@ class ReferencePlay:
         return {
             "format": "qwengameboy.reference-start.v1",
             "reference_only": True,
+            "ei_settled": self.probe.ei_settled(),
             "recipe": copy.deepcopy(self.record),
             "summary": self.summary(),
             "exporter_sha256": hashlib.sha256(

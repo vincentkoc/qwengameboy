@@ -61,6 +61,7 @@ def compare_frame(data, source, checked, play, addresses=(), transitions=()):
         or play.summary() != source["summary"]
         or play.pixels != source["pixels"]
         or play.probe.initial_state() != source["state"]
+        or ("ei_settled" in source and play.probe.ei_settled() != source["ei_settled"])
     ):
         raise ValueError("prepared frame comparison provenance mismatch")
     host = checked["machine"]["host"]["state"]

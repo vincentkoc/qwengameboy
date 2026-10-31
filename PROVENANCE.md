@@ -99,6 +99,9 @@ All input recipes, cartridge-derived frames and guest-written SRAM remain
 outside Git. No new upstream source or game assets are included.
 `peanut_prepare.c` is an original read-only export wrapper around that unchanged
 execution adapter. It is used only for private declared-start preparation.
+Its conservative EI-settled admission check reads only the reference's immutable
+ROM predecessor; it neither changes execution nor provides a production fetch.
+The unchanged adapter identity keeps earlier private replay recipes reproducible.
 
 Disconnected serial behavior is researched against `Serial_Data_Transfer_(Link_Cable).md`
 at the pinned Pan Docs revision. The pinned Mooneye
