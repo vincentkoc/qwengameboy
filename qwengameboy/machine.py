@@ -24,6 +24,7 @@ class Machine:
         timing="boundary",
         ram_image=None,
         eram_image=None,
+        host_start=None,
     ):
         if timing not in ("boundary", "mcycle", "reads"):
             raise ValueError("invalid bus timing")
@@ -71,6 +72,31 @@ class Machine:
         for field, address in [(k.IF, 0xFF0F), (k.IE, 0xFFFF)]:
             self.host.mirror[address] = (initial or {}).get(field, self.host.mirror[address])
         self.sync_mapper(self.mapper_fields, [])
+        if host_start is not None:
+            if (
+                ram_image is None
+                or set(host_start) != {"ly", "lcd_dot", "divider"}
+                or any(type(value) is not int for value in host_start.values())
+                or not 144 <= host_start["ly"] <= 152
+                or not 0 <= host_start["lcd_dot"] < 456
+                or not 0 <= host_start["divider"] < 65536
+                or not self.host.mirror[0xFF40] & 128
+                or self.host.mirror[0xFF07] & 4
+                or self.host.mirror[0xFF02] & 128
+                or any(a in (0xFF04, 0xFF44) for a in (memory or {}))
+            ):
+                raise ValueError(
+                    "declared VBlank start requires RAM images, LCD on and idle timer/serial"
+                )
+            self.host.ly = host_start["ly"]
+            self.host.lcd_dot = host_start["lcd_dot"]
+            self.host.divider = host_start["divider"]
+            self.host.mirror[0xFF44] = self.host.ly
+            self.host.mirror[0xFF04] = self.host.divider >> 8
+            stat = self.host.mirror[0xFF41]
+            self.host.stat_line = bool(
+                stat & 16 or stat & 64 and self.host.ly == self.host.mirror[0xFF45]
+            )
         self.host.initialize_io()
         if ram_image is not None:
             from .ram import initialize as initialize_ram

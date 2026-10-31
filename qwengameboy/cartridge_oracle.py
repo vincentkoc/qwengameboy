@@ -120,7 +120,7 @@ class CartridgeOracle:
             "eram": self.ram_bytes(),
             "source_timing": dict(
                 zip(
-                    ("ly", "dot", "divider", "timer_counter", "serial_counter", "window_line"),
+                    ("ly", "dot", "divider", "timer_counter", "serial_counter", "window_y_latch"),
                     out[14:],
                 )
             ),

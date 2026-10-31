@@ -349,3 +349,14 @@ import or hardware-state equivalence is implied. Private-reference/boot gate:
 six tests, 10.01 s, including read-only VRAM/ERAM extraction and safe private
 disk round trip. The normal-input reference session has left the starting
 house; no party edits or commercial bytes enter Git.
+
+## Restricted prepared-start qualification
+A new runner seeds a disclosed reference initial condition only at completed
+HALT/VBlank with idle timer/serial. It initializes recurrent RAM and declared
+host phase, then checks every actual emitted CPU/bus result independently.
+The reference image and first partial VBlank tail never count as new frames.
+Original stripe/IRQ/phase/disk-replay/provenance/timer-rejection qualification
+passes with RAM-image/reference checks: five tests, 29.09 s. Full 1 MiB re-emission
+adds 1,940 declarative RAM replicas; numeric model identity is unchanged, proved
+against the preceding checkpoint. No commercial prepared-start result yet.
+See `docs/PREPARED_START.md` for the explicit initial-condition limits.

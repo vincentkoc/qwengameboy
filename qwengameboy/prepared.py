@@ -1,0 +1,113 @@
+"""Qualified, disclosed reference-prepared initial conditions, never runtime CPU results."""
+
+import argparse
+import hashlib
+import json
+import time
+from pathlib import Path
+
+from . import checkpoint, core
+from .bootproof import validate, verified_input
+from .bootstate import private_path
+from .core_validate import oracle
+from .machine import Machine
+from .phase_reference import PhaseBus
+
+
+def create(compiled, weights, data, source):
+    if (
+        source.get("format") != "qwengameboy.reference-start.v1"
+        or source.get("reference_only") is not True
+        or source["recipe"]["rom_sha256"] != hashlib.sha256(data).hexdigest()
+    ):
+        raise ValueError("private prepared-start provenance mismatch")
+    state = source["state"]
+    initial = state["registers"]
+    timing = state["source_timing"]
+    # A completed HALT rules out an unobserved pending EI delay. Only VBlank,
+    # idle timer/serial and a fresh renderer beginning at the next LY=0 qualify.
+    if not initial[core.STATUS] & 4 or initial[core.STATUS] & (2 | 8 | 16):
+        raise ValueError("prepared start requires a completed reference HALT")
+    machine = Machine(
+        compiled,
+        weights,
+        data,
+        initial,
+        ram_image=state["memory"],
+        eram_image=state["eram"],
+        host_start={"ly": timing["ly"], "lcd_dot": timing["dot"], "divider": timing["divider"]},
+        timing="reads",
+    )
+    # This image is disclosed reference input. It is not a generated frame;
+    # the first partial VBlank tail must never count as a complete-frame proof.
+    machine.host.last_frame = source["pixels"]
+    reference = oracle(data, initial, mapper="mbc3", dmg_io=True)
+    old = reference.bus
+    bus = PhaseBus(data, "mbc3", dmg_io=True)
+    bus.ram[:] = machine.host.mirror
+    bus.eram[:] = state["eram"]
+    bus.bank, bus.ram_bank, bus.ram_enabled = old.bank, old.ram_bank, old.ram_enabled
+    reference.bus = bus
+    return machine, reference
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--name", required=True)
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--private-start", type=Path, required=True)
+    parser.add_argument("--private-report", type=Path, required=True)
+    parser.add_argument("--save-state", type=Path)
+    parser.add_argument("--instructions", type=int, default=64)
+    args = parser.parse_args()
+    if args.instructions <= 0:
+        parser.error("positive instruction budget required")
+    for path in (args.private_start, args.private_report, args.save_state):
+        if path:
+            private_path(path)
+    data = verified_input(args.manifest, args.name)
+    source = checkpoint.load_snapshot(args.private_start)
+    start = time.perf_counter()
+    weights = checkpoint.load(args.checkpoint)
+    compiled = checkpoint.descriptor(weights)
+    machine, reference = create(compiled, weights, data, source)
+    setup = time.perf_counter() - start
+    report = validate(
+        machine, data, args.instructions, reference=reference, save_path=args.save_state
+    )
+    report.update(
+        setup_seconds=setup,
+        initial_condition="reference-prepared HALT/VBlank; not emitted boot or hardware-state restore",
+        reference_recipe_summary=source["summary"],
+        initial_ppu={
+            "ly": source["state"]["source_timing"]["ly"],
+            "source_timing": source["state"]["source_timing"],
+        },
+        initial_frame="reference input; first VBlank tail is partial",
+        complete_new_frame_intervals=max(0, machine.host.completed_frames - 1),
+        succeeded=True,
+    )
+    from .reference_play import write_private
+
+    write_private(args.private_report, (json.dumps(report, indent=2) + "\n").encode())
+    print(
+        json.dumps(
+            {
+                k: report[k]
+                for k in (
+                    "setup_seconds",
+                    "execution_seconds",
+                    "instructions",
+                    "generated_tokens",
+                    "t_cycles",
+                    "complete_new_frame_intervals",
+                    "initial_condition",
+                )
+            }
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
