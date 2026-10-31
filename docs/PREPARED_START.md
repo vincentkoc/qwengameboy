@@ -134,3 +134,12 @@ three final views (emitted mirror, independent scalar CPU and separate C replay)
 An unchanged guest can pass pixels and stable markers but fails this transition
 gate. Duplicate addresses, unchanged expectations and non-WRAM locations reject.
 These are read-only validation assertions; they never edit the running game.
+
+Comparison also supports several complete intervals from the same declared
+start. Target host frame counter `N+1` to execute `N` full new intervals after
+the partial tail. The checker verifies every 70,224-T spacing, advances the
+separate reference by the same `N` released-button frames, then compares the
+last visible frame and requested state. It rejects incomplete or irregular
+intervals. It reports both total new T-cycles and interval count; the known C
+boundary-timing limits still apply. The two-interval original emitted homebrew
+and waiting-guest/forged-guard rejection checks pass in 166.21 s (two tests).

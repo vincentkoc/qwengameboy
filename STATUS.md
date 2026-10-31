@@ -569,3 +569,17 @@ unchanged adapter identity.
 An earlier ordinary-input commercial damage interval is now executing from an
 admitted active boundary; no calculation result is claimed until checked.
 Reference-only normal training has reached level 13 without party-data edits.
+
+## Multiple complete prepared intervals
+The independent frame checker now admits multiple full LY=0-to-LY=0 intervals,
+verifies every 70,224-T spacing, and advances the separate C reference by the
+same number of released-button frames. Pixel, stable-marker and explicit
+transition assertions apply to the final frame. The actual two-interval original
+homebrew, incorrect-period, forged-guard and waiting-guest rejection checks pass:
+two tests, 166.21 s. Single-interval proofs remain supported.
+
+Separate reference-only training now completes an ordinary level-16 starter
+evolution through normal battles, move-menu buttons and blackouts. Its full
+recipe and last eligible pre-change condition remain private. Actual emitted
+execution from that condition is active. This prepares a bounded evolution
+completion check; it does not claim emitted training or the entire animation.

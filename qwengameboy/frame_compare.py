@@ -66,20 +66,24 @@ def compare_frame(data, source, checked, play, addresses=(), transitions=()):
         raise ValueError("prepared frame comparison provenance mismatch")
     host = checked["machine"]["host"]["state"]
     if (
-        host["completed_frames"] != 2
-        or len(host["frame_cycles"]) != 2
-        or host["frame_cycles"][1] - host["frame_cycles"][0] != 70224
+        host["completed_frames"] < 2
+        or len(host["frame_cycles"]) != host["completed_frames"]
+        or any(b - a != 70224 for a, b in zip(host["frame_cycles"], host["frame_cycles"][1:]))
         or checked["bus"]["clock"] != host["cycle"]
         or checked["cpu"]["cycles"] != host["cycle"]
     ):
-        raise ValueError("requires the first complete new prepared LY=0-to-LY=0 frame")
+        raise ValueError("requires complete new prepared LY=0-to-LY=0 frame intervals")
     if any(type(a) is not int or not 0xC000 <= a <= 0xDFFF for a in addresses):
         raise ValueError("comparison markers must be ordinary WRAM bytes")
     addresses = tuple(dict.fromkeys((*addresses, *(a for a, _, _ in transitions))))
-    # One reference frame advances from the source VBlank to the next VBlank.
-    # The emitted first complete LY=0-to-LY=0 interval encloses those same
-    # newly rendered visible lines. Its initial partial VBlank is excluded.
-    play.execute(Action.parse('{"buttons":[],"frames":1}'))
+    # Reference VBlank-to-VBlank intervals enclose the same visible lines as
+    # the emitted full LY=0-to-LY=0 intervals. Exclude the initial partial tail.
+    intervals = host["completed_frames"] - 1
+    remaining = intervals
+    while remaining:
+        frames = min(remaining, 60)
+        play.execute(Action.parse(json.dumps({"buttons": [], "frames": frames})))
+        remaining -= frames
     reference = play.probe.initial_state()
     actual = bytes(host["last_frame"])
     expected = play.pixels
@@ -121,10 +125,12 @@ def compare_frame(data, source, checked, play, addresses=(), transitions=()):
         "reference_frame_sha256": hashlib.sha256(expected).hexdigest(),
         "source_frame_sha256": hashlib.sha256(source["pixels"]).hexdigest(),
         "full_new_interval_t_cycles": 70224,
+        "complete_new_frame_intervals": intervals,
+        "full_new_t_cycles": intervals * 70224,
         "checked_instructions": checked["checked_commits"],
         "memoized_instructions": checked["machine"].get("memoized_instructions", 0),
         "emitted_t_cycles": host["cycle"],
-        "reference_frames_after_source": 1,
+        "reference_frames_after_source": intervals,
         "reference_source_summary": source["summary"],
         "reference_result_summary": play.summary(),
         "reference_source_timing": source["state"]["source_timing"],
