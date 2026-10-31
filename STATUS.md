@@ -415,5 +415,36 @@ forwards including inputs/prefill. Every CPU/bus phase matches independently;
 all 23,040 new pixels and the reference-written WRAM marker match pinned C.
 Three frame/reference tests pass in 104.49 s. This qualifies prepared-state
 comparison; the prior homebrew proof separately covers emitted CPU drawing.
-Private commercial comparison remains in progress. C timing differences remain
+Private commercial comparison has since passed below. C timing differences remain
 disclosed; marker agreement does not establish cycle-aligned C execution.
+
+## First privately verified commercial prepared frame
+Red now executes an entire new 70,224-T LY=0-to-LY=0 interval from its disclosed
+reference-prepared rival battle start. All 23,040 pixels match a separate replay
+of the original button recipe and one new C-reference frame. Four selected WRAM
+markers (battle flag, party count, enemy species and current battle-mon species)
+agree across the emitted mirror, independent scalar CPU and C reference. Exact
+commercial hashes, offsets, recipe and artifacts remain in the private receipt.
+
+Totals: 15,999 checked logical instructions / 564,101 logical output tokens /
+74,704 T. Frame boundaries are T=4,476 and T=74,700; the initial partial tail and
+reference input image do not count. Idle reuse: 12,048 records / 445,776 forwards;
+158,004 physical forwards include prefill/inputs. The new 15,423-record segment
+takes 587.358834 s; setup+restore 5.460502 s; periodic snapshot I/O 15.779878 s.
+Other qualification ran concurrently, so these are bounded execution costs,
+not a controlled gameplay benchmark. CPU and every bus phase are checked.
+
+This establishes a prepared commercial frame with stable battle markers, not
+an attack outcome, emitted boot-to-battle, evolution or trade. The separate
+uninterrupted cartridge-entry proof remains at 8,254 instructions. C early-I/O
+and line-overshoot limitations still qualify the independent renderer comparison.
+
+## Checked ordinary controller continuation
+The private boot runner accepts a strict button/frame action, applies it once,
+and checks all input/wake events against the independent CPU before its next
+instruction. STOP wake is a disclosed input, never a generated CPU result.
+An incomplete bounded action reports its absolute frame deadline; disk resume
+continues toward that deadline without repressing the button. Fulfilled
+deadlines execute no further instruction. Original STOP/joypad-read/WRAM-write/
+disk replay and boot tests: five pass in 13.54 s; final deadline/input rejection
+case: one pass in 5.71 s. Commercial ordinary-button continuation is next.

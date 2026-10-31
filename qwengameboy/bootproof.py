@@ -99,10 +99,15 @@ def validate(
     stop_on_lcd_off=False,
     idle_cache=False,
     stop_at_frame=None,
+    initial_input_offset=None,
 ):
     if reference is None:
         reference = new_reference(machine, data)
     bus = reference.bus
+    if initial_input_offset is not None and not 0 <= initial_input_offset <= len(
+        machine.input_trace
+    ):
+        raise ValueError("invalid initial input-trace offset")
     prefix, start_cycle = len(machine.commits), machine.host.cycle
     start = time.perf_counter()
     save_seconds, last_saved = 0.0, None
@@ -115,9 +120,24 @@ def validate(
     else:
         runner = machine.instruction
     for n in range(instructions):
-        offset, cycle = len(machine.input_trace), machine.host.cycle
+        if stop_at_frame is not None and machine.host.completed_frames >= stop_at_frame:
+            stop_reason = "completed_frame_target"
+            break
+        offset = (
+            initial_input_offset
+            if n == 0 and initial_input_offset is not None
+            else len(machine.input_trace)
+        )
+        cycle = machine.host.cycle
         fields, _ = runner()
         bus.begin(machine.input_trace[offset:], cycle)
+        for event, _ in machine.input_trace[offset:]:
+            if event.address == -2:
+                if event.cycle != cycle:
+                    raise ValueError(
+                        "controller wake must occur at the checked instruction boundary"
+                    )
+                reference.stopped = False
         compare(list(machine.commits[-1]), reference)
         bus.finish(fields[k.CYCLES])
         if c_oracle:
@@ -185,6 +205,32 @@ def validate(
     return report
 
 
+def validate_action(machine, data, action, instructions, **kwargs):
+    """One ordinary button press and an absolute frame deadline, fully checked.
+
+    If bounded execution stops early, continue the saved snapshot toward the
+    reported deadline without repeating the action or its wake input.
+    """
+    from .player import Action
+
+    if not isinstance(action, Action) or type(instructions) is not int or instructions < 1:
+        raise ValueError("a validated action and positive instruction budget are required")
+    if "stop_at_frame" in kwargs or "initial_input_offset" in kwargs:
+        raise ValueError("a checked action owns its frame deadline and initial inputs")
+    offset = len(machine.input_trace)
+    target = machine.host.completed_frames + action.frames
+    machine.set_buttons(action.mask)
+    result = validate(
+        machine, data, instructions, initial_input_offset=offset, stop_at_frame=target, **kwargs
+    )
+    result.update(
+        action={"buttons": list(action.buttons), "frames": action.frames},
+        action_target_frame=target,
+        action_complete=machine.host.completed_frames >= target,
+    )
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
@@ -214,6 +260,9 @@ def main():
         type=int,
         help="absolute host completed-frame target; prepared first tail is partial",
     )
+    parser.add_argument(
+        "--action", help="strict button/frame JSON; apply once, then check to its deadline"
+    )
     args = parser.parse_args()
     if args.save_every < 0 or args.save_every and not args.save_state:
         parser.error("--save-every requires --save-state and a positive interval")
@@ -221,6 +270,16 @@ def main():
         parser.error("positive instruction budget required")
     if args.stop_at_frame is not None and args.stop_at_frame < 1:
         parser.error("positive completed-frame target required")
+    action = None
+    if args.action:
+        from .player import Action
+
+        if args.stop_at_frame is not None:
+            parser.error("--action supplies its own frame deadline")
+        try:
+            action = Action.parse(args.action)
+        except (ValueError, TypeError) as error:
+            parser.error(str(error))
     try:
         for path in (args.private_report, args.save_state, args.resume):
             if path is not None:
@@ -264,11 +323,15 @@ def main():
         machine.backend.profile_start()
     validation_start = time.perf_counter()
     try:
-        report = validate(
+        runner = validate_action if action is not None else validate
+        options = (
+            {"action": action} if action is not None else {"stop_at_frame": args.stop_at_frame}
+        )
+        report = runner(
             machine,
             data,
-            args.instructions,
-            lambda n, s: print(
+            instructions=args.instructions,
+            progress=lambda n, s: print(
                 f"checked {n} instructions in {s:.3f}s; "
                 f"T={machine.host.cycle}, frames={machine.host.completed_frames}, "
                 f"memoized={machine.memoized_instructions}",
@@ -280,7 +343,7 @@ def main():
             save_every=args.save_every,
             stop_on_lcd_off=args.stop_on_lcd_off,
             idle_cache=args.idle_cache,
-            stop_at_frame=args.stop_at_frame,
+            **options,
         )
     except (AssertionError, RuntimeError, ValueError) as error:
         failure = {

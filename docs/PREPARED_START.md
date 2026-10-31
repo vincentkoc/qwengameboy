@@ -83,3 +83,16 @@ written WRAM marker agree across the separate runs. The frame hash is
 Reference preparation plus comparison tests pass in 104.49 s (three tests).
 This validates prepared-state rendering/replay; the separate original full-
 frame proof establishes that the emitted CPU itself draws its initial graphics.
+
+The first private Red prepared frame now passes the same independent check:
+all 23,040 pixels and four selected battle/party WRAM markers agree. Execution
+reaches 15,999 logical instructions / 74,704 T; the entirely new frame interval
+is T=4,476 through T=74,700. Idle reuse is disclosed (12,048 records). This is
+one prepared battle frame, with no attack outcome or emitted boot-to-battle claim.
+
+For ordinary controller continuation, the private boot runner accepts e.g.
+`--action '{"buttons":["A"],"frames":1}'` together with `--resume`, `--idle-cache`
+and a bounded instruction count. It independently checks the boundary input,
+including logical STOP wake. If incomplete, resume the saved snapshot with
+`--stop-at-frame` set to the reported `action_target_frame`; do not apply the
+action again. The held buttons and complete checked machine state are retained.
