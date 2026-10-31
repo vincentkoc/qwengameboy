@@ -133,3 +133,19 @@ int qgb_sameboy_halted_ppu_trace(void *context,unsigned count,uint8_t *out){
     }
     return 0;
 }
+
+/* Observe the independent serial divider/latch at M-cycle boundaries. */
+int qgb_sameboy_halted_serial_trace(void *context,unsigned count,uint16_t *out){
+    struct qgb_sameboy *p=context;
+    if(p->peer || !p->gb.halted || p->gb.stopped || p->gb.interrupt_enable || !count || count>1024)return -1;
+    for(unsigned i=0;i<count;i++){
+        out[6*i]=GB_read_memory(&p->gb,0xFF01);
+        out[6*i+1]=GB_read_memory(&p->gb,0xFF02);
+        out[6*i+2]=GB_read_memory(&p->gb,0xFF0F);
+        out[6*i+3]=p->gb.div_counter;
+        out[6*i+4]=p->gb.serial_master_clock;
+        out[6*i+5]=p->gb.serial_count;
+        GB_advance_cycles(&p->gb,4);p->clocks+=8;
+    }
+    return 0;
+}

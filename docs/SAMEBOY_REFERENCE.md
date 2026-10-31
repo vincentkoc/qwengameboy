@@ -73,3 +73,38 @@ profiles match independently executed SameBoy pixels and the coordinate formula;
 every compiled CPU record/access also passes its separate scalar checker.
 Two cases pass in 33.21 s. See FRAME_PROOF.md for counts, hashes, declared entry,
 full host interval and the explicit startup/collision timing limits.
+
+
+## Isolated serial-divider observation
+
+The test-only `halted_serial_trace(1..1024)` samples SB, SC, IF, raw DIV counter,
+master-clock latch and serial bit count at four-T boundaries. The guest must
+have executed HALT with IE=0; connected peers, STOP, invalid counts and closed
+handles reject. It advances peripherals only, leaves `run_calls` unchanged and
+adds eight 8-MHz clock units per sample. A full 1,024-sample observation agrees
+with 1,024 ordinary halted guest steps in complete memory and reference stats.
+It cannot serve as a guest CPU executor or a linked playback accelerator.
+
+Original guests clear LCD/IF/IE/SB/DIV, execute a chosen number of NOPs, start an
+internal serial transfer and HALT. Four relative observations match every
+SB/SC/IF/counter/clock/count transition under the divider-bit-7 falling-edge and
+master-clock-latch contract:
+
+| NOPs | DIV at HALT observation | First shifted bit after observation |
+|---:|---:|---:|
+| 0 | 28 | 484 T |
+| 1 | 32 | 480 T |
+| 17 | 96 | 416 T |
+| 62 | 276 | 492 T |
+
+All eight shifts are observed, subsequent edges are 512 T apart, SB becomes FF,
+SC clears bit 7 and IF requests serial IRQ. This characterizes pinned SameBoy
+DMG-B at M-cycle resolution, not silicon sub-T timing. The production host's
+existing fixed-512-T-from-start ABI remains separate and unchanged; these data
+prepare a future explicitly qualified divider/latch profile. The active
+commercial link run keeps its original timing contract.
+
+Initial five characterization cases pass in 4.59 s; adding connected-peer
+rejection and checking existing line-153 reference observation gives eleven
+passing selected cases in 5.10 s (two emitted line-153 cases excluded). No game
+assets or guest state edits are used.

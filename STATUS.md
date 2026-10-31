@@ -1870,3 +1870,15 @@ setup/execution: 4.836062/8.495175 s and 4.063149/9.085791 s; full display
 intervals are 70,224 T. FRAME_PROOF.md records all counts/hashes and the host PPU
 boundary. No dynamic FIFO, OAM-corruption or collision timing claim. The active
 commercial boot, full-turn and Kadabra-pair budgets continue independently.
+
+
+An independent serial-divider characterization now observes genuine HALT/IE=0
+guests at four-T boundaries without retiring CPU instructions. Four original
+NOP-aligned starts expose first bit shifts at 484/480/416/492 T from their HALT
+observation, then seven further 512-T intervals. Every SB/SC/IF/raw DIV/master
+latch/bit-count sample follows the independent divider/latch contract; memory
+and clocks also agree with ordinary reference HALT steps. Eleven selected new
+and existing reference cases pass in 5.10 s, including peer rejection before
+advancement. SAMEBOY_REFERENCE.md records scope and vectors. This is reference
+characterization only: production serial timing and the active compiled trade
+route retain the disclosed fixed-512-T ABI until a separate profile is qualified.
