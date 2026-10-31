@@ -55,3 +55,6 @@ through stock HF. Its complete LICENSE remains with ignored local weights.
 No pretrained parameters are redistributed in this repository. Controller code
 and textual observation/action ABI are original; this is separate from the
 compiler-generated CPU and does not claim pretrained Pokémon play or vision.
+The local smoke's unchanged learned tensor file has SHA-256
+`04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696`
+(1,746,942,600 bytes), matched to the pinned official repository's LFS metadata.

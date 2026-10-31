@@ -38,3 +38,42 @@ Public local-test checkpoint: Qwen/Qwen3.5-0.8B, revision
 license stay under ignored `checkpoints/`; no learned weights are committed.
 The strict parser, compiled JOYP read and STOP-wake path are unit-tested.
 A successful controller smoke test must be reported separately from game play.
+
+## Measured local pretrained smoke
+
+Optional public-checkpoint acquisition (about 1.75 GB plus tokenizer files):
+
+```sh
+uv run hf download Qwen/Qwen3.5-0.8B \
+  --revision 2fc06364715b967f1860aea9cf38778875588b17 \
+  --local-dir checkpoints/qwen3.5-0.8b-player
+```
+
+```sh
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 uv run python -m qwengameboy.playerproof \
+  checkpoints/qwen3.5-0.8b-player --threads 4
+```
+
+The bounded original guest selects direction keys, enters STOP, reads JOYP after
+wake, masks its low nibble, stores it in WRAM and stops. The language task
+explicitly asks for only RIGHT for one frame. With a text observation of the
+blank LCD, the pretrained model generated `{"buttons":["RIGHT"],"frames":1}`.
+The compiled guest then stored `14`; all seven instruction commits (203 generated
+CPU tokens) match the independent scalar oracle. Trace SHA-256:
+`3048132361b2834fed4e2f4e7fba0b70b045d14c0edab088d970313d39fe60c5`.
+
+On the same Darwin arm64 environment, CPU bf16 / four Torch threads: model load
+3.2645 s, language choice 26.8337 s, four post-button compiled instructions
+0.16656 s. These are separate language and CPU costs, not a gameplay FPS result.
+The LCD remains off; the requested one-frame duration is parsed but not executed
+by this ABI-only smoke. The general `apply()` frame runner is a separate path.
+No claim of autonomous strategy, vision or pretrained-weight fusion follows.
+
+An earlier prompt produced `"frames":[1]`; the strict parser rejected it before
+any button input. The current prompt gives an explicit JSON example. Invalid
+responses still fail, with no coercion to an allowed action.
+
+The runner verifies the 1,746,942,600-byte learned weight file's SHA-256 against
+the official pinned repository's LFS metadata:
+`04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696`.
+It refuses a different weight file rather than mislabeling the report.

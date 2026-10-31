@@ -73,9 +73,10 @@ serial gates above are implemented.
 The next external unblock is an owner-supplied ROM/save and its intended private
 location; record hash/version privately before commercial reference comparison.
 A strict text-screen/button bridge and local-only pretrained Qwen adapter are
-implemented; no pretrained gameplay result or fused-weight claim is made yet.
-Language and machine contexts remain separate. A public small Qwen checkpoint
-is being prepared for local testing; no paid service or commercial asset is used.
+implemented. A local pretrained controller ABI smoke passes; no pretrained
+gameplay result or fused-weight claim is made.
+Language and machine contexts remain separate. The pinned public Qwen3.5-0.8B checkpoint was tested locally; no paid service
+or commercial asset is used.
 No generated checkpoint, commercial asset, secret or local receipt is committed.
 
 ## Read-phase increment
@@ -92,3 +93,15 @@ Whole-machine snapshots now use schema 3; older whole-machine snapshots fail
 explicitly. CLI now wires its default bus gates and optional read protocol.
 Fresh-process full-memory timed checkpoint/run, legacy checkpoint replay, DMA
 write timing and native cache fidelity passed together (4 tests, 33.78 s).
+
+## Local pretrained controller smoke
+Public Apache-2.0 Qwen3.5-0.8B at revision
+`2fc06364715b967f1860aea9cf38778875588b17`, verified learned-weight SHA-256,
+chose RIGHT/1 from a text screen observation and an explicit controller-test task.
+The original compiled guest woke, read JOYP and stored 14. Every CPU commit
+matches the independent oracle: 7 instructions, 203 tokens, trace hash in
+`docs/PLAYER.md`. CPU bf16 / 4 Torch threads: load 3.2645 s, language choice
+26.8337 s, post-button CPU execution 0.16656 s. LCD stays off in this bounded
+ABI smoke; frame duration, gameplay strategy and vision are not proved. An
+earlier malformed duration was rejected before input. Learned weights stay
+ignored locally; no network is used during the smoke.

@@ -12,6 +12,7 @@ def test_strict_player_actions_and_text_only_observation():
         '{"buttons":["X"],"frames":1}',
         '{"buttons":["A","A"],"frames":1}',
         '{"buttons":[],"frames":true}',
+        '{"buttons":["RIGHT"],"frames":[1]}',
         '{"buttons":[],"frames":61}',
         '{"buttons":[],"frames":1,"ram":42}',
     ]:

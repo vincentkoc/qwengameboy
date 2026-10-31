@@ -75,7 +75,7 @@ def apply(machine, action, instruction_budget=100000):
 class LocalQwenPlayer:
     """Separate HF language context, loading only an explicitly supplied local model."""
 
-    def __init__(self, path):
+    def __init__(self, path, task="Choose the next useful game action."):
         from transformers import (
             AutoConfig,
             AutoModelForCausalLM,
@@ -96,9 +96,11 @@ class LocalQwenPlayer:
         self.context = [
             {
                 "role": "system",
-                "content": "Control the Game Boy using only the text screen observation. Return exactly JSON with buttons (a list from RIGHT LEFT UP DOWN A B SELECT START) and frames (integer 1..60). No other text. The observation is text, not vision.",
+                "content": 'Control the Game Boy using only the text screen observation. Return one JSON object and nothing else. Example format: {"buttons":["A"],"frames":1}. buttons is an array of names from RIGHT LEFT UP DOWN A B SELECT START. frames is a single integer from 1 through 60, never an array or string. The observation is text, not vision. Task: '
+                + task,
             }
         ]
+        self.last_response = None
 
     def choose(self, observation):
         import torch
@@ -113,6 +115,10 @@ class LocalQwenPlayer:
         text = self.tokenizer.decode(
             output[0, inputs["input_ids"].shape[1] :], skip_special_tokens=True
         )
-        action = Action.parse(text)
+        self.last_response = text
+        try:
+            action = Action.parse(text)
+        except ValueError as error:
+            raise ValueError(f"invalid pretrained action {text!r}: {error}") from error
         self.context.append({"role": "assistant", "content": text})
         return action

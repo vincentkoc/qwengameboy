@@ -30,3 +30,9 @@ See [architecture and supported configurations](docs/ARCHITECTURE.md),
 [trace contract](docs/TRACE.md), [measured baseline](docs/BASELINE.md), [runtime acceleration](docs/PERFORMANCE.md), [runtime and checkpoints](docs/RUNTIME.md),
 [current gaps](STATUS.md), [provenance](PROVENANCE.md), and [full spec](SPEC.md).
 Commercial ROMs, assets and saves are not included.
+
+The [full-frame homebrew proof](docs/FRAME_PROOF.md) advances every LCD T-cycle
+and agrees with an independent C renderer. [Compiled data-read phases](docs/READ_TIMING.md)
+add timed recurrent loads. A separate [local pretrained controller smoke](docs/PLAYER.md)
+checks Qwen-generated buttons through the emitted CPU; it is text-only and not
+a Pokémon or autonomous game-play result.
