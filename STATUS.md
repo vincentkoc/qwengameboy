@@ -1901,3 +1901,24 @@ baseline test run is explicitly excluded. A normalization-consumer union is
 rejected after both process-CPU comparisons regress despite exact states.
 The uninterrupted commercial boot, pending full-turn controller and Kadabra pair
 continue their existing checked routes; no completed boot/turn/trade is claimed.
+
+
+A separate opt-in disconnected serial-divider profile now implements persistent
+master-latch timing, DIV-reset edges and SC reset/old-transfer ordering. The
+default fixed-512-T ABI and all active commercial routes remain unchanged.
+Four host entries match 1,024 independent four-T samples each. Three actual
+start-of-M cartridges match all independent raw fields and subsequent samples
+after DIV reset, SC restart and SC cancellation; disk replay is exact in
+numeric state and all histories. The three end-of-M alignment cases expose a
+four-T DIV offset and remain explicit expected failures.
+
+Actual emitted IRQ/read guests in both profiles check 1,023 records / 4,164 T,
+receive FF, execute ACK/RETI and store FF in WRAM; serial completion is T=4,096.
+Thirty-four scoped cases pass with three expected alignment failures in
+56.86 s; two new admission cases pass in 1.90 s and eleven checked linked,
+controller and packed-history cases pass in 39.60 s. Peripheral snapshot v10
+persists the profile/latch and admits legacy fixed timing under prior guards.
+Linked schedulers reject this profile before CPU/restore mutation. Cable
+write-edge integration and sub-T/collision timing remain open. The uninterrupted
+boot, full-turn controller and Kadabra pair continue their existing checked
+profiles; no commercial completion claim.

@@ -40,6 +40,8 @@ class Peripherals:
     dma_start_cycle: int = 0
     serial_bits: int = 0
     serial_dot: int = 0
+    serial_timing: str = "fixed"
+    serial_master_clock: bool = False
     buttons: int = 0
     events: list = field(default_factory=list)
     frame_hashes: list = field(default_factory=list)
@@ -57,6 +59,10 @@ class Peripherals:
     window_line: int = 0
     window_y_triggered: bool = False
     dmg_io: bool = False
+
+    def __post_init__(self):
+        if self.serial_timing not in ("fixed", "divider"):
+            raise ValueError("invalid serial timing profile")
 
     @staticmethod
     def unused_io(address):
@@ -134,8 +140,11 @@ class Peripherals:
         if address in (0xFF04, 0xFF07):
             old = self.timer_signal()
             if address == 0xFF04:
+                serial_fall = bool(self.divider & 128)
                 self.divider = 0
                 self.emit(address, 0, "timer")
+                if self.serial_timing == "divider" and serial_fall:
+                    self.serial_master_edge()
             else:
                 self.emit(address, value, "timer")
             if old and not self.timer_signal():
@@ -179,8 +188,15 @@ class Peripherals:
             self.dma_pending_source = value << 8
             self.dma_start_cycle = self.cycle + 8
         elif address == 0xFF02:
-            self.mirror[address] = value
-            if value & 128:
+            if self.serial_timing == "divider":
+                # SC resets the count before clocking the *old* control value.
+                self.serial_bits = 0
+                if self.serial_master_clock:
+                    self.serial_master_edge()
+                self.mirror[address] = value | 0x7E
+            else:
+                self.mirror[address] = value
+            if value & 128 and self.serial_timing == "fixed":
                 self.serial_bits, self.serial_dot = 0, 0
         elif address == 0xFF00:
             self.mirror[address] = (self.mirror[address] & 0xCF) | (value & 0x30)
@@ -227,6 +243,8 @@ class Peripherals:
 
     def serial_clock_edge(self):
         """Declared 512-T clock ABI; silicon reset/divider phase is unqualified."""
+        if self.serial_timing != "fixed":
+            raise ValueError("fixed serial clock driver cannot advance divider timing")
         if self.mirror[0xFF02] & 0x81 != 0x81:
             return False
         self.serial_dot += 1
@@ -234,6 +252,12 @@ class Peripherals:
             return False
         self.serial_dot = 0
         return True
+
+    def serial_master_edge(self):
+        """Disconnected DMG divider profile; callers supply a divider/SC edge."""
+        self.serial_master_clock = not self.serial_master_clock
+        if not self.serial_master_clock and self.mirror[0xFF02] & 0x81 == 0x81:
+            self.serial_shift(1)
 
     def serial_shift(self, incoming):
         if not self.mirror[0xFF02] & 128:
@@ -243,8 +267,13 @@ class Peripherals:
         if self.serial_bits == 8:
             self.emit(0xFF02, self.mirror[0xFF02] & 127, "serial")
             self.interrupt(3, "serial")
+            if self.serial_timing == "divider":
+                self.serial_bits = 0
 
     def tick(self, cycles, *, serial=True):
+        divider_serial = self.serial_timing == "divider"
+        if not serial and divider_serial:
+            raise ValueError("divider serial profile currently requires a disconnected cable")
         start = len(self.events)
         for _ in range(cycles):
             self.cycle += 1
@@ -255,6 +284,7 @@ class Peripherals:
                     self.emit(0xFF05, self.mirror[0xFF06], "timer-reload")
                     self.interrupt(2, "timer-reload")
             old = self.timer_signal()
+            serial_fall = divider_serial and self.divider & 255 == 255
             self.divider = (self.divider + 1) & 65535
             self.emit(0xFF04, self.divider >> 8, "timer")
             if old and not self.timer_signal():
@@ -277,7 +307,10 @@ class Peripherals:
                 self.update_stat()
             if self.mirror[0xFF40] & 128:
                 self.tick_ppu()
-            if serial and self.serial_clock_edge():
+            if divider_serial:
+                if serial_fall:
+                    self.serial_master_edge()
+            elif serial and self.serial_clock_edge():
                 # A disconnected cable pulls the input high. A linked driver
                 # disables this path and relays both peers' outgoing bits.
                 self.serial_shift(1)
@@ -469,7 +502,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 9, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 10, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -492,7 +525,7 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9):
+        if snapshot["version"] not in (6, 7, 8, 9, 10):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
@@ -508,12 +541,22 @@ class Peripherals:
         elif type(state["line_scx_fine"]) is not int or not 0 <= state["line_scx_fine"] < 8:
             raise ValueError("invalid fine-scroll latch")
         if "lyc_line" not in state:
-            if snapshot["version"] == 9 or (
+            if snapshot["version"] >= 9 or (
                 state["mirror"][0xFF40] & 128 and state["ly"] == 153 and state["lcd_dot"] < 10
             ):
                 raise ValueError("snapshot is missing the active LYC latch")
         elif type(state["lyc_line"]) is not bool:
             raise ValueError("invalid LYC latch")
+        if snapshot["version"] == 10:
+            if state.get("serial_timing") not in ("fixed", "divider"):
+                raise ValueError("invalid serial timing profile")
+            if type(state.get("serial_master_clock")) is not bool:
+                raise ValueError("invalid serial master latch")
+        elif (
+            state.get("serial_timing", "fixed") != "fixed"
+            or state.get("serial_master_clock", False) is not False
+        ):
+            raise ValueError("legacy snapshot cannot carry divider serial timing")
 
     def restore(self, snapshot):
         self.check_snapshot(snapshot)
@@ -521,6 +564,8 @@ class Peripherals:
         # Legacy states outside pixel transfer acquire a fresh latch at dot 80.
         self.__dict__.setdefault("line_scx_fine", 0)
         self.__dict__.setdefault("lyc_line", self.mirror[0xFF44] == self.mirror[0xFF45])
+        self.__dict__.setdefault("serial_timing", "fixed")
+        self.__dict__.setdefault("serial_master_clock", False)
 
 
 @dataclass
@@ -529,8 +574,16 @@ class Link:
     right: Peripherals
     edges: int = 0
 
+    def __post_init__(self):
+        self.check_profiles()
+
+    def check_profiles(self):
+        if any(p.serial_timing != "fixed" for p in (self.left, self.right)):
+            raise ValueError("divider serial profile currently requires a disconnected cable")
+
     def tick(self, cycles):
         """One common T-cycle clock; only cable bits and timing cross instance boundaries."""
+        self.check_profiles()
         for _ in range(cycles):
             self.left.tick(1, serial=False)
             self.right.tick(1, serial=False)

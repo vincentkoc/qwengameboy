@@ -196,6 +196,7 @@ class PhasedLinkedMachines:
             raise
 
     def _step(self):
+        self.link.check_profiles()
         while True:
             now = self.machines[0].host.cycle
             if self.machines[1].host.cycle != now:
@@ -246,6 +247,11 @@ class PhasedLinkedMachines:
     def restore(self, snapshot):
         if snapshot["version"] != 1 or len(snapshot["states"]) != 2:
             raise ValueError("incompatible asynchronous link snapshot")
+        if any(
+            saved["host"]["state"].get("serial_timing", "fixed") != "fixed"
+            for saved in snapshot["machines"]
+        ):
+            raise ValueError("divider serial profile currently requires a disconnected cable")
         for m, state in zip(self.machines, snapshot["machines"], strict=True):
             m.restore(state)
         now = self.machines[0].host.cycle

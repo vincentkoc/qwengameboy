@@ -183,3 +183,22 @@ heuristic requires at least 32 consumed columns and eight columns per span on
 average; other matrices retain the existing path. Signed zero/NaN payloads use
 bit comparisons, and invalid caches always recompute. No guest opcode or
 architectural state participates in this decision.
+
+
+## Disconnected serial timing profiles
+
+The Python `Machine` constructor accepts `serial_timing="divider"` only with a
+reset entry and complete emitted read/write timing. This opt-in host profile
+uses the DMG divider/master latch, DIV-reset edges and SC write ordering.
+The default remains `"fixed"`; existing private snapshots retain that route.
+Peripheral snapshot v10 records the selected profile and latch and reads
+v6–v9 with fixed timing. Prepared RAM/VBlank entries and active initial
+transfers cannot infer the new latch and reject.
+
+Start-of-M original guests match pinned SameBoy serial observations exactly.
+End-of-M DIV alignment remains four T behind in the three checked write
+sequences; expected failures expose this limit. All linked drivers currently
+reject the divider profile before CPU/restore mutation. See
+SAMEBOY_REFERENCE.md for independent sample scope and actual received-byte/IRQ
+proof. CPU instruction execution and serial peripheral simulation remain
+separate.

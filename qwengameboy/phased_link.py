@@ -63,6 +63,7 @@ class PhasedPair:
             raise
 
     def _instruction(self):
+        self.link.check_profiles()
         if self.machines[0].host.cycle != self.machines[1].host.cycle:
             raise RuntimeError("paired clocks diverged")
         self.elapsed = 0
@@ -150,6 +151,11 @@ class PhasedPair:
     def restore(self, snapshot):
         if snapshot["version"] != 1:
             raise ValueError("incompatible phased pair snapshot")
+        if any(
+            saved["host"]["state"].get("serial_timing", "fixed") != "fixed"
+            for saved in snapshot["machines"]
+        ):
+            raise ValueError("divider serial profile currently requires a disconnected cable")
         for m, state in zip(self.machines, snapshot["machines"], strict=True):
             m.restore(state)
         if self.machines[0].host.cycle != self.machines[1].host.cycle:

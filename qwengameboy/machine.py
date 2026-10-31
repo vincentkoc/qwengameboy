@@ -26,11 +26,22 @@ class Machine:
         ram_image=None,
         eram_image=None,
         host_start=None,
+        serial_timing="fixed",
     ):
         if timing not in ("boundary", "mcycle", "reads"):
             raise ValueError("invalid bus timing")
         if bool(compiled.tables.get("timed_reads")) != (timing == "reads"):
             raise ValueError("timed-read circuit and reads timing must be selected together")
+        if serial_timing not in ("fixed", "divider") or (
+            serial_timing == "divider"
+            and (
+                host_start is not None
+                or ram_image is not None
+                or timing != "reads"
+                or not compiled.tables.get("timed_writes")
+            )
+        ):
+            raise ValueError("divider serial timing requires a reset entry")
         self.timing = timing
         self.bus_control = 0
         self.compiled = compiled
@@ -43,7 +54,9 @@ class Machine:
 
             backend = NativeExecutor
         self.backend = backend(weights)
-        self.host = Peripherals(dmg_io=bool(compiled.tables.get("dmg_io")))
+        self.host = Peripherals(
+            dmg_io=bool(compiled.tables.get("dmg_io")), serial_timing=serial_timing
+        )
         self.input_trace = []
         self.commits = []
         self.decoder = []
@@ -80,6 +93,8 @@ class Machine:
                 self.eram[bank * 8192 + address - 0xA000] = value
         for field, address in [(k.IF, 0xFF0F), (k.IE, 0xFFFF)]:
             self.host.mirror[address] = (initial or {}).get(field, self.host.mirror[address])
+        if serial_timing == "divider" and self.host.mirror[0xFF02] & 128:
+            raise ValueError("divider serial timing requires an initially inactive transfer")
         self.sync_mapper(self.mapper_fields, [])
         if host_start is not None:
             serial_wait = host_start.get("serial_wait", False)
@@ -515,6 +530,7 @@ class PairedMachines:
         self.link = Link(left.host, right.host)
 
     def instruction(self):
+        self.link.check_profiles()
         a, ac = self.left.instruction(advance=False)
         b, bc = self.right.instruction(advance=False)
         if a[CYCLES] != b[CYCLES]:
@@ -545,6 +561,7 @@ class LinkedMachines:
         self.finished = [False, False]
 
     def step(self):
+        self.link.check_profiles()
         for i, machine in enumerate(self.machines):
             if self.remaining[i] == 0 and not self.finished[i]:
                 self.pending[i] = machine.instruction(advance=False)
@@ -580,6 +597,11 @@ class LinkedMachines:
     def restore(self, snapshot):
         if snapshot["version"] != 1:
             raise ValueError("incompatible link snapshot")
+        if any(
+            saved["host"]["state"].get("serial_timing", "fixed") != "fixed"
+            for saved in snapshot["machines"]
+        ):
+            raise ValueError("divider serial profile currently requires a disconnected cable")
         for machine, saved in zip(self.machines, snapshot["machines"], strict=True):
             machine.restore(saved)
         if self.machines[0].host.cycle != self.machines[1].host.cycle:

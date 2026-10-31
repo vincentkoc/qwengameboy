@@ -108,3 +108,45 @@ Initial five characterization cases pass in 4.59 s; adding connected-peer
 rejection and checking existing line-153 reference observation gives eleven
 passing selected cases in 5.10 s (two emitted line-153 cases excluded). No game
 assets or guest state edits are used.
+
+
+## Opt-in disconnected divider profile
+
+`Machine(..., timing="reads", serial_timing="divider")` selects a separate
+DMG divider/latch host profile for a reset entry with emitted write phases.
+Prepared RAM/VBlank entries and initially active transfers reject: their
+serial latch cannot be inferred. The default `"fixed"` profile retains the
+existing 512-T-from-SC contract, including all active commercial proofs.
+
+The divider profile toggles a persistent master latch on DIV bit-7 falling
+edges, even while inactive. Falling master edges shift active internal
+transfers; a disconnected input is pulled high. DIV reset can generate an
+immediate edge. SC writes reset the count, clock the old control value if
+the latch is high, then store the new control value with DMG readback bits.
+Completion clears SC.7, requests serial IRQ and resets the bit count.
+Host snapshot v10 retains profile and latch; v6–v9 restore to fixed timing,
+subject to their existing active-serial/scroll/LYC admission guards.
+
+Four independently prepared host entries match all 1,024 four-T observations.
+Three original cartridges then execute their DIV reset, SC restart or SC
+cancellation entirely in actual weights. Start-of-M matches all six raw
+peripheral fields at HALT and every following independent observation; every
+CPU/access is separately checked. Disk resume reproduces complete numeric
+state, CPU/phase/input histories and host state. In all three end-of-M cases,
+the independent DIV counter is four T ahead at HALT while the other fields
+agree. Those exact alignment checks remain expected failures; no correction
+is applied to either bus profile.
+
+A separate actual guest receives FF, wakes on serial IRQ, executes ACK/RETI,
+reads SB and writes FF into WRAM in both profiles: 1,023 records / 4,164 T,
+966 fixed-point records, completion at T=4,096. CPU trace hash:
+`a2f19d4735a82b4c6650999d1fa5b83090afa8b43fb91fac71a9bc8adaf697f2`.
+This confirms CPU delivery, not end-of-M silicon alignment.
+
+The scoped serial/raster/LYC/timer/DMA regressions pass 34 cases with three
+declared alignment expected failures in 56.86 s. Two new admission cases pass
+in 1.90 s; eleven checked linked/controller/packed-history disk cases pass in
+39.60 s. All linked schedulers reject divider timing before CPU or restore
+mutation. Cable integration, SC/DIV write-induced cable edges, dual-master
+collisions and sub-T silicon timing remain unqualified. No linked clock or
+commercial run is migrated.
