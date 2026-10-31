@@ -216,3 +216,45 @@ CPU traces, end/start-of-M:
 `cefe70ccf8aa4584a8671f6365178016552a8e3eced71ec83df1d00998866c85`.
 This strengthens stable DMA/frame integration, not LCD startup, OAM corruption,
 DMA collision or complete pixel-FIFO timing fidelity.
+
+## Independent scrolled-background/window cartridge
+
+`tests/test_sameboy_window_frame.py` builds an original 32 KiB cartridge. Guest
+code disables LCD, writes two distinct alternating-row tiles and all 1,024
+background map entries, then sets SCX=5, SCY=3, WX=10 and WY=37. It reads SCX/WX
+back into WRAM (5/10), enables LCD and HALTs. The declared remaining VRAM starts
+at zero, as in the independent adapter. All 8 KiB VRAM is represented in
+recurrent storage, with the ordinary disclosed render mirror.
+
+Every pixel of the complete host frame matches both the coordinate formula
+and six stable callbacks of pinned SameBoy. This checks a window starting at
+screen x=3/y=37, fine-scrolled background and distinct local window coordinates.
+It does not qualify dynamic FIFO writes, LCD startup or callback-edge identity.
+
+| Sampling | Checked records / T | LCD enable / complete-frame T | Actual / replayed forwards | Setup / execution (s) |
+|---|---|---|---|---|
+| end-of-M | 20,745 / 95,776 | 25,552 / 95,776 | 130,360 / 649,350 | 6.415445 / 67.614595 |
+| start-of-M | 20,744 / 95,772 | 25,548 / 95,772 | 130,360 / 649,313 | 5.246106 / 71.275062 |
+
+Both cases pass in 156.23 s, with every CPU record and independently timed
+access checked. Atomic replay covers 17,550/17,549 physically closed HALT
+records; every host T and reference check still executes. Each complete display
+interval is 70,224 T. SameBoy reports 744,216 8-MHz clocks, six callbacks and no
+serial edges for each independently executed cartridge.
+
+The first run uses default address gates and passes in 752.53 s. Its end/start
+setup is 175.172269/176.499937 s and execution 195.169299/201.588442 s. Selecting
+the existing compact-address gates preserves every CPU/phase/frame hash and all
+counts while making this larger-VRAM regression practical. Current emitted
+configurations use 49 layers, 16 key/32 value heads, intermediate size 3,584 and
+hidden size 3,328/3,584. These runs overlap other project proofs; no gameplay
+FPS or isolated whole-machine speed ratio is inferred.
+
+Frame SHA-256:
+`3bcd8710b97f7431786057b63aa7571075965dadcc18789da929135981cb6ff1`.
+CPU SHA-256 (end/start):
+`e473d4f4ad9688dddeba6efbb801134162703b5049bd0a44e6a908ec5b098654` /
+`789bd341a6c4d58c908c9c5515aa30ced975ab50c5d0b7f1244bf9f39b3c89af`.
+Phase SHA-256 (end/start):
+`584628d918acee6f3a7d8790fd8e185625f9a1901563b41cfc9acd927a15e867` /
+`35262eb6f00229699bf4153faff32cfb25a07d95afd4ec3cac55799f2003ac85`.

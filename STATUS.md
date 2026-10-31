@@ -1790,3 +1790,22 @@ setup and 1,977.226743 s executing 524,288 new records; periodic saves are separ
 The pending ordinary-input controller continues from that exact checked snapshot
 under the qualified current kernel/copy/storage implementation. The full-turn,
 uninterrupted commercial boot and compiled trade gates remain incomplete.
+
+
+A second original cartridge now independently qualifies complete scrolled
+background/window pixels against pinned SameBoy. Its guest writes both tiles
+and all 1,024 BG map entries, reads SCX/WX back as 5/10, and enables LCD with
+SCX=5, SCY=3, WX=10, WY=37. All 8 KiB VRAM is recurrent. Both actual profiles
+check every CPU/access and all 23,040 pixels: 20,745/20,744 records,
+95,776/95,772 T, full display intervals exactly 70,224 T. Frame hash:
+`3bcd8710b97f7431786057b63aa7571075965dadcc18789da929135981cb6ff1`.
+
+The first default-address run passes in 752.53 s; selecting the existing
+compact-address mode retains every CPU/phase/frame hash and all counts and
+passes both profiles in 156.23 s. Setup/execution is 6.415445/67.614595 s and
+5.246106/71.275062 s, versus 175.172269/195.169299 s and
+176.499937/201.588442 s originally. FRAME_PROOF.md records emitted geometry,
+physical/replayed forwards and scope. This adds static window/scroll fidelity,
+not dynamic FIFO, silicon startup or a commercial completion claim. No running
+proof was interrupted; the battle controller has resumed from its exact action
+11 state under the verified storage checkpoint.
