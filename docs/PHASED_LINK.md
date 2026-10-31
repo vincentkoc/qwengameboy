@@ -213,3 +213,10 @@ bit transport retains its separately checked edge/time contract.
 ```sh
 uv run pytest tests/test_reference_link.py -q -s
 ```
+
+The same independent comparison also covers two consecutive guest transfers:
+789 actual CPU records per peer, 8,424 shared T-cycles and sixteen host cable
+edges. Received sequences are 69/CC and 96/11, with matching C byte results,
+SC/IRQ flags and WRAM markers. The whole linked-reference suite passes eleven
+cases in 50.64 s. Consecutive-byte coverage does not remove the timing and
+commercial compatibility limits above.

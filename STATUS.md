@@ -1240,3 +1240,9 @@ stop subsequent stepping. Byte callbacks do not establish equal edge clocks,
 late-start behavior or commercial trade; those limits remain explicit.
 The existing pinned CPU and preparation adapters are unchanged, preserving
 private recipe identity. Authentic Kadabra preparation/trade is still pending.
+
+The linked-byte proof now covers consecutive transfers as well: 789 emitted CPU
+records per peer / 8,424 T-cycles / sixteen host cable edges, with received
+sequences 69/CC and 96/11 matching the independent C pair and every scalar
+CPU/access check. Eleven linked-reference cases pass in 50.64 s. This strengthens
+byte sequencing evidence without claiming commercial trade or silicon timing.

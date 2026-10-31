@@ -10,10 +10,14 @@ def cartridge(byte, clock, *, delay=0):
     data[0x100:0x103] = bytes([0xC3, 0x50, 1])
     data[0x147], data[0x149] = 0x13, 3
     data[0x14D] = -sum(data[0x134:0x14D]) - 25 & 255
-    code = bytearray(delay) + bytes([0x3E, byte, 0xE0, 1, 0x3E, clock, 0xE0, 2])
-    loop = len(code)
-    code += bytes([0xF0, 2, 0xCB, 0x7F, 0x20, (loop - len(code) - 6) & 255])
-    code += bytes([0xF0, 1, 0xEA, 0, 0xC0, 0x3E, 42, 0xEA, 1, 0xC0, 0x18, 0xFE])
+    payload = (byte,) if type(byte) is int else tuple(byte)
+    code = bytearray(delay)
+    for i, value in enumerate(payload):
+        code += bytes([0x3E, value, 0xE0, 1, 0x3E, clock, 0xE0, 2])
+        loop = len(code)
+        code += bytes([0xF0, 2, 0xCB, 0x7F, 0x20, (loop - len(code) - 6) & 255])
+        code += bytes([0xF0, 1, 0xEA, i, 0xC0])
+    code += bytes([0x3E, 42, 0xEA, len(payload), 0xC0, 0x18, 0xFE])
     data[0x150 : 0x150 + len(code)] = code
     return bytes(data)
 
@@ -73,7 +77,8 @@ def test_dual_internal_clock_and_closed_oracle_reject():
             call()
 
 
-def test_actual_linked_weights_match_separate_c_callback_bytes():
+@pytest.mark.parametrize("left,right", [((0x96,), (0x69,)), ((0x96, 0x11), (0x69, 0xCC))])
+def test_actual_linked_weights_match_separate_c_callback_bytes(left, right):
     from qwengameboy import core
     from qwengameboy.async_link import PhasedLinkedMachines
     from qwengameboy.bootproof import post_firmware
@@ -82,18 +87,19 @@ def test_actual_linked_weights_match_separate_c_callback_bytes():
     from qwengameboy.phase_reference import PhaseBus
     from qwengameboy.sparse_weights import emit
 
-    programs = (cartridge(0x96, 0x81), cartridge(0x69, 0x80))
+    programs = (cartridge(left, 0x81), cartridge(right, 0x80))
+    marker = 0xC000 + len(left)
     independent = ReferenceLink(*programs)
     try:
         for n in range(3000):
             independent.step()
             if n % 32 == 0:
                 expected = [independent.memory(i) for i in range(2)]
-                if all(m[0xC001] == 42 for m in expected):
+                if all(m[marker] == 42 for m in expected):
                     break
         else:
             raise AssertionError("C byte-oracle budget exhausted")
-        assert independent.stats()["exchanges"] == 1
+        assert independent.stats()["exchanges"] == len(left)
     finally:
         independent.close()
     compiled = core.compile_core(
@@ -129,20 +135,20 @@ def test_actual_linked_weights_match_separate_c_callback_bytes():
             compare(list(m.commits[-1]), ref)
             ref.bus.finish(fields[core.CYCLES])
             cursors[i] = len(m.input_trace)
-        if all(m.host.mirror[0xC001] == 42 for m in machines):
+        if all(m.host.mirror[marker] == 42 for m in machines):
             break
     else:
         raise AssertionError("actual linked-weight budget exhausted")
     for m, ref, c_memory in zip(machines, references, expected, strict=True):
-        for address in (0xC000, 0xC001, 0xFF01, 0xFF02):
+        for address in (*range(0xC000, marker + 1), 0xFF01, 0xFF02):
             assert m.host.mirror[address] == ref.bus.ram[address] == c_memory[address]
         assert m.host.mirror[0xFF0F] & ref.bus.ram[0xFF0F] & c_memory[0xFF0F] & 8
-    assert pair.link.edges == 8
+    assert pair.link.edges == 8 * len(left)
     print(
         {
             "records": [len(m.commits) for m in machines],
             "clock": machines[0].host.cycle,
-            "received": [m.host.mirror[0xC000] for m in machines],
+            "received": [list(m.host.mirror[0xC000:marker]) for m in machines],
             "C_scope": "bytes only; not equal edge clocks",
         }
     )
