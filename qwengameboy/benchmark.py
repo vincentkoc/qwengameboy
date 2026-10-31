@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import time
+from pathlib import Path
 
 from . import core, rom
 from .capacity import boundary_rom
@@ -72,12 +73,56 @@ def measure(executor, compiled, data, *, profile=False):
     return report
 
 
+def compare_backends(compiled, weights, repeat):
+    if type(repeat) is not int or repeat < 1:
+        raise ValueError("repeat must be a positive integer")
+    from .idle_cache import same_state
+    from .native_backend import NativeExecutor
+
+    executors, setup = {}, {}
+    for name, backend in (("numpy", Executor), ("native", NativeExecutor)):
+        start = time.perf_counter()
+        executors[name] = backend(weights)
+        setup[name] = time.perf_counter() - start
+    expected, runs = {}, []
+    programs = workloads()
+    for trial in range(repeat):
+        order = ("numpy", "native") if trial % 2 == 0 else ("native", "numpy")
+        for name in order:
+            executor = executors[name]
+            for workload, data in programs.items():
+                report = measure(executor, compiled, data)
+                if workload not in expected:
+                    expected[workload] = executor.snapshot(), report
+                else:
+                    state, first = expected[workload]
+                    if not same_state(state, executor) or executor.position != state["position"]:
+                        raise AssertionError("backend comparison differs in numeric state")
+                    for key in ("trace_sha256", "instructions", "tokens", "t_cycles"):
+                        if first[key] != report[key]:
+                            raise AssertionError(f"backend comparison differs in {key}")
+                runs.append({"trial": trial, "backend": name, "workload": workload, **report})
+    return {
+        "executor_setup_seconds": setup,
+        "model_hash": executors["numpy"].model_hash,
+        "kernel_sha256": hashlib.sha256(
+            Path(__file__).with_name("tensor_kernel.c").read_bytes()
+        ).hexdigest(),
+        "benchmark_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "state_comparison": "all recurrent/convolution bits, next token, position and CPU trace",
+        "all_states_and_traces_equal": True,
+        "runs": runs,
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--backend", choices=["numpy", "native"], default="numpy")
+    p.add_argument("--backend", choices=["numpy", "native", "compare"], default="numpy")
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--profile", action="store_true", help="profile native steady-state forwards")
     args = p.parse_args()
+    if args.repeat < 1:
+        p.error("repeat must be positive")
     if args.profile and args.backend != "native":
         p.error("profiling requires the native backend")
     start = time.perf_counter()
@@ -86,25 +131,28 @@ def main():
     start = time.perf_counter()
     weights = emit(compiled)
     emit_seconds = time.perf_counter() - start
-    start = time.perf_counter()
-    if args.backend == "native":
-        from .native_backend import NativeExecutor
-
-        executor = NativeExecutor(weights)
-    else:
-        executor = Executor(weights)
-    setup = time.perf_counter() - start
     result = {
         "backend": args.backend,
         "compile_seconds": compile_seconds,
         "emit_seconds": emit_seconds,
-        "executor_setup_seconds": setup,
-        "runs": {},
     }
-    for name, data in workloads().items():
-        result["runs"][name] = [
-            measure(executor, compiled, data, profile=args.profile) for _ in range(args.repeat)
-        ]
+    if args.backend == "compare":
+        result.update(compare_backends(compiled, weights, args.repeat))
+    else:
+        start = time.perf_counter()
+        if args.backend == "native":
+            from .native_backend import NativeExecutor
+
+            executor = NativeExecutor(weights)
+        else:
+            executor = Executor(weights)
+        result["executor_setup_seconds"] = time.perf_counter() - start
+        result["runs"] = {
+            name: [
+                measure(executor, compiled, data, profile=args.profile) for _ in range(args.repeat)
+            ]
+            for name, data in workloads().items()
+        }
     print(json.dumps(result, indent=2))
 
 

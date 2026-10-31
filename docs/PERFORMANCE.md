@@ -598,3 +598,43 @@ NumPy state and direct arithmetic checks (8, 9.51 s), all base/CB paths
 (3, 379.16 s), and the independently checked start-of-M full-frame homebrew
 (1, 129.31 s). The frame retains all 23,040 C/formula pixels and all CPU/access
 phases, with 2,985 records, 125,076 tokens and no reuse. The candidate is retained.
+
+## Reproducible whole-backend comparison
+
+```sh
+uv run python -m qwengameboy.benchmark --backend compare --repeat 2
+```
+
+This command builds one common full-memory circuit and emitted coefficient set,
+then alternates NumPy/native order for each pair. It independently checks each
+trace against SM83 and compares all recurrent/convolution bits, next token,
+position and counts across every run. It records source/model hashes and keeps
+compile, emission, executor setup, ROM reset, seed and steady execution separate.
+Invalid repeat counts reject before compilation. Profiling remains a separate
+native-only mode.
+
+Two alternating pairs pass with the cache-view kernel. No other project
+inference or reference advancement runs; unrelated host load is uncontrolled.
+
+| Program / backend | Steady wall pair 1 / 2 s | Steady CPU pair 1 / 2 s |
+|---|---:|---:|
+| boundary17 / NumPy | 63.053489 / 51.055104 | 56.832419 / 47.398700 |
+| boundary17 / native | 0.982429 / 0.815439 | 0.872856 / 0.755128 |
+| store5 / NumPy | 17.600275 / 13.007576 | 16.157507 / 12.359357 |
+| store5 / native | 0.291572 / 0.249029 | 0.257891 / 0.229244 |
+
+Mean wall ratios are 63.469x / 56.618x; process-CPU ratios 64.025x / 58.540x.
+These directly measured whole-backend ratios replace extrapolation from
+incremental optimizations. They apply to the original 17-record / five-record
+full-memory programs, not the more expensive phased commercial workload or FPS.
+All eight complete states and traces agree. Original trace hashes remain
+`d5f3abda149e90c6751e600637ebc112d9e731fe44d6541785aef62835d7f2ca` and
+`7866510e1df0223b4f497550d1643ca4404993b3994a74c23fbea4a5ea494a89`.
+
+Shared compilation/emission: 8.537181 / 26.954462 s. NumPy/native executor
+setup: 1.163428 / 3.227823 s, including any native library setup. Mean ROM
+reset/seed wall costs: boundary17 NumPy 0.155373 / 0.259672 s, native
+0.679098 / 0.025609 s; store5 NumPy 0.116604 / 0.199897 s, native
+0.632745 / 0.025400 s. Raw process-CPU setup-stage costs and source hashes
+remain private. Native reset is slower here; it is not hidden in steady timing.
+The actual paired CLI run and Ruff checks pass.

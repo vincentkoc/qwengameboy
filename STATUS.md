@@ -978,3 +978,23 @@ state and proof hashes remain private. This is still initialization, with no
 compiled title or continuous boot frame claimed. Next: complete the reusable
 NumPy/native paired benchmark, then resume this state and private trade
 preparation. The verified visible Charmeleon export remains unchanged.
+
+## Current whole-backend full-memory measurement
+The reusable `benchmark --backend compare --repeat 2` command passes both
+alternating NumPy/native pairs, independently checks each SM83 trace and
+compares all numeric-state bits, next token, position and counts. Both original
+1 MiB workloads and trace hashes are unchanged. Mean steady wall is
+57.054297 / 0.898934 s for boundary17 and 15.303925 / 0.270300 s for store5
+(NumPy/native): measured ratios 63.469x / 56.618x. Mean process-CPU ratios
+are 64.025x / 58.540x. All eight complete states and traces agree.
+
+No other project inference or reference advancement overlaps measurement;
+unrelated host load is uncontrolled. Compilation, emission, executor setup,
+reset and seed are separate in `docs/PERFORMANCE.md`, including native's slower
+ROM reset. Ruff checks pass. These are bounded original-program results, not
+commercial phased-workload speed or gameplay FPS. The earlier 6.5–6.8x result
+above remains historical evidence for its earlier kernel.
+
+Compiled boot now resumes the same checked 28,734-record state with an 8,192
+record budget. A separate full-capacity start-of-M checkpoint is being emitted;
+the uninterrupted boot retains its original coefficient sampling profile.
