@@ -285,7 +285,10 @@ int qgb_forward(Model *m,int token) {
         for(int vi=0;vi<la->count;vi++) {
             int i=la->active[vi];beta[i]=bf(1.0f/(1.0f+expf(-beta[i])));
         }
-        memset(out,0,nv*128*sizeof(float));
+        /* Only the downstream projection consumes this scratch vector. */
+        if(la->maps[4].nused < nv*128) {
+            for(int j=0;j<la->maps[4].nused;j++)out[la->maps[4].used[j]]=0.0f;
+        } else memset(out,0,nv*128*sizeof(float));
         if(profiling)stage=now_ns();
         for(int vi=0;vi<la->count;vi++) {
             int v=la->active[vi],kh=v/(nv/nk);

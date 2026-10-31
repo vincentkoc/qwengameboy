@@ -1633,3 +1633,26 @@ resumes the exact current snapshot under published atomic/coalesced flags with
 its original ordinary-input controller and deadline. This is the active trade
 route, distinct from the frozen speed screens. Uninterrupted boot and the full
 battle script also continue; neither has reached its final commercial gate.
+
+
+The physical native kernel now clears only GDN output scratch columns consumed
+by the emitted downstream projection, with the original full clear for dense
+consumers. Four alternating frozen full-memory busy-boot runs match every
+numeric bit and trace, with no replay: full clear 5.794847 / 6.013968 s;
+consumed columns 4.973812 / 5.700765 s for the same 128 records / 5,038 forwards.
+Setup/warmup and source/trace identities are separate in PERFORMANCE.md.
+Eighteen native/journal/arithmetic/stock-HF cases pass in 280.49 s, including the
+phased coalesced HALT/wake sequence through unmodified HF. Both independently
+checked actual DMA/full-frame atomic cases pass under the new kernel in 35.84 s;
+all counts and CPU/frame hashes remain unchanged. Their end/start-of-M setup /
+execution is 4.813952 / 10.339655 s and 4.591066 / 12.462975 s. These are separate
+qualification timings, not another controlled performance comparison.
+
+The legacy full-turn budget naturally ends at 892,928 cumulative checked
+records / 3,979,228 T / 57 frames, script action 7 of 58 still pending. Its last
+524,288-record setup / execution / snapshots are
+20.517466 / 4,929.964823 / 743.006604 s. It resumes that same checked controller
+with qualified atomic/coalesced execution, without repeating any button event.
+The already loaded next budget keeps its earlier kernel identity. Retained
+trace serialization is measured separately; commercial boot/trade completion
+and the final full-turn gate remain outstanding, not externally blocked.

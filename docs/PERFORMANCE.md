@@ -1085,3 +1085,32 @@ These short waits expose retained-trace setup/serialization cost; the execution
 ratio does not describe end-to-end resume time or whole battle completion. CPU
 trace SHA-256: `fd65c184ef5176d28abf9a0ba1c185f32d8e5eec65e3aac522566d568c997dca`;
 phase trace: `38bbb856d45e73acdaf363e0868bed97366c63de9bbad30c85d08dcc0bd7d9ae`.
+
+
+### Consumed-column output scratch clearing
+
+Each GDN layer previously cleared the global value-head output scratch, even
+when its downstream emitted projection consumed very few columns. It now clears
+exactly that projection's coefficient-column support; a dense consumer retains
+the full clear. Active heads still perform the same arithmetic, including every
+recurrent update, and every consumed zero-query output still starts at +0.
+No recurrent storage, coefficient, reduction order or CPU operation changes.
+
+Four alternating runs of the frozen full-memory uninterrupted-boot program agree
+in all numeric bits, next token, position, CPU/input/phase traces and host/reference
+state after 16 warmup and 128 measured records / 5,038 physical forwards. There
+is zero replay. Shared loading: 0.845696 s.
+
+| Trial / clear | Setup s | Warmup s | Measured wall s | Process CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| 0 full | 18.471165 | 0.679340 | 5.794847 | 5.706162 |
+| 0 consumed columns | 16.910925 | 0.825783 | 4.973812 | 4.954784 |
+| 1 consumed columns | 15.590056 | 0.661461 | 5.700765 | 5.625321 |
+| 1 full | 15.375572 | 0.640251 | 6.013968 | 5.927960 |
+
+These concurrent raw runs show a modest physical-kernel improvement. Setup,
+warmup and complete comparisons are outside measured execution; no game FPS or
+uninterrupted boot completion is claimed. Private receipt SHA-256:
+`5646ae14294e338b6476d144bbb779b153721e2a6e981b324f61ccad8c7f31c7`.
+CPU trace: `e747e11f0f356cf16be7ce35e336454cc4a69b0c7bce420640e273b6d5ae5c14`;
+phase trace: `5c5eb853ef936d8007283d434c23819644160d80d4b178d54386e075284f90c8`.
