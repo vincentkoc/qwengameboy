@@ -23,8 +23,10 @@ class Machine:
         backend=None,
         timing="boundary",
     ):
-        if timing not in ("boundary", "mcycle"):
+        if timing not in ("boundary", "mcycle", "reads"):
             raise ValueError("invalid bus timing")
+        if bool(compiled.tables.get("timed_reads")) != (timing == "reads"):
+            raise ValueError("timed-read circuit and reads timing must be selected together")
         self.timing = timing
         self.bus_control = 0
         self.compiled = compiled
@@ -38,6 +40,8 @@ class Machine:
         self.commits = []
         self.decoder = []
         self.pending_events = None
+        self.read_elapsed = 0
+        self.phase_tokens = []
         self.program = bytes(program)
         self.eram = bytearray(32768)
         self.host.mirror[: min(len(program), 32768)] = program[:32768]
@@ -67,6 +71,8 @@ class Machine:
                 self.bus_control = event.value
             elif event.address == -2:
                 inputs = [k.WAKE]
+            elif event.address == -3:
+                inputs = [event.value]
             elif event.address == 0xFF0F:
                 inputs = [token(k.IF, event.value)]
             elif event.address == 0xFFFF:
@@ -114,7 +120,7 @@ class Machine:
             )
 
     def instruction(self, advance=True):
-        if not advance and self.timing == "mcycle":
+        if not advance and self.timing != "boundary":
             raise RuntimeError("linked scheduling currently requires boundary write timing")
         if self.pending_events is not None:
             raise RuntimeError("finish the pending peripheral clock before another instruction")
@@ -124,6 +130,8 @@ class Machine:
                 flags = self.host.bus_flags()
                 if flags != self.bus_control:
                     self.inject([Event(self.host.cycle, -1, flags, "bus-control")])
+            if self.timing == "reads":
+                self.prepare_reads()
             self.backend.forward(STEP)
         for expected in k.FIELDS[len(record) :]:
             t = self.backend.next_token
@@ -160,9 +168,9 @@ class Machine:
                     address, self.bus_control, True
                 ):
                     writes.append((flag, address, fields[data]))
-        elapsed = 0
+        elapsed = self.read_elapsed
         for flag, address, value in writes:
-            if advance and self.timing == "mcycle":
+            if advance and self.timing in ("mcycle", "reads"):
                 offset = (
                     fields[CYCLES] - (8 if flag == 1 else 4)
                     if fields[CONTROL] & 16
@@ -188,10 +196,35 @@ class Machine:
         self.pending_events = start
         self.commits.append(tuple(record))
         self.decoder = []
+        self.read_elapsed = 0
         if advance:
             self.host.tick(fields[CYCLES] - elapsed)
             self.flush_events()
         return fields, continuation
+
+    def prepare_reads(self):
+        """Read phases come from weights; the host has no opcode/address decoder."""
+        self.inject([Event(self.host.cycle, -3, k.PREPARE, "compiled-read-phase")])
+        times = []
+        for family in (k.READ_TIME, k.READ2_TIME):
+            output = self.backend.next_token
+            if output // 256 != family or output % 256 not in (0, 8, 12, 16):
+                raise RuntimeError("invalid compiled read schedule")
+            self.phase_tokens.append((self.host.cycle, output))
+            times.append(output % 256)
+            self.backend.forward(output)
+        if times[1] and (not times[0] or times[1] != times[0] + 4):
+            raise RuntimeError("invalid compiled second read schedule")
+        self.read_elapsed = 0
+        for when, command in zip(times, (k.SAMPLE, k.SAMPLE2)):
+            if not when:
+                continue
+            self.inject(self.host.tick(when - self.read_elapsed))
+            self.read_elapsed = when
+            flags = self.host.bus_flags()
+            if flags != self.bus_control:
+                self.inject([Event(self.host.cycle, -1, flags, "bus-control")])
+            self.inject([Event(self.host.cycle, -3, command, "compiled-read-phase")])
 
     def flush_events(self):
         if self.pending_events is None:
@@ -208,7 +241,7 @@ class Machine:
 
     def snapshot(self):
         return {
-            "version": 2,
+            "version": 3,
             "timing": self.timing,
             "bus_control": self.bus_control,
             "cpu": self.backend.snapshot(),
@@ -217,12 +250,14 @@ class Machine:
             "commits": copy.deepcopy(self.commits),
             "decoder": self.decoder.copy(),
             "pending_events": self.pending_events,
+            "read_elapsed": self.read_elapsed,
+            "phase_tokens": self.phase_tokens.copy(),
             "program": self.program,
             "eram": bytes(self.eram),
         }
 
     def restore(self, snapshot):
-        if snapshot["version"] != 2:
+        if snapshot["version"] != 3:
             raise ValueError("incompatible machine snapshot")
         self.timing = snapshot["timing"]
         self.bus_control = snapshot["bus_control"]
@@ -234,6 +269,8 @@ class Machine:
         self.commits = copy.deepcopy(snapshot["commits"])
         self.decoder = snapshot["decoder"].copy()
         self.pending_events = snapshot["pending_events"]
+        self.read_elapsed = snapshot["read_elapsed"]
+        self.phase_tokens = snapshot["phase_tokens"].copy()
 
 
 class PairedMachines:

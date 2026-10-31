@@ -25,19 +25,29 @@ def main():
         action="store_true",
         help="omit compiled peripheral bus gates for v1 comparison",
     )
+    compile_parser.add_argument(
+        "--timed-reads", action="store_true", help="emit scheduled data-read phases"
+    )
     run_parser = commands.add_parser("run", help="bounded execution; no ROM downloads")
     run_parser.add_argument("--checkpoint", type=Path, required=True)
     run_parser.add_argument("--rom", type=Path, required=True)
     run_parser.add_argument("--instructions", type=int, default=100)
     run_parser.add_argument("--backend", choices=["native", "numpy"], default="native")
-    run_parser.add_argument("--timing", choices=["mcycle", "boundary"], default="mcycle")
+    run_parser.add_argument("--timing", choices=["mcycle", "boundary", "reads"], default="mcycle")
     args = parser.parse_args()
     start = time.perf_counter()
     if args.command == "compile":
+        if args.timed_reads and args.legacy_bus:
+            parser.error("timed reads require compiled bus gates")
         if args.output.exists():
             parser.error("output already exists; choose another path")
         compiled = core.compile_core(
-            core.dmg_pages(), args.rom_size, args.mapper, compact_address_gates=True
+            core.dmg_pages(),
+            args.rom_size,
+            args.mapper,
+            compact_address_gates=True,
+            bus_control=not args.legacy_bus,
+            timed_reads=args.timed_reads,
         )
         weights = emit(compiled)
         checkpoint.save(weights, args.output)
@@ -78,6 +88,7 @@ def main():
             "execution_seconds": time.perf_counter() - start,
             "instructions": len(machine.commits),
             "generated_tokens": sum(len(r) for r in machine.commits),
+            "generated_read_phase_tokens": len(machine.phase_tokens),
             "input_tokens": sum(len(tokens) for _, tokens in machine.input_trace),
             "t_cycles": sum(r[core.FIELDS.index(CYCLES)] % 256 for r in machine.commits),
             "completed_frame_hashes": machine.host.frame_hashes,

@@ -35,6 +35,8 @@ D, E, H, L, C, SPLO, SPHI, M2LO, M2HI, M2VAL, NO2, STATUS, IF, IE = range(15, 29
 ACK, WAKE = 29, 4
 ROMBANK, RAMBANK, RAMENABLE = 30, 31, 32
 BUS = 33
+READ_TIME, READ2_TIME = 34, 35
+PREPARE, SAMPLE, SAMPLE2 = 5, 6, 7
 REGS = [B, C, D, E, H, L, None, A]
 FIELDS = [
     PCLO,
@@ -126,9 +128,12 @@ def compile_core(
     mapper="none",
     compact_address_gates=False,
     bus_control=False,
+    timed_reads=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
+    if timed_reads and not bus_control:
+        raise ValueError("timed reads require compiled bus-control gates")
     from . import rom as packed_rom
 
     tables = {}
@@ -138,11 +143,18 @@ def compile_core(
     const = g.const
     fam = {
         i: g.token_feature(f"family{i}", lambda t, i=i: int(t // 256 == i))
-        for i in range(34 if bus_control else 33)
+        for i in range(36 if timed_reads else 34 if bus_control else 33)
     }
     step = g.token_feature("STEP", lambda t: int(t == STEP))
     commit = g.token_feature("COMMIT", lambda t: int(t == COMMIT))
     val = [g.token_feature(f"payload{i}", lambda t, i=i: (t >> i) & 1) for i in range(8)]
+
+    def capture(bits, command, name):
+        trigger = g.token_feature(name + ".capture", lambda t: int(t == command))
+        return g.slot_head(
+            name, {0: trigger}, {0: one}, {i + 2: b for i, b in enumerate(bits)}, one
+        )
+
     state = {}
     for field in REGISTER_FIELDS + [MLO, MHI] + ([BUS] if bus_control else []):
         write = fam[field]
@@ -298,7 +310,9 @@ def compile_core(
         isif = eq(bits, 0xFF0F, name + ".IF")
         isie = eq(bits, 0xFFFF, name + ".IE")
         # Special interrupt registers are authoritative state heads, not host responses.
-        output = choose([(isif, irq), (isie, ie), (one - isif - isie, output)], 8, name + ".io")
+        output = choose(
+            [(isif, state[IF]), (isie, state[IE]), (one - isif - isie, output)], 8, name + ".io"
+        )
         valid += g.and_([one - valid, isif + isie], name + ".special.valid")
         if bus_control:
             ok = allowed(bits, name + ".bus")
@@ -314,12 +328,19 @@ def compile_core(
     op, valid_op = memory(pc, "fetch.op")
     imm, valid_imm = memory(fetch1, "fetch.imm")
     high, valid_high = memory(fetch2, "fetch.high")
+    if timed_reads:
+        fetch = capture(op + imm + high + [valid_op, valid_imm, valid_high], PREPARE, "fetch.latch")
+        op, imm, high = fetch[:8], fetch[8:16], fetch[16:24]
+        valid_op, valid_imm, valid_high = fetch[24:]
+        boundary = capture(ie + irq, PREPARE, "boundary.irq")
+        ie, irq = boundary[:8], boundary[8:]
     opcodes = {i: eq(op, i, f"op.{i:02x}") for i in range(256)}
     cb_ops = {i: eq(imm, i, f"cb.{i:02x}") for i in range(256)}
     cond = [one - flags[7], flags[7], one - flags[4], flags[4]]
     reg = [state[f] if f is not None else None for f in REGS]
     # Select one shared read address for every base/CB data-read class.
     read_cases, read_enable, read2_enable = [], const(0)[0], const(0)[0]
+    read_times = []
     for opcode in range(256):
         x, y, z, p, q = (
             opcode >> 6,
@@ -328,7 +349,7 @@ def compile_core(
             (opcode >> 4) & 3,
             (opcode >> 3) & 1,
         )
-        address, enabled, second = None, one, False
+        address, enabled, second, read_cycle = None, one, False, 8
         if x == 0 and z == 2 and q:
             address = pairs[min(2, p)]
         elif x == 0 and z in (4, 5) and y == 6 or x in (1, 2) and z == 6 and opcode != 0x76:
@@ -336,11 +357,14 @@ def compile_core(
         elif opcode == 0xCB:
             address = pairs[2]
             enabled = eq(imm[:3], 6, "cb.memory")
+            read_cycle = 12
         elif x == 3 and z == 0 and y < 4:
             address, enabled, second = sp, cond[y], True
+            read_cycle = 12
         elif x == 3 and z == 1 and (not q or p < 2):
             address, second = sp, True
         elif opcode in (0xF0, 0xF2, 0xFA):
+            read_cycle = 16 if opcode == 0xFA else 12 if opcode == 0xF0 else 8
             address = (
                 imm + const(0xFF)
                 if opcode == 0xF0
@@ -351,12 +375,18 @@ def compile_core(
         if address is not None:
             active = g.and_([opcodes[opcode], enabled], f"read.{opcode:02x}")
             read_cases.append((active, address))
+            read_times.append((active, const(read_cycle)))
             read_enable += active
             if second:
                 read2_enable += active
     data_addr = choose(read_cases + [(one - read_enable, zp)], 16, "read.address")
     data, valid_data = memory(data_addr, "read.data")
     data2, valid_data2 = memory(increment(data_addr, 1, "read.address+1"), "read.data2")
+    if timed_reads:
+        first = capture(data + [valid_data], SAMPLE, "read.latch")
+        second = capture(data2 + [valid_data2], SAMPLE2, "read2.latch")
+        data, valid_data = first[:8], first[8]
+        data2, valid_data2 = second[:8], second[8]
     reg[6] = data
     source = choose([(eq(op[:3], i, f"source.{i}"), r) for i, r in enumerate(reg)], 8, "source")
     dest = choose([(eq(op[3:6], i, f"dest.{i}"), r) for i, r in enumerate(reg)], 8, "dest")
@@ -892,6 +922,20 @@ def compile_core(
         ([step, one - ct[3]], const(PCLO, family_bits) + out[PCLO]),
         ([step, ct[3]], const(0, family_bits) + const(TRAP)),
     ]
+    if timed_reads:
+        first_time = choose(read_times, 8, "read.time")
+        second_time = increment(first_time, 4, "read2.time")
+        first_time = choose(
+            [(g.and_([execute, read_enable], "read.active"), first_time)], 8, "read.when"
+        )
+        second_time = choose(
+            [(g.and_([execute, read2_enable], "read2.active"), second_time)], 8, "read2.when"
+        )
+        prepare = g.token_feature("PREPARE", lambda t: int(t == PREPARE))
+        cases += [
+            ([prepare], const(READ_TIME, family_bits) + first_time),
+            ([fam[READ_TIME]], const(READ2_TIME, family_bits) + second_time),
+        ]
     for i, r in enumerate(FIELDS[:-1]):
         active = fam[r] + (fam[NOVAL] if r == MVAL else fam[NO2] if r == M2VAL else 0)
         nxt = FIELDS[i + 1]
@@ -917,7 +961,7 @@ def compile_core(
         code,
         state,
         latch,
-        vocab_size=(34 if bus_control else 33) * 256,
+        vocab_size=(36 if timed_reads else 34 if bus_control else 33) * 256,
         family_bits=family_bits,
         tables={
             "rom_heads": tables,
@@ -925,6 +969,7 @@ def compile_core(
             "mapper": mapper,
             "pages": pages,
             "bus_control": bus_control,
+            "timed_reads": timed_reads,
         },
     )
 

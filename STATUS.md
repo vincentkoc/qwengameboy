@@ -58,9 +58,11 @@ benchmark or commercial compatibility result is inferred from these surfaces.
 ## Remaining gates and real limits
 M3 now has progressive pixels, scroll/window/object timing stalls, line-153 LY
 behavior, compiled DMA/PPU bus restrictions and final-M-cycle write timing. The
-actual full-frame homebrew proof passes without idle skipping. A complete fetch
-FIFO, precise intra-instruction CPU reads, permission changes mid-instruction,
-OAM corruption and DMA collision pixels remain unqualified. Guest VRAM/OAM and
+actual full-frame homebrew proof passes without idle skipping. An optional emitted read-phase protocol now samples data at its last read
+machine cycle, preserving boundary IRQ selection. All base/CB decode cases and
+a stock HF late-memory sample pass. Opcode/operand fetches remain at the
+boundary; write permissions remain selected when results are computed. A complete
+fetch FIFO, OAM corruption and DMA collision pixels remain unqualified. Guest VRAM/OAM and
 CPU state remain recurrent; host mirrors serve disclosed rendering/DMA only.
 RTC, CGB and audio are unsupported. No idle skipping is implemented.
 
@@ -75,3 +77,18 @@ implemented; no pretrained gameplay result or fused-weight claim is made yet.
 Language and machine contexts remain separate. A public small Qwen checkpoint
 is being prepared for local testing; no paid service or commercial asset is used.
 No generated checkpoint, commercial asset, secret or local receipt is committed.
+
+## Read-phase increment
+`timed_reads=True` / `timing="reads"` uses emitted READ_TIME/READ2_TIME tokens
+and PREPARE/SAMPLE inputs. The host advances peripherals; the circuit captures
+recurrent memory and computes all CPU results. DIV crossing a read phase, VRAM
+access becoming blocked, and IRQ arrival during a load pass. The 512 base/CB
+decode cases (including the 11 undefined-opcode traps) plus four targeted tests
+passed in 60.33 s. Stock unmodified HF matches every generated phase and CPU
+record token for a late-memory-change load (32.33 s including model setup).
+Mid-record disk replay preserves the already-advanced read clock (5.13 s).
+See `docs/READ_TIMING.md` for the exact contract and remaining fetch/write limits.
+Whole-machine snapshots now use schema 3; older whole-machine snapshots fail
+explicitly. CLI now wires its default bus gates and optional read protocol.
+Fresh-process full-memory timed checkpoint/run, legacy checkpoint replay, DMA
+write timing and native cache fidelity passed together (4 tests, 33.78 s).

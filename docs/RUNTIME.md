@@ -106,6 +106,10 @@ This is a private project description, not a public posting instruction.
 See [full-frame proof](FRAME_PROOF.md) for current progressive pixel timing,
 compiled DMA/PPU access gates and machine-cycle write scheduling. `Machine` now
 defaults to native tensor arithmetic; pass `backend=Executor` from
-`numpy_backend` for the older generic implementation. Snapshot schema version 2
+`numpy_backend` for the older generic implementation. Snapshot schema version 3
 retains pipeline state and rejects incompatible older whole-machine snapshots.
 The text-only pretrained controller bridge is documented in `PLAYER.md`.
+
+The optional [compiled data-read phases](READ_TIMING.md) advance timer/PPU/DMA
+before the actual in-model load. Legacy boundary and final-write timing remain
+available; the current read/fetch and write-permission limits are explicit there.

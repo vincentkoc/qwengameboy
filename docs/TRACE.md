@@ -62,3 +62,9 @@ DMA source reads; CPU reads still use recurrent memory. Reduced circuits reject
 DMA with omitted source/destination pages. Full snapshots also retain a pending
 peripheral interval and partially decoded record. See `RUNTIME.md` for usage,
 measured link proof and precise limitations.
+
+## Optional timed-read ABI
+
+[READ_TIMING.md](READ_TIMING.md) defines the emitted read schedule and explicit
+PREPARE/SAMPLE inputs. Boundary and final-write modes retain the original record;
+the read-timed circuit adds two generated schedule tokens per instruction.
