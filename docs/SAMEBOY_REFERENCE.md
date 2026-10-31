@@ -50,3 +50,11 @@ callback or a strict caller-supplied run budget. A partial result retains the
 exact CPU state and reports the consumed run calls. Connected peers reject
 this method because both clocks need shared scheduling. Counts are run calls,
 not a claim that each call is one retired instruction.
+
+`advance_link()` batches both connected reference CPUs, always running the
+lower elapsed 8 MHz clock until both requested intervals complete or the
+shared run budget expires. It retains partial state and reports each peer
+separately. Buttons remain ordinary controller inputs. This avoids Python
+per-instruction dispatch during reference preparation; production tensor
+execution is unchanged. Both internal-clock orientations match manual shared
+scheduling in complete bus views, pixels, clocks and run counts.

@@ -100,3 +100,18 @@ int qgb_sameboy_frame(void *context,uint8_t buttons,unsigned limit,unsigned *ste
     }
     return p->frames>=target;
 }
+
+/* Both isolated reference CPUs share elapsed-clock scheduling. */
+int qgb_sameboy_pair(void *left,void *right,uint64_t interval,unsigned limit,uint64_t *counts){
+    struct qgb_sameboy *a=left,*b=right;
+    if(a->peer!=b || b->peer!=a)return -1;
+    uint64_t targets[2]={a->clocks+interval,b->clocks+interval};
+    counts[0]=counts[1]=0;
+    while(a->clocks<targets[0] || b->clocks<targets[1]){
+        if(counts[0]+counts[1]>=limit)return 0;
+        unsigned i=a->clocks>=targets[0]?1:b->clocks>=targets[1]?0:a->clocks<=b->clocks?0:1;
+        if(!qgb_sameboy_step(i?right:left))return -1;
+        counts[i]++;
+    }
+    return 1;
+}

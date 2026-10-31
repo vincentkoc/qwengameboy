@@ -1377,3 +1377,11 @@ randomized power-on wave RAM; the declared oracle entry now zeroes it explicitly
 A private reference boot with the genuine game save reaches the title through
 ordinary execution. It advances link preparation only; no additional compiled
 boot or trade gate is claimed.
+
+Shared bit-reference batching is also qualified: twelve SameBoy cases pass in
+41.48 s. Both internal-clock orientations match manual lower-clock scheduling
+for partial and complete bounded intervals, including every inspected CPU-bus
+byte, rendered pixel, clock and run count. This is reference-only acceleration,
+not host CPU execution in the compiled runtime. A genuine-save CONTINUE and
+ordinary navigation reach the link counter with Kadabra still level 16; two
+isolated replays are being attached through bit callbacks.

@@ -164,3 +164,55 @@ def test_bounded_frame_runner_matches_instruction_stepping(sources):
     finally:
         slow.close()
         fast.close()
+
+
+@pytest.mark.parametrize("master", [0, 1])
+def test_bounded_link_runner_matches_shared_instruction_schedule(sources, master):
+    groups = [
+        [
+            SameBoyReference(cartridge((0x96, 0x11), 0x81 if master == 0 else 0x80), sources),
+            SameBoyReference(cartridge((0x69, 0xCC), 0x81 if master == 1 else 0x80), sources),
+        ]
+        for _ in range(2)
+    ]
+    slow, fast = groups
+    try:
+        with pytest.raises(ValueError, match="connected"):
+            fast[0].advance_link()
+        for group in groups:
+            group[0].connect(group[1])
+        for kwargs in (
+            {"clock_8mhz": True},
+            {"clock_8mhz": 0},
+            {"run_limit": False},
+            {"run_limit": 4000001},
+        ):
+            with pytest.raises(ValueError):
+                fast[0].advance_link(**kwargs)
+        for interval, limit in ((1, 1), (128, 10000), (16384, 100000)):
+            targets = [p.stats()["clock_8mhz"] + interval for p in slow]
+            result = fast[0].advance_link(clock_8mhz=interval, run_limit=limit)
+            clocks = [p.stats()["clock_8mhz"] for p in slow]
+            calls = [0, 0]
+            while any(clocks[i] < targets[i] for i in range(2)) and sum(calls) < limit:
+                i = (
+                    1
+                    if clocks[0] >= targets[0]
+                    else 0
+                    if clocks[1] >= targets[1]
+                    else 0
+                    if clocks[0] <= clocks[1]
+                    else 1
+                )
+                clocks[i] += slow[i].step()
+                calls[i] += 1
+            assert result["interval_complete"] == all(clocks[i] >= targets[i] for i in range(2))
+            assert result["run_calls"] == calls
+            for a, b in zip(slow, fast):
+                assert a.stats() == b.stats() and a.run_calls == b.run_calls
+                assert a.memory() == b.memory() and a.pixels() == b.pixels()
+        assert [p.memory()[0xC000:0xC002] for p in fast] == [b"\x69\xcc", b"\x96\x11"]
+    finally:
+        for group in groups:
+            for p in group:
+                p.close()

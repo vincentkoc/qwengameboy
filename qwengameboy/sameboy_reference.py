@@ -114,6 +114,13 @@ def library(root):
             lib.qgb_sameboy_destroy.argtypes = [c.c_void_p]
             lib.qgb_sameboy_battery.argtypes = [c.c_void_p, c.c_void_p, c.c_size_t]
             lib.qgb_sameboy_frame.argtypes = [c.c_void_p, c.c_uint8, c.c_uint, c.POINTER(c.c_uint)]
+            lib.qgb_sameboy_pair.argtypes = [
+                c.c_void_p,
+                c.c_void_p,
+                c.c_uint64,
+                c.c_uint,
+                c.POINTER(c.c_uint64),
+            ]
         except BaseException:
             scratch.cleanup()
             raise
@@ -206,6 +213,30 @@ class SameBoyReference:
         if result < 0:
             raise RuntimeError("SameBoy reference did not advance")
         return {"frame_callback_complete": bool(result), "run_calls": count.value, **self.stats()}
+
+    def advance_link(self, *, clock_8mhz=140448, run_limit=1000000):
+        """Bounded reference-only pair stepping; callbacks relay individual bits."""
+        self.check_open()
+        if not self.peer:
+            raise ValueError("connected reference peer required")
+        self.peer.check_open()
+        if type(clock_8mhz) is not int or not 1 <= clock_8mhz <= 100000000:
+            raise ValueError("clock interval must be 1..100000000")
+        if type(run_limit) is not int or not 1 <= run_limit <= 4000000:
+            raise ValueError("reference run limit must be 1..4000000")
+        counts = (c.c_uint64 * 2)()
+        result = self.lib.qgb_sameboy_pair(
+            self.context, self.peer.context, clock_8mhz, run_limit, counts
+        )
+        self.run_calls += counts[0]
+        self.peer.run_calls += counts[1]
+        if result < 0:
+            raise RuntimeError("SameBoy reference pair did not advance")
+        return {
+            "interval_complete": bool(result),
+            "run_calls": list(counts),
+            "peers": [self.stats(), self.peer.stats()],
+        }
 
     def load_battery(self, data):
         """Owner-provided save, before execution; never a live party-state edit."""
