@@ -159,3 +159,39 @@ def test_compact_numeric_capture_covers_all_bits_without_aliasing():
     native.state[0]["history"].view(np.uint32).reshape(-1)[0] = 0x80000000
     assert not native.matches_numeric_state(captured)
     assert before["state"][0]["history"].view(np.uint32).reshape(-1)[0] == 0
+
+
+def test_numeric_rewind_removes_unprojected_key_history():
+    weights = emit(compile_spike())
+    prefix = "model.layers.0.linear_attn."
+    projection = weights.weights[prefix + "in_proj_qkv.weight"]
+    nk = weights.config["linear_num_key_heads"]
+    # A generic weight fixture has no projected queries or keys. Its temporary
+    # key comes only from restored convolution history, then disappears.
+    projection.data = {k: v for k, v in projection.data.items() if k[0] >= 2 * nk * 128}
+    replay, rebuilt = NativeExecutor(weights), NativeExecutor(weights)
+    head = replay.layers[0]["active"][0]
+    row = nk * 128 + head // (replay.nv // replay.nk) * 128
+    for executor in (replay, rebuilt):
+        executor.layers[0]["conv"][row] = [1, 0, 0, 0]
+    replay.state[0]["history"][row] = [0, 1, 0, 0]
+    replay.bind()
+    token = seed_tokens(HOME_BREW)[0]
+    replay.forward(token)
+    saved = replay.snapshot()
+    saved["state"][0]["history"].fill(0)
+    # A zero key must leave signed-zero recurrent bits untouched. A stale
+    # nonzero support would execute an unnecessary rank-one update.
+    saved["state"][0]["recurrent"][head].fill(-0.0)
+    rebuilt.restore(saved)
+    for target, source in zip(replay.state, saved["state"], strict=True):
+        np.copyto(target["history"], source["history"])
+        for h in target["recurrent"]:
+            np.copyto(target["recurrent"][h], source["recurrent"][h])
+    replay.numeric_state_changed()
+    for _ in range(4):
+        assert replay.forward(token) == rebuilt.forward(token)
+        assert np.array_equal(
+            replay.capture_numeric_state()["numeric_bits"],
+            rebuilt.capture_numeric_state()["numeric_bits"],
+        )

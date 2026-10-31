@@ -358,6 +358,9 @@ class NativeExecutor(Executor):
         ):
             for m in native.maps:
                 m.valid = 0
+            # Rewind can remove the last unprojected history row in a head.
+            # That head then has no pending convolution to invalidate it.
+            c.memset(native.support, 0, c.sizeof(Support) * self.nk)
             support = convolution_support(layer, state)
             conv["active"] = support
             conv["cached"].fill(0)

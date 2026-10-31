@@ -1297,3 +1297,26 @@ and restoration excluded. Separate instrumented gated-delta time is 2.316924
 versus 0.442157 s. Concurrent work limits these to screening evidence; complete
 costs and receipt hashes are in `docs/PERFORMANCE.md`. Existing long jobs retain
 their loaded qualified runtimes until a safe continuation.
+
+A follow-up audit finds a support-cache rewind edge: removing the last
+unprojected key-history row leaves no pending convolution to invalidate that
+head. A signed-zero recurrent-state fixture reproduces a bit mismatch before
+the fix. Numeric invalidation now clears every head's derived support before
+rebuilding convolution work. Twelve native/arithmetic tests pass in 10.60 s,
+including the regression. Eight periodic physical/state/stock-HF cases also
+pass in 162.42 s; all numeric state, phase inputs and outputs stay exact.
+No mismatch was observed in the cartridge runs, which use fixed-point reuse
+rather than in-place periodic numeric replay.
+
+Uninterrupted initialization reaches two complete host frames at 135,525 checked
+records / 986,832 T, with 4,936,812 generated tokens and 5,421,615 actual forwards
+(no reuse). This continuation pins the published active-head kernel. Setup is
+14.917263 s, execution 958.670349 s, saves 35.989608 s. CPU trace is
+`bb586fe6bb2b56291a46695f945c4e3102f67d5557abaeb1146a448ea5844b43`;
+phase trace is
+`cfa4fcff380b4862ed95146e1cf5c4d4b2b6de48f430e469f8ad7bd11c3b578b`.
+Both startup frames are white. A separate C replay also renders white after
+its LCD enable; differing clocks and the uninformative image do not establish
+a meaningful boot-image gate. Continuation toward later frames is active.
+Ordinary-input reference play has reached level-16 Kadabra by normal evolution;
+its private recipe/start advances preparation only, with no compiled trade claim.
