@@ -11,10 +11,12 @@ from qwengameboy.machine import Machine
 
 
 @pytest.mark.parametrize("source", ["timer", "joypad", "serial", "ppu"])
+@pytest.mark.parametrize("atomic", [False, True], ids=("token-tape", "atomic-record"))
 def test_coalesced_halt_matches_eager_cpu_and_host_and_exact_physical_tape(
     compiled,  # noqa: F811
     tmp_path,
     source,
+    atomic,
 ):
     c, weights = compiled
     irq, vector = {"timer": (4, 0x50), "joypad": (16, 0x60), "serial": (8, 0x58), "ppu": (1, 0x40)}[
@@ -38,8 +40,9 @@ def test_coalesced_halt_matches_eager_cpu_and_host_and_exact_physical_tape(
         for m in memories:
             m[0xFF44] = 143
     eager, deferred, fast = [
-        pair(c, weights, programs, initials, memories, replay) for replay in (False, False, True)
+        pair(c, weights, programs, initials, memories, False) for _ in range(3)
     ]
+    fast.scheduler.enable_forward_tapes(atomic=atomic)
     drivers = eager, deferred, fast
     for driver in drivers:
         for m in driver.scheduler.machines:
@@ -83,6 +86,8 @@ def test_coalesced_halt_matches_eager_cpu_and_host_and_exact_physical_tape(
             assert m.halt_io.deferred_events > 0 and m.halt_io.syncs > 0
             assert any(e.source == "halt-io-sync" for e, _ in m.input_trace)
         assert sum(t.reused_forwards for t in fast.scheduler.forward_tapes) > 0
+        if atomic:
+            assert sum(t.atomic_records for t in fast.scheduler.forward_tapes) > 0
         if source == "timer" and not replay:
             for driver, path in zip(drivers, saved):
                 driver.restore(checkpoint.load_snapshot(path))
@@ -124,7 +129,8 @@ def test_halt_io_checkpoint_admission_and_legacy_restore(compiled):  # noqa: F81
     assert m.halt_io is None and m.snapshot()["version"] == 4
 
 
-def test_coalesced_halt_wake_and_tape_match_unmodified_stock_hf():
+@pytest.mark.parametrize("atomic", [False, True], ids=("token-tape", "atomic-record"))
+def test_coalesced_halt_wake_and_tape_match_unmodified_stock_hf(atomic):
     import torch
 
     from qwengameboy.core_validate import compare, oracle
@@ -162,7 +168,7 @@ def test_coalesced_halt_wake_and_tape_match_unmodified_stock_hf():
     for m in (slow, fast):
         m.host.divider = 250  # A visible DIV change at T=6, while HALT is generated.
         m.enable_halt_io()
-    tape = ForwardTape(fast)
+    tape = ForwardTape(fast, atomic=atomic)
     ref = oracle(data, initial, memory, dmg_io=True)
     bus = PhaseBus(ref.bus.rom, dmg_io=True)
     bus.__dict__.update(ref.bus.__dict__)
@@ -173,9 +179,7 @@ def test_coalesced_halt_wake_and_tape_match_unmodified_stock_hf():
             for m in (slow, fast):
                 m.set_buttons(1)
         slow.instruction()
-        tape.begin_record()
-        fields, _ = fast.instruction()
-        tape.end_record()
+        fields, _ = tape.step()
         bus.begin(slow.input_trace[offset:], cycle)
         compare(slow.commits[-1], ref)
         bus.finish(fields[k.CYCLES])
@@ -189,6 +193,8 @@ def test_coalesced_halt_wake_and_tape_match_unmodified_stock_hf():
         raise AssertionError("coalesced wake did not reach guest STOP")
     assert slow.host.mirror[0xFFB0] == bus.ram[0xFFB0] == 1
     assert slow.halt_io.sync_events > 0 and tape.reused_forwards > 0
+    if atomic:
+        assert tape.atomic_records > 0
     calls, past = slow.backend.calls, None
     with torch.inference_mode():
         for begin, end in [(0, prefill)] + [(i, i + 1) for i in range(prefill, len(calls))]:

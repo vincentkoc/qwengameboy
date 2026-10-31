@@ -337,3 +337,22 @@ resumes retain it without repeating that flag. Forward tapes are rebuilt locally
 and can attach after an asymmetric partial-record restore. Reports distinguish
 session tape qualification/reuse, total memoized forwards and pending host IO.
 These flags do not establish a commercial boot, frame or trade gate by themselves.
+
+
+## Opt-in literal atomic record replay
+
+`--atomic-records` implies `--forward-tape`. After ordinary full numeric closure,
+a one-record period may additionally qualify for whole-record replay. Admission
+requires generated HALT status, no timed CPU bus action or IRQ acknowledgment,
+two phase commands at the boundary, six zero-offset emitted phases and a bounded
+literal cycle tail. An enabled host IRQ rejects atomic admission. Changed input,
+partial tape position, numeric mutation, restore or rebinding expires admission.
+The scheduler still drains inputs, advances all host/cable clocks and validates
+every completed record/access against its independent scalar reference.
+
+The literal record, phase tokens and command tokens come from physical inference.
+Whole-record closure leaves all numeric bits unchanged; only logical position
+and trace/reuse bookkeeping advance. Tape metadata is never persisted. Disk
+resume must physically requalify. `session_forward_tape.atomic_records` reports
+whole-record reuse separately from per-token forwards. Single-machine callers
+can use `ForwardTape.step()` at complete boundaries under the same contract.

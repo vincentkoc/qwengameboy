@@ -98,6 +98,12 @@ class PhasedLinkedMachines:
             m.read_elapsed = 0
             m.phase_writes, m.phase_attempts = [], []
             self.inputs(i, bus=True)
+            if self.forward_tapes is not None:
+                result = self.forward_tapes[i].replay_atomic_record()
+                if result is not None:
+                    state["result"] = result
+                    self.schedule(i, "end", result[0][k.CYCLES])
+                    return None
             self.command(i, k.BOUNDARY)
             if m.phase_output(k.FETCH_STATE, (0, 1)):
                 self.schedule(i, "opcode", m.fetch_edge)

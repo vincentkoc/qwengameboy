@@ -1036,3 +1036,33 @@ means exact reuse of that proved cycle, not unqualified CPU execution. These are
 concurrent-run raw measurements, not a game FPS claim. CPU/phase hashes equal
 the preceding frozen wait. Private receipt SHA-256:
 `fa8c1d7491a9a9de454e7de3b38814b2f8c5bf5e2855daaed3ab85dadea41f93`.
+
+
+### Literal whole-record closure
+
+An additional default-off optimization admits only a one-record numeric cycle
+whose six emitted bus phases occur at its boundary, with no CPU bus action.
+The cycle must first execute physically and close every recurrent/history bit
+and next token. Reusing the literal record has zero net numeric change; normal
+host inputs, IRQ admission, scalar access checks and every peripheral T-cycle
+remain active. It does not infer an opcode or calculate CPU results.
+
+The same frozen full-memory coalesced paired wait runs for 64 warmup and 512
+measured combined records. All four runs agree in every numeric bit, next token,
+position, CPU/input/phase trace, pending HALT delivery, complete host, scalar
+reference, scheduler, controller and action deadline. Each measured run has
+18,944 logical/reused forwards and zero physical forwards. Each peer physically
+qualifies one cycle during warmup. Shared loading is 3.625327 s.
+
+| Trial / replay | Setup s | Warmup s | Measured wall s | Process CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| 0 per token | 7.133277 | 0.580409 | 0.623854 | 0.603790 |
+| 0 whole record | 5.999552 | 0.386999 | 0.013041 | 0.012066 |
+| 1 whole record | 5.884159 | 0.580673 | 0.012326 | 0.011974 |
+| 1 per token | 5.929167 | 0.429063 | 0.663769 | 0.649121 |
+
+Loading, setup, warmup and comparison are outside measured execution. Concurrent
+project jobs remain active. This measures a stable held-input wait; busy boot
+code has not acquired reusable closure. Do not compound separate experiment
+ratios or infer game FPS. Private receipt SHA-256:
+`cbbbea112564e0008e64bcbc4788d0350d79a7462bb72442ed8d724b17651566`.

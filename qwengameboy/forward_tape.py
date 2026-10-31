@@ -8,12 +8,21 @@ CPU operations nor CPU results are calculated here.
 
 from collections import deque
 
+from . import core
 from .native_backend import NativeExecutor
+from .peripherals import Event
 
 
 class ForwardTape:
     def __init__(
-        self, machine, *, max_period=16, max_tokens=8192, max_writes=1000000, capacity=65536
+        self,
+        machine,
+        *,
+        max_period=16,
+        max_tokens=8192,
+        max_writes=1000000,
+        capacity=65536,
+        atomic=False,
     ):
         backend = machine.backend
         if not isinstance(backend, NativeExecutor) or machine.timing != "reads":
@@ -28,11 +37,16 @@ class ForwardTape:
         ):
             if type(value) is not int or not low <= value <= high:
                 raise ValueError("invalid forward tape bound")
+        if type(atomic) is not bool:
+            raise ValueError("atomic replay flag must be Boolean")
         self.machine, self.backend = machine, backend
+        self.atomic = atomic
+        self.atomic_records = 0
         self.max_period, self.max_tokens, self.capacity = max_period, max_tokens, capacity
         self.max_writes = max_writes
         self.history = deque(maxlen=2 * max_period)
         self.candidate = self.tape = None
+        self.atomic_template = None
         self.index = self.cooldown = 0
         self.attempts = self.closed_periods = self.reused_forwards = self.input_misses = 0
         self.binding = self.current_binding()
@@ -45,6 +59,7 @@ class ForwardTape:
     def discard(self):
         self.history.clear()
         self.candidate = self.tape = None
+        self.atomic_template = None
         self.index = self.cooldown = 0
 
     def check_binding(self):
@@ -103,6 +118,10 @@ class ForwardTape:
                     "records": 0,
                     "tokens": [],
                     "writes": 0,
+                    "cycle": self.machine.host.cycle,
+                    "phases": len(self.machine.phase_tokens),
+                    "inputs": len(self.machine.input_trace),
+                    "commits": len(self.machine.commits),
                 }
                 return
 
@@ -117,9 +136,117 @@ class ForwardTape:
             if q["tokens"] and self.backend.matches_numeric_state(q["before"]):
                 self.tape, self.index = q["tokens"], 0
                 self.closed_periods += 1
+                if self.atomic:
+                    self.qualify_atomic_record(q)
             else:
                 self.cooldown = 16
             self.candidate = None
+
+    def qualify_atomic_record(self, q):
+        """Admit only a physically closed record with no timed CPU bus action."""
+        m = self.machine
+        if q["period"] != 1 or len(m.commits) != q["commits"] + 1:
+            return
+        record = tuple(m.commits[-1])
+        fields = dict(zip(core.FIELDS, (t % 256 for t in record)))
+        inputs = m.input_trace[q["inputs"] :]
+        phases = m.phase_tokens[q["phases"] :]
+        expected = [
+            family * 256
+            for family in (
+                core.FETCH_STATE,
+                core.READ_TIME,
+                core.READ2_TIME,
+                core.WRITE_TIME,
+                core.WRITE2_TIME,
+                core.NO_ACK,
+            )
+        ]
+        if (
+            not fields[core.STATUS] & 4
+            or fields[core.STATUS] & 8
+            or fields[core.CONTROL] & 19
+            or not 0 < fields[core.CYCLES] <= 24
+            or fields[core.CYCLES] % 4
+            or record[-1] not in (core.STEP, core.HALT)
+            or [(e.address, e.value, e.source) for e, _ in inputs]
+            != [(-3, command, "compiled-read-phase") for command in (core.BOUNDARY, core.PREPARE)]
+            or any(e.cycle != q["cycle"] for e, _ in inputs)
+            or phases != [(q["cycle"], token) for token in expected]
+            or len(q["tokens"]) != self.backend.position - q["before"]["position"]
+        ):
+            return
+        self.atomic_template = {
+            "record": record,
+            "fields": fields,
+            "control": record[-1],
+            "phases": expected,
+            "inputs": [(e.address, e.value, e.source, tokens) for e, tokens in inputs],
+            "forwards": len(q["tokens"]),
+        }
+
+    def atomic_ready(self):
+        self.check_binding()
+        m = self.machine
+        return (
+            self.atomic_template is not None
+            and self.tape is not None
+            and self.index == 0
+            and not m.decoder
+            and m.pending_events is None
+            and not m.read_elapsed
+            and not m.host.mirror[0xFF0F] & m.host.mirror[0xFFFF] & 31
+        )
+
+    def replay_atomic_record(self):
+        """Literal proved record only. Caller owns ordinary input drain and clock tail."""
+        if not self.atomic_ready():
+            return None
+        m, b, t = self.machine, self.backend, self.atomic_template
+        now = m.host.cycle
+        m.phase_tokens.extend((now, token) for token in t["phases"])
+        m.input_trace.extend(
+            (Event(now, address, value, source), tokens)
+            for address, value, source, tokens in t["inputs"]
+        )
+        m.commits.append(t["record"])
+        # Numeric closure proves the whole record has zero net state change.
+        # Position is bookkeeping in this standalone, position-inert executor.
+        b.position += t["forwards"]
+        m.memoized_forwards += t["forwards"]
+        m.memoized_instructions += 1
+        self.reused_forwards += t["forwards"]
+        self.atomic_records += 1
+        m.sync_mapper(t["fields"], [])
+        if m.halt_io is not None:
+            m.halt_io.committed(t["fields"])
+        m.pending_events = len(m.host.events)
+        m.phase_writes, m.phase_attempts = [], []
+        self.binding = self.current_binding()
+        return t["fields"].copy(), t["control"]
+
+    def step(self):
+        """Single-machine driver with the same optional atomic record admission."""
+        m = self.machine
+        if m.decoder or m.pending_events is not None or m.read_elapsed:
+            raise ValueError("forward tape step requires a complete record boundary")
+        self.begin_record()
+        result = None
+        if self.atomic_ready():
+            flags = m.host.bus_flags()
+            if flags == m.bus_control:
+                result = self.replay_atomic_record()
+            elif m.halt_io is not None and m.halt_io.active:
+                # This input is queued by the admitted HALT delivery contract.
+                m.inject([Event(m.host.cycle, -1, flags, "bus-control")])
+                result = self.replay_atomic_record()
+        if result is None:
+            result = m.instruction()
+        else:
+            m.host.tick(result[0][core.CYCLES])
+            m.flush_events()
+        self.end_record()
+        return result
 
     def detach(self):
         if getattr(self.backend.forward, "__self__", None) is self:

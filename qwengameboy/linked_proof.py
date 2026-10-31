@@ -61,7 +61,13 @@ def summary(driver):
                 "halt_io_delivery": m.halt_io.snapshot() if m.halt_io is not None else None,
                 "session_forward_tape": {
                     name: getattr(driver.scheduler.forward_tapes[index], name)
-                    for name in ("attempts", "closed_periods", "reused_forwards", "input_misses")
+                    for name in (
+                        "attempts",
+                        "closed_periods",
+                        "reused_forwards",
+                        "input_misses",
+                        "atomic_records",
+                    )
                 }
                 if driver.scheduler.forward_tapes is not None
                 else None,
@@ -91,6 +97,11 @@ def main():
     p.add_argument("--continue-actions", action="store_true")
     p.add_argument(
         "--forward-tape", action="store_true", help="opt-in proved per-token numeric replay"
+    )
+    p.add_argument(
+        "--atomic-records",
+        action="store_true",
+        help="opt-in physically closed record replay; implies --forward-tape",
     )
     p.add_argument(
         "--coalesce-halt-io",
@@ -161,8 +172,8 @@ def main():
                 if state["stage"] != "boundary":
                     p.error("first HALT IO admission requires complete peer boundaries")
                 m.enable_halt_io()
-    if args.forward_tape:
-        driver.scheduler.enable_forward_tapes()
+    if args.forward_tape or args.atomic_records:
+        driver.scheduler.enable_forward_tapes(atomic=args.atomic_records)
     setup = time.perf_counter() - start
     prefix, start_cycle = driver.checked.copy(), machines[0].host.cycle
     start, saves, last_saved = time.perf_counter(), 0.0, None

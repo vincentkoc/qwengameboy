@@ -1576,3 +1576,32 @@ no cable edge or new commercial gate occurs. First setup/execution/snapshots:
 queued DIV/STAT/LY/bus values survive without reapplying the action. The active
 legacy commercial budgets continue; their next safe continuation can use this
 qualified route. No uninterrupted boot-image or compiled trade is claimed.
+
+
+Whole-record numeric replay now passes six asymmetric/single-machine wake and
+disk-restore cases in 54.25 s (two flag/non-atomic cases passed in the preceding
+run), eight timer/joypad/serial/VBlank cases in 192.50 s and unmodified stock HF
+in 200.87 s. Both sampling profiles are covered. The first candidate guard
+incorrectly required STEP after generated HALT; state/pixel comparisons passed
+but reuse-count assertions rejected it. Admission now accepts the physically
+generated STEP or HALT continuation. No failed candidate entered long runs.
+
+Both actual guest DMA/full-frame atomic cases pass in 41.74 s, retaining all
+23,040 independently checked pixels and recurrent OAM readback. End-of-M:
+6.319783 s setup / 13.441206 s execution, 17,550 atomic records; start-of-M:
+5.298188 / 12.555714 s, 17,549 atomic records. Record/T/token counts and frame
+hash match the preceding per-token proof. The whole 70,224-T display interval
+still runs the disclosed host PPU; no new hardware timing fidelity is claimed.
+
+Four alternating frozen full-memory wait runs match all numeric, trace, host,
+reference, scheduler, controller and pending-delivery state. For 512 measured
+combined records / 18,944 reused forwards, per-token execution takes
+0.623854 / 0.663769 s; whole-record replay takes 0.013041 / 0.012326 s.
+Separate loading/setup/warmup evidence is in PERFORMANCE.md. A private actual
+128-record CLI continuation physically requalifies, then reuses 61 records /
+2,257 forwards per peer, reaching 6,688 checked records each / 56,976 T.
+Setup/execution/snapshots: 6.665408 / 0.342399 / 1.028175 s. Ordinary input and
+its original deadline persist. This frozen qualification branch is separate
+from the active genuine Kadabra pair. No cable edge/trade or uninterrupted
+commercial boot is established; active legacy budgets continue until safe
+natural completion before upgrade.

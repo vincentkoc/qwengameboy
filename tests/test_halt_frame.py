@@ -18,7 +18,10 @@ from qwengameboy.sparse_weights import emit
 
 
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
-def test_actual_halted_dma_frame_matches_independent_c_and_coordinate_pixels(tmp_path, bus_start):
+@pytest.mark.parametrize("atomic", [False, True], ids=("token-tape", "atomic-record"))
+def test_actual_halted_dma_frame_matches_independent_c_and_coordinate_pixels(
+    tmp_path, bus_start, atomic
+):
     data = program()[:-3] + b"\x76"  # Guest HALT after its DMA and recurrent OAM readback.
     source = Path(__file__).parent / "oracles/peanut_frame.c"
     target = tmp_path / "halt-frame.dylib"
@@ -53,7 +56,7 @@ def test_actual_halted_dma_frame_matches_independent_c_and_coordinate_pixels(tmp
     )
     m = Machine(c, emit(c), data, timing="reads")
     m.enable_halt_io()
-    tape = ForwardTape(m)
+    tape = ForwardTape(m, atomic=atomic)
     ref = oracle(data, dmg_io=True)
     bus = PhaseBus(ref.bus.rom, dmg_io=True, bus_start=bus_start)
     bus.__dict__.update(ref.bus.__dict__)
@@ -65,9 +68,7 @@ def test_actual_halted_dma_frame_matches_independent_c_and_coordinate_pixels(tmp
     start, enable = time.perf_counter(), None
     for _ in range(20000):
         offset, cycle = len(m.input_trace), m.host.cycle
-        tape.begin_record()
-        fields, _ = m.instruction()
-        tape.end_record()
+        fields, _ = tape.step()
         bus.begin(m.input_trace[offset:], cycle)
         compare(m.commits[-1], ref)
         bus.finish(fields[k.CYCLES])
@@ -91,8 +92,11 @@ def test_actual_halted_dma_frame_matches_independent_c_and_coordinate_pixels(tmp
     assert m.host.mirror[0xC0A0] == bus.ram[0xC0A0] == 16
     assert m.halt_io.active and m.halt_io.pending and m.halt_io.deferred_events > 100
     assert tape.reused_forwards > 100000
+    if atomic:
+        assert tape.atomic_records > 10000
     print(
         {
+            "atomic_records": tape.atomic_records,
             "sampling": "start-of-M" if bus_start else "end-of-M",
             "setup_seconds": setup,
             "execution_seconds": elapsed,
