@@ -26,6 +26,7 @@ class Matrix(c.Structure):
         ("previous", P),
         ("cached", P),
         ("nused", c.c_int),
+        ("profile", c.POINTER(c.c_uint64)),
     ]
 
 
@@ -33,7 +34,15 @@ class Layer(c.Structure):
     _fields_ = (
         [("maps", Matrix * 8)]
         + [(n, P) for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm", "history")]
-        + [("recurrent", c.POINTER(P)), ("active", I), ("count", c.c_int), ("kernel", c.c_int)]
+        + [
+            ("recurrent", c.POINTER(P)),
+            ("active", I),
+            ("count", c.c_int),
+            ("kernel", c.c_int),
+            ("finite_conv", c.c_int),
+            ("conv_active", I),
+            ("conv_count", c.c_int),
+        ]
     )
 
 
@@ -89,7 +98,8 @@ def matrix(m):
     used = np.unique(m.cols).astype(np.int32)
     previous = np.full(len(used), np.nan, np.float32)
     cached = np.zeros(m.shape[0], np.float32)
-    m.native_cache = (used, previous, cached)
+    profile = np.zeros(4, np.uint64)
+    m.native_cache = (used, previous, cached, profile)
     return Matrix(
         m.rows.ctypes.data_as(I),
         m.cols.ctypes.data_as(I),
@@ -100,6 +110,7 @@ def matrix(m):
         fp(previous),
         fp(cached),
         len(used),
+        profile.ctypes.data_as(c.POINTER(c.c_uint64)),
     )
 
 
@@ -127,7 +138,18 @@ class NativeExecutor(Executor):
             for v, a in state["recurrent"].items():
                 pointers[v] = fp(a)
             active = np.array(layer["active"], np.int32)
-            self.references.extend([pointers, active])
+            # An absent projection row always yields +0. Its zero convolution
+            # history stays zero for finite taps. Restore admits arbitrary history.
+            conv_active = np.unique(
+                np.concatenate(
+                    (
+                        layer["maps"]["in_proj_qkv"].rows,
+                        np.flatnonzero(np.any(state["history"].view(np.uint32) != 0, axis=1)),
+                        np.flatnonzero(np.any(~np.isfinite(layer["conv"]), axis=1)),
+                    )
+                )
+            ).astype(np.int32)
+            self.references.extend([pointers, active, conv_active])
             self.c_layers[i] = Layer(
                 (Matrix * 8)(*[matrix(layer["maps"][n]) for n in names]),
                 *[fp(layer[n]) for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm")],
@@ -136,6 +158,9 @@ class NativeExecutor(Executor):
                 active.ctypes.data_as(I),
                 len(active),
                 layer["conv"].shape[1],
+                bool(np.isfinite(layer["conv"]).all()),
+                conv_active.ctypes.data_as(I),
+                len(conv_active),
             )
         self.model = Model(
             self.embedding.shape[1],
@@ -158,6 +183,40 @@ class NativeExecutor(Executor):
     def restore(self, snapshot):
         super().restore(snapshot)
         self.bind()
+
+    def profile_start(self):
+        for m in [self.head] + [m for l in self.layers for m in l["maps"].values()]:
+            m.native_cache[3].fill(0)
+        self.lib.qgb_profile(1)
+
+    def profile_stop(self):
+        totals = (c.c_uint64 * 5)()
+        self.lib.qgb_profile_totals(totals)
+        self.lib.qgb_profile(0)
+        matrices = []
+        for name, m in [("head", self.head)] + [
+            (f"{i}.{n}", m) for i, l in enumerate(self.layers) for n, m in l["maps"].items()
+        ]:
+            calls, memo, changed, ns = map(int, m.native_cache[3])
+            matrices.append(
+                {
+                    "name": name,
+                    "nnz": len(m.values),
+                    "used": len(m.native_cache[0]),
+                    "calls": calls,
+                    "memo": memo,
+                    "changed_columns": changed,
+                    "seconds": ns / 1e9,
+                }
+            )
+        return {
+            "forward_calls": totals[0],
+            "forward_seconds": totals[1] / 1e9,
+            "norm_seconds": totals[2] / 1e9,
+            "convolution_seconds": totals[3] / 1e9,
+            "gated_delta_seconds": totals[4] / 1e9,
+            "matrices": matrices,
+        }
 
     def forward(self, token):
         if not 0 <= token < len(self.embedding):

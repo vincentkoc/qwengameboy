@@ -1,16 +1,19 @@
 /* Generic emitted-tensor arithmetic. No guest instructions, addresses or CPU state. */
+#define _POSIX_C_SOURCE 200809L
 #include <stdint.h>
+#include <time.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 
-typedef struct { int32_t *rows, *cols; double *values; int n, height, width; int32_t *used; float *previous, *cached; int nused; } Matrix;
+typedef struct { int32_t *rows, *cols; double *values; int n, height, width; int32_t *used; float *previous, *cached; int nused; uint64_t *profile; } Matrix;
 typedef struct {
     Matrix maps[8];
     float *norm1, *norm2, *conv, *a_log, *dt, *gated_norm, *history;
     float **recurrent;
     int *active;
-    int count, kernel;
+    int count, kernel, finite_conv;
+    int *conv_active;int conv_count;
 } Layer;
 typedef struct {
     int hidden, nk, nv, layers, vocab;
@@ -19,6 +22,15 @@ typedef struct {
     Matrix head;
     Layer *layer;
 } Model;
+
+static int profiling;
+static uint64_t forward_ns, forward_calls, norm_ns, conv_ns, gdn_ns;
+static uint64_t now_ns(void) {
+    struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t);
+    return (uint64_t)t.tv_sec*1000000000ULL+t.tv_nsec;
+}
+void qgb_profile(int enabled) { profiling=enabled; forward_ns=forward_calls=norm_ns=conv_ns=gdn_ns=0; }
+void qgb_profile_totals(uint64_t *out) { out[0]=forward_calls;out[1]=forward_ns;out[2]=norm_ns;out[3]=conv_ns;out[4]=gdn_ns; }
 
 static float bf(float x) {
     uint32_t u; memcpy(&u, &x, 4);
@@ -36,17 +48,28 @@ static float sum(const float *a, int n) {
     }
     int half=n/2; half-=half%8; return sum(a,half)+sum(a+half,n-half);
 }
-static float silu(float x) { return x/(1.0f+expf(-x)); }
+static float silu(float x) {
+    /* Exact float32 saturation, not an approximation: expf(104) overflows;
+       1+expf(-18) rounds to 1. Preserve -infinity's NaN and signed zero. */
+    if(x>=18.0f)return x;
+    if(x<=-104.0f && isfinite(x))return -0.0f;
+    return x/(1.0f+expf(-x));
+}
 static void mat(const Matrix *m, const float *x, float *y, double *scratch) {
+    uint64_t start=profiling?now_ns():0;
     int changed=0;
-    for(int i=0;i<m->nused;i++)if(memcmp(&m->previous[i],&x[m->used[i]],4)){changed=1;break;}
-    if(!changed){memcpy(y,m->cached,m->height*sizeof(float));return;}
+    for(int i=0;i<m->nused;i++)if(memcmp(&m->previous[i],&x[m->used[i]],4)) {
+        changed++; if(!profiling)break;
+    }
+    if(profiling){m->profile[0]++;m->profile[2]+=changed;}
+    if(!changed){memcpy(y,m->cached,m->height*sizeof(float));if(profiling){m->profile[1]++;m->profile[3]+=now_ns()-start;}return;}
     for(int i=0;i<m->nused;i++)m->previous[i]=x[m->used[i]];
     memset(scratch,0,m->height*sizeof(double));
     for(int i=0;i<m->n;i++) if(x[m->cols[i]]!=0.0f)
         scratch[m->rows[i]]+=m->values[i]*(double)x[m->cols[i]];
     for(int i=0;i<m->height;i++)y[i]=bf((float)scratch[i]);
     memcpy(m->cached,y,m->height*sizeof(float));
+    if(profiling)m->profile[3]+=now_ns()-start;
 }
 static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch) {
     for(int i=0;i<n;i++)scratch[i]=x[i]*x[i];
@@ -55,6 +78,7 @@ static void norm(const float *x,const float *w,float *y,int n,float eps,float *s
 }
 
 int qgb_forward(Model *m,int token) {
+    uint64_t start=profiling?now_ns():0;
     int h=m->hidden,nk=m->nk,nv=m->nv,qdim=(2*nk+nv)*128;
     int max=h>qdim?h:qdim;
     for(int l=0;l<m->layers;l++)for(int j=0;j<8;j++)
@@ -69,18 +93,31 @@ int qgb_forward(Model *m,int token) {
     memcpy(x,m->embedding+(size_t)token*h,h*sizeof(float));
     for(int l=0;l<m->layers;l++) {
         Layer *la=&m->layer[l];
+        uint64_t stage=profiling?now_ns():0;
         norm(x,la->norm1,y,h,m->eps,tmp);
+        if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[0],y,qkv,scratch);
-        for(int i=0;i<qdim;i++) {
+        if(profiling)stage=now_ns();
+        for(int ci=0;ci<la->conv_count;ci++) {
+            int i=la->conv_active[ci];
             float *hist=la->history+i*la->kernel;
+            /* A zero convolution window stays exactly zero for finite taps.
+               Preserve the history bit for bit; do not skip a signed-zero input. */
+            uint32_t bits;memcpy(&bits,&qkv[i],4);
+            const float zero4[4]={0};
+            if(la->finite_conv && la->kernel==4 && bits==0 && !memcmp(hist,zero4,sizeof(zero4))) {
+                qkv[i]=0;continue;
+            }
             memmove(hist,hist+1,(la->kernel-1)*sizeof(float));hist[la->kernel-1]=qkv[i];
             float v=0;for(int j=0;j<la->kernel;j++)v+=hist[j]*la->conv[i*la->kernel+j];
-            qkv[i]=bf(silu(bf(v)));
+            v=bf(v);qkv[i]=v==0.0f?v:bf(silu(v));
         }
+        if(profiling)conv_ns+=now_ns()-stage;
         mat(&la->maps[1],y,z,scratch);mat(&la->maps[2],y,aa,scratch);
         mat(&la->maps[3],y,beta,scratch);
         for(int i=0;i<nv;i++)beta[i]=bf(1.0f/(1.0f+expf(-beta[i])));
         memset(out,0,nv*128*sizeof(float));
+        if(profiling)stage=now_ns();
         for(int vi=0;vi<la->count;vi++) {
             int v=la->active[vi],kh=v/(nv/nk);
             float *keys=qkv+nk*128+kh*128,*query=qkv+kh*128;
@@ -116,12 +153,15 @@ int qgb_forward(Model *m,int token) {
             inv=1.0f/sqrtf(sum(tmp,128)/128.0f+m->eps);
             for(int j=0;j<128;j++)out[v*128+j]=bf(bf(bf(r[j]*inv)*la->gated_norm[j])*silu(z[v*128+j]));
         }
+        if(profiling)gdn_ns+=now_ns()-stage;
         mat(&la->maps[4],out,delta,scratch);
         for(int i=0;i<h;i++)x[i]=bf(x[i]+delta[i]);
+        if(profiling)stage=now_ns();
         norm(x,la->norm2,y,h,m->eps,tmp);
+        if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[5],y,gate,scratch);mat(&la->maps[6],y,up,scratch);
         int intermediate=la->maps[5].height;
-        for(int i=0;i<intermediate;i++)gate[i]=bf(bf(silu(gate[i]))*up[i]);
+        for(int i=0;i<intermediate;i++)gate[i]=bf(bf(gate[i]==0.0f?gate[i]:silu(gate[i]))*up[i]);
         mat(&la->maps[7],gate,delta,scratch);
         for(int i=0;i<h;i++)x[i]=bf(x[i]+delta[i]);
     }
@@ -133,5 +173,7 @@ int qgb_forward(Model *m,int token) {
         else if(i!=best)runner=fmaxf(runner,result[i]);
     }
     if(best>=0 && result[best]<=runner)best=-1;
-    free(scratch);free(arena);return best;
+    free(scratch);free(arena);
+    if(profiling){forward_calls++;forward_ns+=now_ns()-start;}
+    return best;
 }

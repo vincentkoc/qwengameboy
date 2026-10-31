@@ -53,3 +53,65 @@ The NumPy implementation stays available as an independent tensor implementation
 stock HF fidelity and the independent scalar CPU remain separate validation
 surfaces. CLI defaults to the native emitted backend; `--backend numpy` selects
 the earlier tensor executor. This is not pretrained Qwen language inference.
+
+
+## Second native-kernel profile and exact fast paths
+
+A process-wide opt-in C profiler separates sparse projection, RMS norm,
+convolution and GDN time. It records numeric work only; no opcode or guest
+address is inspected. Profiling is off by default. `bootproof --profile` stores
+its counters in the private receipt, alongside separately measured model setup.
+Counters are diagnostic wall time, not an instruction throughput estimate.
+
+The first full-memory 64-instruction private cartridge profile took 26.702907 s
+(26.664087 s inside tensor forward); projections consumed only 4.415359 s.
+A separate 16-instruction stage profile measured 6.517472 s in forward:
+4.150301 s convolution, 1.040915 s projection, 0.470183 s RMS norm and
+0.133895 s GDN. These differently sized runs are not compared as speedups.
+
+The optimized convolution visits the union of nonzero projection rows,
+nonzero **bit patterns** in restored history, and nonfinite filter rows. Other
+channels have a provably zero input and history with finite taps, so their
+output and history remain exactly +0. This support is rebuilt on reset/restore.
+It also avoids recomputing a zero four-tap window with finite taps. Signed-zero
+history is retained; arbitrary restored history is not assumed zero.
+
+SiLU shortcuts preserve the original float32 expression: for x >= 18,
+`1 + expf(-x)` rounds to exactly 1; for finite x <= -104, `expf(-x)` overflows
+and division gives -0. Negative infinity retains the original NaN. The generic
+C helper is checked against the original expression for **all 65,536 bf16 bit
+patterns**, plus float32 boundary values. No approximate activation, fast-math,
+CPU instruction prediction or idle skipping is introduced. Authoritative model
+state and emitted coefficients are unchanged.
+
+
+Same-program before/after runs on the existing CPU-only environment:
+
+| Full-memory workload | Native before, two runs | Native after, two runs |
+|---|---:|---:|
+| boundary17 / 493 tokens / 204 T | 4.989148 / 4.891110 s | 2.788347 / 2.747338 s |
+| store5 / 145 tokens / 48 T | 1.338417 / 1.377264 s | 0.789856 / 0.774156 s |
+
+Trace hashes remain the exact earlier values above; every record matches the
+scalar reference. Mean steady-state improvement is 1.78x / 1.74x over the
+previous native kernel. Before compile/emission/executor setup:
+5.380800 / 14.098570 / 1.735445 s. After: 5.254333 / 14.373230 / 1.446246 s.
+Before reset+ROM initialization: 0.126289–0.138429 s; after:
+0.187501–0.198514 s. Before seed prefill: 0.022379–0.026759 s; after:
+0.014653–0.016369 s. Larger derived support construction increases reset cost;
+setup is not included in the steady-state speedup.
+
+The same full-phased private 64-instruction workload improves from 26.702907 to
+15.615839 s (1.71x), with both CPU and phase hashes identical and independently
+timed scalar comparison passing. Generated/input work is unchanged. Setup is
+3.670401 / 3.128594 s before/after, excluded from this comparison. Final forward
+profile: 15.584753 s total, convolution 6.106271 s, projection 3.906997 s,
+RMS norm 1.901207 s and GDN 0.520831 s. No complete commercial frame is implied.
+
+Validation: pruned runtime, 501 legal decode timing paths, stock HF and the
+independent C/formula full-frame homebrew gate pass 8 tests in 202.91 s.
+The final activation change is exhaustively bit-checked, including NaN payloads,
+and the final native cache/restore/activation gate passes 3 tests in 3.96 s.
+The longer private scalar run checks 256 instructions / 9,273 generated tokens /
+2,732 T-cycles in 63.282879 s using the intermediate pruned kernel; it is not
+compared as a speedup against the differently sized 64-instruction program.

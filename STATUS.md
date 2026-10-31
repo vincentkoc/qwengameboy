@@ -192,3 +192,23 @@ The reference bus now also checks every generated read/fetch time, so unchanged
 read values cannot conceal a phase error. No complete commercial boot is claimed.
 The strengthened timing/C-qualification gate passes 7 tests in 74.52 s,
 including all 501 legal decode paths and rejection of a mistimed unchanged read.
+
+
+## Second measured tensor-runtime acceleration
+A new opt-in numeric profiler identified convolution as the main cost. Generic
+zero-channel/window pruning and exact float32 SiLU saturation preserve all
+emitted coefficients, recurrent state and history. Restored signed-zero/nonzero
+history is explicitly covered; no guest opcode shortcut or idle skipping.
+Same full-memory boundary workload: 4.989148/4.891110 s before,
+2.788347/2.747338 s after. Store workload: 1.338417/1.377264 s before,
+0.789856/0.774156 s after. Mean steady-state gains: 1.78x and 1.74x beyond the
+previous native kernel, with the earlier exact trace hashes unchanged. Setup,
+slightly increased reset cost and seed timings are separated in `docs/PERFORMANCE.md`.
+Same full-phased private Red64: 26.702907 -> 15.615839 s, both CPU/phase hashes
+identical. Red256 passes the scalar CPU and every read/write/fetch phase:
+9,273 generated tokens / 2,732 T-cycles, 63.282879 s on the intermediate kernel.
+No complete commercial frame, title or gameplay is claimed.
+Pruned-runtime/501-path/stock-HF/independent-C full-frame gate: 8 tests, 202.91 s.
+Final native cache/signed-zero restore/all-65,536-bf16 activation gate:
+3 tests, 3.96 s. Private bounded boot validation continues; snapshot support is
+being added to preserve independently checked progress between segments.

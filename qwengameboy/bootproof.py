@@ -131,6 +131,9 @@ def main():
     parser.add_argument(
         "--c-oracle", action="store_true", help="also compare pinned independent C CPU/peripherals"
     )
+    parser.add_argument(
+        "--profile", action="store_true", help="instrument native tensor projections"
+    )
     args = parser.parse_args()
     if args.instructions <= 0:
         parser.error("positive instruction budget required")
@@ -159,6 +162,8 @@ def main():
 
         probe = CartridgeOracle(data, memory)
     c_setup = time.perf_counter() - c_setup
+    if args.profile:
+        machine.backend.profile_start()
     validation_start = time.perf_counter()
     try:
         report = validate(
@@ -188,6 +193,8 @@ def main():
     finally:
         if probe:
             probe.close()
+    if args.profile:
+        report["tensor_profile"] = machine.backend.profile_stop()
     report.update(
         {
             "succeeded": True,
