@@ -133,14 +133,16 @@ their existing format. Measurements and qualification are in
 [the performance report](PERFORMANCE.md).
 
 
-Private full-machine snapshots now write the `qwengameboy.snapshot.v2` container.
+Private full-machine snapshots write the `qwengameboy.snapshot.v3` container.
 Rectangular integer trace tables and long integer vectors use exact int64 tensors;
 container and row types remain explicit. Remaining tree metadata is compressed
 JSON in a uint8 tensor, keeping it outside safetensors' bounded header. This
 prevents long checked runs from failing at the header-size ceiling. No CPU state,
 trace value or numeric model bit is discarded. Sparse coefficient checkpoints
 and the inner machine/peripheral schemas are unchanged. The loader still accepts
-legacy `qwengameboy.snapshot.v1` files; old readers cannot consume new containers.
+legacy `qwengameboy.snapshot.v1` and `.v2` files; old readers reject v3. Long
+event/input-token sequences also use lossless compressed binary storage with
+explicit source strings and container flags; see BOOT_PROOF.md.
 
 Native arithmetic also reuses exact gated-delta decay operands and omits sigmoid
 outputs for heads with zero output support. A derived per-key-head support cache
@@ -150,3 +152,12 @@ no guest opcode, address or architectural rule, and are excluded from durable
 numeric state. Complete recurrent/history bytes and generated traces remain the
 qualification contract. Measurements and stock-HF checks are recorded separately
 in [performance evidence](PERFORMANCE.md).
+
+
+Snapshot/restore copies now reuse only structurally immutable input/commit rows:
+plain scalar atoms, tuples of immutable values and frozen Events containing only
+plain scalar atoms. Outer lists remain separate. Nonstandard mutable entries
+still use ordinary deep copy with one shared memo, preserving mutable aliases
+and cycles. Numeric payloads, host mirrors, decoder state and peripheral data
+retain their existing independent copies. No runtime history can follow a
+later mutation of a saved snapshot, and no event or token is discarded.

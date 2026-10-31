@@ -416,6 +416,7 @@ def main():
             for name in (
                 "bootproof.py",
                 "machine.py",
+                "history.py",
                 "checkpoint.py",
                 "forward_tape.py",
                 "halt_io.py",

@@ -1689,3 +1689,22 @@ oracle. Frame SHA-256 remains
 `66cf926a9839876b9d5f6d78856dc03da48cc5f6350651130480941328dc669c`.
 FRAME_PROOF.md records counts, CPU hashes and separate setup/execution timings.
 No commercial pixels/assets or reference results enter the compiled CPU.
+
+
+Snapshot/restore now avoids recursively copying immutable input/commit rows.
+It still isolates outer histories, numeric arrays, host and decoder state;
+mutable fallback retains shared aliases/cycles. Eleven history-isolation,
+both-profile checked disk/wake, paired actions and checked-link regressions pass
+in 44.19 s. The generic copier contains no CPU/opcode rules. Four alternating
+860,160-record trace-copy screens match all values: inputs
+10.871738/11.964778 s deepcopy versus 1.352326/1.468128 s; commits
+3.618210/3.440070 versus 1.193788/1.356834 s. PERFORMANCE.md separates process
+CPU and excludes load/comparison from those copy timings.
+
+An actual full-memory 128-record CLI continuation from the same v3 prefix
+retains all tensor names, dtypes, shapes and bytes, including compressed
+input/tree payloads, versus the preceding checked snapshot. Parsed metadata
+also agrees. Setup/execution/save: 15.090826/0.250869/9.464227 s, with the same
+CPU/phase hashes and 125 atomic records / 4,625 reuses. This is a functional
+comparison, not an isolated end-to-end performance claim. Active long budgets
+remain untouched and continue under their launch-time code.

@@ -8,6 +8,7 @@ import copy
 
 from . import core as k
 from .circuit import COMMIT, CONTROL, CYCLES, HALT, MHI, MLO, MVAL, NOVAL, STEP, TRAP, token
+from .history import copy_history
 from .peripherals import Event, Peripherals
 from .rom import initialize
 
@@ -432,8 +433,8 @@ class Machine:
             "bus_control": self.bus_control,
             "cpu": self.backend.snapshot(),
             "host": self.host.snapshot(),
-            "inputs": copy.deepcopy(self.input_trace),
-            "commits": copy.deepcopy(self.commits),
+            "inputs": copy_history(self.input_trace),
+            "commits": copy_history(self.commits),
             "decoder": self.decoder.copy(),
             "pending_events": self.pending_events,
             "read_elapsed": self.read_elapsed,
@@ -470,8 +471,8 @@ class Machine:
         self.eram = bytearray(snapshot["eram"])
         self.backend.restore(snapshot["cpu"])
         self.host.restore(snapshot["host"])
-        self.input_trace = copy.deepcopy(snapshot["inputs"])
-        self.commits = copy.deepcopy(snapshot["commits"])
+        self.input_trace = copy_history(snapshot["inputs"])
+        self.commits = copy_history(snapshot["commits"])
         self.decoder = snapshot["decoder"].copy()
         self.pending_events = snapshot["pending_events"]
         self.read_elapsed = snapshot["read_elapsed"]

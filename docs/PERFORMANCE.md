@@ -1139,3 +1139,31 @@ execution and 20.115305 s checked snapshot construction/storage. Its CPU/phase
 hashes and 125 atomic records / 4,625 reused forwards match the previous frozen
 battle interval. Deep-copying retained runtime histories remains an additional
 snapshot cost; this is not an end-to-end 5-second resume/save claim.
+
+
+### Copying immutable trace rows
+
+A preceding component profile finds 9.235282 s in input deepcopy and 3.377421 s
+in commit deepcopy, versus 0.036019 s CPU-array copy and 0.126489 s host copy.
+The candidate reuses only structurally immutable rows, copies the outer list,
+and retains deep copy/shared memo for mutable data. Four alternating screens
+of the same 860,160-record retained prefix match every copied value. Loading
+and complete comparison stay outside each measured copy. The benchmark's two
+functions match the adopted function ASTs after constant-name normalization.
+
+| Trial / copy | Inputs wall s | Inputs CPU s | Commits wall s | Commits CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| 0 deepcopy | 10.871738 | 10.417730 | 3.618210 | 3.495535 |
+| 0 immutable rows | 1.352326 | 1.315328 | 1.193788 | 1.149170 |
+| 1 immutable rows | 1.468128 | 1.414796 | 1.356834 | 1.200495 |
+| 1 deepcopy | 11.964778 | 11.312234 | 3.440070 | 3.285053 |
+
+Private receipt SHA-256:
+`ba37958c399eee6a7eff1b4f507210f73f7005153b2ae2fb25bec5db22e97108`.
+A separate actual 128-record CLI continuation from the same v3 prefix takes
+15.090826 s setup / 0.250869 s execution / 9.464227 s checked snapshot, versus
+the preceding 21.373565 / 0.173273 / 20.115305 s. Every saved tensor, including
+compressed event/tree payloads, has identical name, dtype, shape and bytes;
+parsed container metadata also agrees. CPU/phase hashes and reuse counts are
+unchanged. These are concurrent functional-run timings, not a controlled
+end-to-end speed ratio or a change to tensor execution.

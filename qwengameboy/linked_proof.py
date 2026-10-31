@@ -156,6 +156,7 @@ def main():
                 "linked_actions.py",
                 "async_link.py",
                 "machine.py",
+                "history.py",
                 "checkpoint.py",
                 "halt_io.py",
                 "forward_tape.py",
