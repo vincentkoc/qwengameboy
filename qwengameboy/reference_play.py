@@ -51,7 +51,8 @@ def png(frame):
 
 class ReferencePlay:
     def __init__(self, data, record_path, image_path):
-        self.record_path, self.image_path = private_path(record_path), private_path(image_path)
+        self.record_path = private_path(record_path)
+        self.image_path = private_path(image_path) if image_path is not None else None
         self.data = data
         source = Path(__file__).resolve().parents[1] / "tests/oracles"
         identity = {
@@ -79,7 +80,8 @@ class ReferencePlay:
                 if saved["summary"] != self.summary():
                     raise ValueError("reference replay result differs")
                 self.record = saved
-            write_private(self.image_path, png(self.pixels))
+            if self.image_path is not None:
+                write_private(self.image_path, png(self.pixels))
         except BaseException:
             self.probe.close()
             raise
@@ -107,7 +109,8 @@ class ReferencePlay:
         self.record["actions"].append({"buttons": list(action.buttons), "frames": action.frames})
         self.record["summary"] = self.summary()
         write_private(self.record_path, (json.dumps(self.record, indent=2) + "\n").encode())
-        write_private(self.image_path, png(self.pixels))
+        if self.image_path is not None:
+            write_private(self.image_path, png(self.pixels))
         return self.summary()
 
     def export_ram(self, path):

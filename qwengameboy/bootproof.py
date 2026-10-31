@@ -161,6 +161,7 @@ def validate(
         "trace_sha256": hashlib.sha256(trace).hexdigest(),
         "phase_trace_sha256": hashlib.sha256(phases).hexdigest(),
         "completed_frames": machine.host.completed_frames,
+        "completed_frame_cycles": machine.host.frame_cycles,
         "frame_hashes": machine.host.frame_hashes,
         "cpu_reference": "every commit; independent bus access timing, visible peripheral replay",
         "firmware": "not executed by this validator; consult initial-condition provenance",
@@ -267,7 +268,12 @@ def main():
             machine,
             data,
             args.instructions,
-            lambda n, s: print(f"checked {n} instructions in {s:.3f}s", flush=True),
+            lambda n, s: print(
+                f"checked {n} instructions in {s:.3f}s; "
+                f"T={machine.host.cycle}, frames={machine.host.completed_frames}, "
+                f"memoized={machine.memoized_instructions}",
+                flush=True,
+            ),
             c_oracle=probe,
             reference=reference,
             save_path=args.save_state,

@@ -1,0 +1,119 @@
+"""Independent private reference replay for a newly executed prepared frame.
+
+This checker never supplies data to the production tensor machine. C frame
+boundaries have known timing differences; pixel/marker agreement is a separate
+gate from the instruction/phase comparisons stored in the checked snapshot.
+"""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+from . import checkpoint
+from .bootproof import verified_input
+from .bootstate import FORMAT, private_path
+from .player import Action
+from .reference_play import ReferencePlay, write_private
+
+
+def compare_frame(data, source, checked, play, addresses=()):
+    digest = hashlib.sha256(data).hexdigest()
+    if (
+        source.get("format") != "qwengameboy.reference-start.v1"
+        or source.get("reference_only") is not True
+        or source["recipe"]["rom_sha256"] != digest
+        or checked.get("format") != FORMAT
+        or checked["rom_sha256"] != digest
+        or checked["machine"]["program"] != data
+        or checked["checked_commits"] != len(checked["machine"]["commits"])
+        or play.record != source["recipe"]
+        or play.summary() != source["summary"]
+        or play.pixels != source["pixels"]
+        or play.probe.initial_state() != source["state"]
+    ):
+        raise ValueError("prepared frame comparison provenance mismatch")
+    host = checked["machine"]["host"]["state"]
+    if (
+        host["completed_frames"] != 2
+        or len(host["frame_cycles"]) != 2
+        or host["frame_cycles"][1] - host["frame_cycles"][0] != 70224
+        or checked["bus"]["clock"] != host["cycle"]
+        or checked["cpu"]["cycles"] != host["cycle"]
+    ):
+        raise ValueError("requires the first complete new prepared LY=0-to-LY=0 frame")
+    if any(type(a) is not int or not 0xC000 <= a <= 0xDFFF for a in addresses):
+        raise ValueError("comparison markers must be ordinary WRAM bytes")
+    # One reference frame advances from the source VBlank to the next VBlank.
+    # The emitted first complete LY=0-to-LY=0 interval encloses those same
+    # newly rendered visible lines. Its initial partial VBlank is excluded.
+    play.execute(Action.parse('{"buttons":[],"frames":1}'))
+    reference = play.probe.initial_state()
+    actual = bytes(host["last_frame"])
+    expected = play.pixels
+    differences = [
+        (i, a, b) for i, (a, b) in enumerate(zip(actual, expected, strict=True)) if a != b
+    ]
+    markers = {
+        f"{a:04x}": {
+            "emitted": host["mirror"][a],
+            "independent_cpu": checked["bus"]["ram"][a],
+            "reference_c": reference["memory"][a],
+        }
+        for a in addresses
+    }
+    return {
+        "pixel_match": not differences,
+        "different_pixels": len(differences),
+        "first_differences_xy_emitted_reference": [
+            [i % 160, i // 160, a, b] for i, a, b in differences[:16]
+        ],
+        "markers": markers,
+        "markers_match": all(len(set(values.values())) == 1 for values in markers.values()),
+        "emitted_frame_sha256": hashlib.sha256(actual).hexdigest(),
+        "reference_frame_sha256": hashlib.sha256(expected).hexdigest(),
+        "source_frame_sha256": hashlib.sha256(source["pixels"]).hexdigest(),
+        "full_new_interval_t_cycles": 70224,
+        "checked_instructions": checked["checked_commits"],
+        "memoized_instructions": checked["machine"].get("memoized_instructions", 0),
+        "emitted_t_cycles": host["cycle"],
+        "reference_frames_after_source": 1,
+        "reference_source_summary": source["summary"],
+        "reference_result_summary": play.summary(),
+        "reference_source_timing": source["state"]["source_timing"],
+        "reference_result_timing": reference["source_timing"],
+        "limits": "C early-I/O/line-overshoot timing; markers are stable boundary checks, not cycle-aligned C traces",
+    }
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--manifest", type=Path, required=True)
+    p.add_argument("--name", required=True)
+    p.add_argument("--source", type=Path, required=True)
+    p.add_argument("--checked", type=Path, required=True)
+    p.add_argument("--recipe", type=Path, required=True)
+    p.add_argument("--private-report", type=Path, required=True)
+    p.add_argument("--marker", type=lambda v: int(v, 16), action="append", default=[])
+    args = p.parse_args()
+    for path in (args.source, args.checked, args.recipe, args.private_report):
+        private_path(path)
+    data = verified_input(args.manifest, args.name)
+    source, checked = (checkpoint.load_snapshot(path) for path in (args.source, args.checked))
+    play = ReferencePlay(data, args.recipe, None)
+    try:
+        result = compare_frame(data, source, checked, play, args.marker)
+    finally:
+        play.close()
+    write_private(args.private_report, (json.dumps(result, indent=2) + "\n").encode())
+    print(
+        json.dumps(
+            {key: result[key] for key in ("pixel_match", "different_pixels", "markers_match")}
+        )
+    )
+    if not result["pixel_match"] or not result["markers_match"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -403,3 +403,17 @@ qualification are separate in `docs/PERFORMANCE.md`. This is a waiting workload,
 not gameplay FPS. See `docs/IDLE_CACHE.md` for restrictions and reproduction.
 Next: checked prepared battle through one entirely new LY=0-to-LY=0 interval,
 with disclosed reuse, then independent frame/game-state comparison.
+
+## Prepared-frame reference comparison qualified
+The private checker now verifies the original reference recipe and its full
+exported initial condition before comparing a newly rendered frame and selected
+WRAM markers. A read-only replay need not write an image or alter the recipe.
+Original prepared stripe/IRQ fixture: 18,657 logical CPU records / 653,013 logical
+output tokens / 74,700 T; frame cycles 4,476 and 74,700 exclude the partial tail.
+It reuses 16,484 idle records / 609,908 forwards and physically performs 83,562
+forwards including inputs/prefill. Every CPU/bus phase matches independently;
+all 23,040 new pixels and the reference-written WRAM marker match pinned C.
+Three frame/reference tests pass in 104.49 s. This qualifies prepared-state
+comparison; the prior homebrew proof separately covers emitted CPU drawing.
+Private commercial comparison remains in progress. C timing differences remain
+disclosed; marker agreement does not establish cycle-aligned C execution.

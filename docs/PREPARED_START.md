@@ -50,3 +50,36 @@ Setup/execution: 2.960018 / 8.535976 s. Its ordinary-button preparation obtains
 a starter, performs a genuine in-game save (original complemented checksum
 checked privately), then enters the rival battle. This bounded prefix produces
 no complete new frame or attack outcome. It is not emitted boot-to-battle.
+
+## Independent newly rendered frame comparison
+
+The first partial VBlank tail ends at host frame counter one. Continue a checked
+snapshot with `qwengameboy.bootproof --idle-cache --stop-at-frame 2` to include
+one entire new 70,224-T interval. Logical CPU/phase checks remain mandatory;
+physical and reused forwards are disclosed separately.
+
+`qwengameboy.frame_compare` replays the original private reference recipe,
+verifies its exported registers/RAM/pixels, then advances one ordinary released-
+button C frame. It compares those newly rendered visible lines with the emitted
+runner's first full interval. Optional WRAM markers compare the host mirror,
+independent scalar CPU and C reference. These are stable boundary checks, not
+cycle-aligned C traces; the known C early-I/O/overshoot limitations still apply.
+Neither pixels nor reference CPU results are fed to the production runner.
+
+```sh
+uv run python -m qwengameboy.frame_compare \
+  --manifest /private/path/provenance.json --name pokered.gbc \
+  --source /private/path/reference-start.safetensors \
+  --checked /private/path/prepared-checked.safetensors \
+  --recipe /private/path/reference-recipe.json \
+  --private-report /private/path/frame-comparison.json --marker c000
+```
+
+An original stripe/IRQ guest qualifies this comparison path: 18,657 checked
+logical records, 653,013 logical output tokens, 74,700 T with the initial tail
+excluded, and 16,484 exact idle reuses. All 23,040 pixels and the reference-
+written WRAM marker agree across the separate runs. The frame hash is
+`75745b48724b5ae60f71045d61711a9a4d2e384baeed3cdf4b898488f4dd67e0`.
+Reference preparation plus comparison tests pass in 104.49 s (three tests).
+This validates prepared-state rendering/replay; the separate original full-
+frame proof establishes that the emitted CPU itself draws its initial graphics.
