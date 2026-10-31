@@ -245,7 +245,9 @@ int qgb_forward(Model *m,int token) {
         mat(&la->maps[1],y,NULL,scratch);mat(&la->maps[2],y,NULL,scratch);
         const float *z=la->maps[1].cached,*aa=la->maps[2].cached;
         mat(&la->maps[3],y,beta,scratch);
-        for(int i=0;i<nv;i++)beta[i]=bf(1.0f/(1.0f+expf(-beta[i])));
+        for(int vi=0;vi<la->count;vi++) {
+            int i=la->active[vi];beta[i]=bf(1.0f/(1.0f+expf(-beta[i])));
+        }
         memset(out,0,nv*128*sizeof(float));
         if(profiling)stage=now_ns();
         for(int vi=0;vi<la->count;vi++) {

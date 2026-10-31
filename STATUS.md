@@ -1246,3 +1246,14 @@ records per peer / 8,424 T-cycles / sixteen host cable edges, with received
 sequences 69/CC and 96/11 matching the independent C pair and every scalar
 CPU/access check. Eleven linked-reference cases pass in 50.64 s. This strengthens
 byte sequencing evidence without claiming commercial trade or silicon timing.
+
+The native kernel now omits sigmoid conversion for value heads whose output
+coefficients are all zero, using the existing active-head support. Active heads
+keep the same expression and bf16 rounding. Eleven native/arithmetic cases pass
+in 14.56 s, five stock-HF phase cases in 479.72 s, and both actual full-frame
+profiles in 152.62 s. The separately qualified consecutive-link suite also
+passes with this kernel. Sixteen original/full-memory and active-cartridge
+screening states and traces agree. Active-source mean wall is 10.594885 versus
+10.342482 s, process CPU 9.756296 versus 9.540847 s, with individual regressions;
+these are small, variable concurrent results. Full measurement scope and setup
+costs are recorded in `docs/PERFORMANCE.md`. No isolated speedup is claimed.

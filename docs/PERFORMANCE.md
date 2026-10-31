@@ -821,3 +821,37 @@ source checkpoint SHA-256 is
 `e93dbb21c0c1d108a48e8a6b2762a87bd9351390af60d11b974e1eec9a9da7ff`.
 All screens overlap functional jobs and qualification. Gains vary substantially;
 no isolated causal speedup, compounded multiplier or gameplay FPS is claimed.
+
+## Skip unused sigmoid outputs
+
+The runtime now evaluates beta sigmoid only for heads with nonzero output
+coefficients, using its existing generic active-head list. Every active head
+keeps the original float expression and bf16 boundary. The full phased model
+has 3,252 active layer/head pairs out of 5,632; memory and recurrent updates are
+unchanged. The baseline is the preceding published kernel with identical ABI.
+
+Two alternating pairs of the original full-memory programs produce eight exact
+final states and traces. Compile/emission take 9.670232 / 27.827204 s; baseline /
+candidate executor setup takes 3.222319 / 1.711707 s, outside steady execution.
+Cold/order effects prevent treating these setup values as an improvement.
+
+| Program / trial | All heads wall / CPU (s) | Active heads wall / CPU (s) |
+|---|---:|---:|
+| Boundary / 0 | 0.819264 / 0.762676 | 0.814122 / 0.753948 |
+| Boundary / 1 | 0.969692 / 0.849955 | 0.932996 / 0.808948 |
+| Store / 0 | 0.228624 / 0.214857 | 0.223345 / 0.209063 |
+| Store / 1 | 0.289060 / 0.265000 | 0.221152 / 0.209727 |
+
+ROM reset/seed costs remain separately recorded in the private receipt,
+SHA-256 `e4563507919eb40124e93d9b74288bfeb912c581598f1194a128d60a135844be`.
+Original instruction/token/T-cycle counts and trace hashes remain unchanged.
+
+Four alternating pairs repeat the checked active-cartridge 128-record / 5,238-
+forward source. All eight final numeric states, CPU/bus states and traces agree,
+with no memoization. Mean wall is 10.594885 versus 10.342482 s and process CPU
+9.756296 versus 9.540847 s. One pair regresses in wall, another in CPU. Source
+load 0.709229 s, setup 4.795560 s and per-run restoration remain outside execution.
+Receipt SHA-256 is
+`e91618fd6f4f20a6c59f7bbeb598d9577b343f0bfe0d1bf70199fe2ab1346eb2`.
+These concurrent functional screens show only a small, variable improvement;
+they do not establish isolated speedup, a combined multiplier or gameplay FPS.
