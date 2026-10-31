@@ -16,6 +16,8 @@ def same_state(before, backend):
     if before["model_hash"] != backend.model_hash or before["next_token"] != backend.next_token:
         return False
     for old, new in zip(before["state"], backend.state, strict=True):
+        if old["recurrent"].keys() != new["recurrent"].keys():
+            return False
         if not np.array_equal(old["history"].view(np.uint32), new["history"].view(np.uint32)):
             return False
         for head, value in old["recurrent"].items():
@@ -51,8 +53,11 @@ class IdleCache:
         if self.binding == self.current_binding() and self.template is not None:
             saved_host = m.host.snapshot()
             flags = m.host.bus_flags()
-            events = m.host.tick(4)
-            if not events and flags == m.host.bus_flags() == m.bus_control:
+            events, changed_flags = [], False
+            for _ in range(self.template["fields"][core.CYCLES]):
+                events.extend(m.host.tick(1))
+                changed_flags |= flags != m.host.bus_flags()
+            if not events and not changed_flags and flags == m.bus_control:
                 start = saved_host["state"]["cycle"]
                 t = self.template
                 m.commits.append(t["record"])
@@ -70,18 +75,24 @@ class IdleCache:
                 return t["fields"].copy(), t["continuation"]
             m.host.restore(saved_host)
         self.binding = self.template = None
-        # A CPU-emitted HALT permits trying a numeric fixed point. It does not
-        # establish one: every model-state bit still has to compare exactly.
+        # HALT or a repeated generated PC permits trying a numeric fixed point.
+        # Neither establishes one: every model bit must compare exactly. No
+        # guest opcode is inspected, and a multi-instruction loop cannot pass.
         previous = dict(zip(core.FIELDS, (t % 256 for t in m.commits[-1]))) if m.commits else {}
         if not previous.get(core.STATUS, 0) & 4:
-            return m.instruction()
+            if len(m.commits) < 2 or previous.get(core.STATUS, 0) & 8:
+                return m.instruction()
+            earlier = dict(zip(core.FIELDS, (t % 256 for t in m.commits[-2])))
+            if any(previous[r] != earlier[r] for r in (core.PCLO, core.PCHI)):
+                return m.instruction()
         before = m.backend.snapshot()
         start, phases, inputs = m.host.cycle, len(m.phase_tokens), len(m.input_trace)
         fields, continuation = m.instruction()
         new_inputs = m.input_trace[inputs:]
         if (
-            fields[core.STATUS] & 4
-            and fields[core.CYCLES] == 4
+            not fields[core.STATUS] & 8
+            and 0 < fields[core.CYCLES] <= 24
+            and fields[core.CYCLES] % 4 == 0
             and not m.phase_writes
             and not m.phase_attempts
             and m.host.bus_flags() == m.bus_control

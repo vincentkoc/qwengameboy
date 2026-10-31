@@ -625,3 +625,22 @@ prepared normal-evolution completion, not emitted training or execution of the
 entire animation. The separate earlier sequence start and complete ordinary
 button recipe remain private. Authentic Kadabra/Alakazam trade is still open;
 ROM input is available and is not its blocker.
+
+## Exact single-instruction busy-wait reuse
+The optional fixed-point cache now admits an actual self-branch result when
+every recurrent/history bit and next token repeat exactly. Repeated generated
+PCs only nominate candidates; no opcode is inspected. Every T-cycle of the
+proved duration still executes, and transient bus flags cancel reuse. A fast
+16-T timer deliberately prevents branch reuse; slower timer/IRQ, joypad, DMA,
+PPU and disk restore cases retain exact no-cache state and independent CPU/bus
+comparisons. Multi-instruction loops remain uncached.
+
+Both waiting programs pass five-record stock-HF physical replay, without
+skipping HF inference. The complete qualification covers twelve differential
+cases and two HF paths across focused runs; final nine updated/remaining tests
+pass in 373.90 s. The same full-phase 1 MiB `JR -2` cartridge's paired 128-record
+steady-state costs fall from 22.005814 / 21.065666 s to 2.868730 / 3.907997 s
+(6.36x mean). All model bits, transcripts, host state and hashes agree. Setup,
+qualification and checkpoint load are separate in `docs/PERFORMANCE.md`.
+The kernel is shared between variants; this is a waiting-program gain, not
+active gameplay FPS. The default remains physical inference with the cache off.

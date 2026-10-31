@@ -49,18 +49,19 @@ def state_equal(a, b):
     assert a.phase_tokens == b.phase_tokens and a.host.snapshot() == b.host.snapshot()
 
 
-@pytest.mark.parametrize("case", ["plain", "timer", "joypad", "dma", "ppu"])
-def test_fixed_point_reuse_is_exact_across_inputs_irq_dma_and_disk(circuit, tmp_path, case):
+@pytest.mark.parametrize("case", ["plain", "timer", "fast_timer", "joypad", "dma", "ppu"])
+@pytest.mark.parametrize("wait", ["halt", "self_branch"])
+def test_fixed_point_reuse_is_exact_across_inputs_irq_dma_and_disk(circuit, tmp_path, case, wait):
     c, w = circuit
     data = bytearray(32768)
-    data[:3] = b"\x76\x18\xfd"
+    data[:3] = b"\x76\x18\xfd" if wait == "halt" else b"\x18\xfe\0"
     data[0x50] = data[0x60] = 0xD9
     data = bytes(data)
     initial = {core.IF: 0}
     memory = {}
-    if case == "timer":
+    if case in ("timer", "fast_timer"):
         initial.update({core.STATUS: 1, core.IE: 4})
-        memory = {0xFF05: 255, 0xFF06: 128, 0xFF07: 5}
+        memory = {0xFF05: 255, 0xFF06: 128, 0xFF07: 5 if case == "fast_timer" else 6}
     if case == "joypad":
         initial.update({core.STATUS: 1, core.IE: 16})
         memory = {0xFF00: 0x20}
@@ -68,7 +69,10 @@ def test_fixed_point_reuse_is_exact_across_inputs_irq_dma_and_disk(circuit, tmp_
         memory = {0xFF40: 0x91, 0xFF41: 0x78}
     if case == "dma":
         initial.update({core.PCLO: 128, core.PCHI: 255})
-        memory = {0xFF80: 0x76, 0xFF81: 0x18, 0xFF82: 0xFD}
+        memory = {
+            0xFF80 + i: b
+            for i, b in enumerate(b"\x76\x18\xfd" if wait == "halt" else b"\x18\xfe\0")
+        }
     slow = Machine(c, w, data, initial, memory, timing="reads")
     fast = Machine(c, w, data, initial, memory, timing="reads")
     for m in (slow, fast):
@@ -101,12 +105,17 @@ def test_fixed_point_reuse_is_exact_across_inputs_irq_dma_and_disk(circuit, tmp_
             # still invalidate its proof through the machine's local epoch.
             fast.restore(checkpoint.load_snapshot(path))
     state_equal(slow, fast)
-    assert fast.memoized_instructions > 0 and fast.memoized_forwards > 0
+    if wait == "self_branch" and case == "fast_timer":
+        # The 16-T input cadence never leaves three quiet 12-T instructions.
+        assert fast.memoized_instructions == fast.memoized_forwards == 0
+    else:
+        assert fast.memoized_instructions > 0 and fast.memoized_forwards > 0
     assert slow.memoized_instructions == 0
     assert fast.memoized_forwards < fast.backend.position
     print(
         {
             "case": case,
+            "wait": wait,
             "logical_instructions": 180,
             "memoized_instructions": fast.memoized_instructions,
             "memoized_forward_tokens": fast.memoized_forwards,
@@ -114,7 +123,8 @@ def test_fixed_point_reuse_is_exact_across_inputs_irq_dma_and_disk(circuit, tmp_
     )
 
 
-def test_memoized_halt_records_match_stock_hf_without_skipping():
+@pytest.mark.parametrize("data", [b"\x76", b"\x18\xfe"])
+def test_memoized_idle_records_match_stock_hf_without_skipping(data):
     import torch
 
     from qwengameboy.weights import emit as dense
@@ -139,15 +149,15 @@ def test_memoized_halt_records_match_stock_hf_without_skipping():
             self.calls.append((token, result))
             return result
 
-    slow = Machine(c, model, b"\x76", backend=Recorded, timing="reads")
+    slow = Machine(c, model, data, backend=Recorded, timing="reads")
     prefill = len(slow.backend.calls)
-    fast = Machine(c, model, b"\x76", timing="reads")
+    fast = Machine(c, model, data, timing="reads")
     cache = IdleCache(fast)
     for _ in range(5):
         slow.instruction()
         cache.step()
     state_equal(slow, fast)
-    assert fast.memoized_instructions == 3
+    assert fast.memoized_instructions == (3 if data == b"\x76" else 2)
     calls = slow.backend.calls
     past = None
     with torch.inference_mode():

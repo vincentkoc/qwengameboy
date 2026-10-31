@@ -249,3 +249,30 @@ bit-exact. Native/arithmetic: four tests, 6.37 s; added normalization test:
 1.66 s. Stock HF, all legal paths in three timed profiles, and the independent
 C/formula full-frame regression: six tests, 381.63 s. These concurrent regression
 times are validation costs, not standalone performance benchmarks.
+
+## Bit-proved single-instruction busy waits
+
+The optional numeric fixed-point cache also qualifies an original `JR -2`
+program, without inspecting its opcode. Repeated generated PCs only nominate
+a full model-state comparison. Every peripheral T-cycle and transient bus flag
+still executes; multi-instruction loops are outside this optimization.
+
+The same full-phase 1 MiB cartridge runs uncached/cached/cached/uncached, with no
+other project qualification running. Both variants share the workspace candidate
+kernel. Checkpoint load is 1.999181 s, separate from all following costs.
+
+| Cost | No cache, two runs | Cache, two runs |
+|---|---:|---:|
+| Machine/ROM/seed setup | 4.327627 / 1.749724 s | 3.625216 / 1.913673 s |
+| Three physical qualification instructions | 0.501535 / 0.406912 s | 1.072521 / 0.493429 s |
+| Following 128 logical instructions | 22.005814 / 21.065666 s | 2.868730 / 3.907997 s |
+
+Mean steady-state gain: 6.36x for this waiting program. Each run contains 131
+records / 1,572 T. Cached runs reuse 114 records / 4,560 forwards, performing
+706 physical forwards including inputs/prefill versus 5,266 without cache.
+Final model bits, position, complete input traces, host state and CPU/bus hashes
+agree exactly, with independent scalar CPU and bus comparisons throughout.
+CPU hash `23ff55e3286fdae3b2f0249f7a6dd5cce77069b3829bd1339108fe2ef938b10f`;
+phase hash `682937356847701ebef08f11d9ce4b9ae8b8c5471edb672adc378806323e136d`.
+Use the idle benchmark's `--wait self_branch` option. This program has different
+timing from HALT; its speedup is neither a comparison against HALT nor game FPS.

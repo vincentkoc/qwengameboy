@@ -12,14 +12,17 @@ from .machine import Machine
 from .phase_reference import PhaseBus
 
 
-def run(weights, instructions=128, repeat=2):
+def run(weights, instructions=128, repeat=2, wait="halt"):
+    if wait not in ("halt", "self_branch"):
+        raise ValueError("unknown waiting program")
     c = checkpoint.descriptor(weights)
     if c.tables.get("rom_size") != 0x100000 or not c.tables.get("timed_writes"):
         raise ValueError("requires the 1 MiB full-phase checkpoint")
     reports = []
     for trial in range(repeat):
         for mode in (False, True) if trial % 2 == 0 else (True, False):
-            data = b"\x76\x18\xfd".ljust(0x100000, b"\0")
+            code = b"\x76\x18\xfd" if wait == "halt" else b"\x18\xfe"
+            data = code.ljust(0x100000, b"\0")
             start = time.perf_counter()
             m = Machine(c, weights, data, {core.IF: 0}, timing="reads")
             setup = time.perf_counter() - start
@@ -31,10 +34,11 @@ def run(weights, instructions=128, repeat=2):
                 if e.address >= 0:
                     bus.ram[e.address] = e.value
             runner = IdleCache(m).step if mode else m.instruction
-            # Both variants first perform the same two physical instructions.
+            # Both variants first perform the same physical instructions.
             # Cache qualification is isolated from steady-state measurements.
+            qualification = 2 if wait == "halt" else 3
             timings = []
-            for count in (2, instructions):
+            for count in (qualification, instructions):
                 start = time.perf_counter()
                 for _ in range(count):
                     offset, cycle = len(m.input_trace), m.host.cycle
@@ -49,8 +53,10 @@ def run(weights, instructions=128, repeat=2):
             )
             report = {
                 "trial": trial,
+                "wait": wait,
                 "idle_cache": mode,
                 "setup_seconds": setup,
+                "qualification_instructions": qualification,
                 "qualification_seconds": timings[0],
                 "steady_seconds": timings[1],
                 "steady_instructions": instructions,
@@ -81,13 +87,14 @@ def main():
     p.add_argument("--checkpoint", required=True)
     p.add_argument("--instructions", type=int, default=128)
     p.add_argument("--repeat", type=int, default=2)
+    p.add_argument("--wait", choices=("halt", "self_branch"), default="halt")
     args = p.parse_args()
     if args.instructions < 1 or args.repeat < 1:
         p.error("positive instruction/repeat counts required")
     start = time.perf_counter()
     weights = checkpoint.load(args.checkpoint)
     print(json.dumps({"checkpoint_load_seconds": time.perf_counter() - start}), flush=True)
-    run(weights, args.instructions, args.repeat)
+    run(weights, args.instructions, args.repeat, args.wait)
 
 
 if __name__ == "__main__":
