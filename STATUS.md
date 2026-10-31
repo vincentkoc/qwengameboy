@@ -1194,3 +1194,17 @@ Atomic writes preserve the previous durable states: uninterrupted boot 86,078
 records and the prepared button-script run 106,496 records. The issue is snapshot
 storage, with no observed CPU/phase mismatch. A trace-packing/tree-storage fix is
 under qualification; neither failed save is a completed cartridge gate.
+
+
+The header-limit fix now passes three checkpoint tests, including an original
+120,000-record trace, exact nested sequence/scalar types and legacy loading.
+New private snapshot containers store packed int64 trace tables and a compressed
+JSON tree tensor; safetensors metadata stays small. No trace is dropped and model
+coefficients/arithmetic are unchanged. Both real durable states migrate with
+every field, container type, numeric byte and trace checked for equality before
+atomic replacement. The 86,078-record boot file shrinks from 334,022,312 to
+269,198,260 bytes; the 106,496-record scripted file from 332,946,488 to
+274,221,301 bytes. Observed migration writes take 1.375736 / 1.278276 s;
+these are functional measurements, not controlled snapshot speedup claims.
+Their exact pending controller and CPU/peripheral states remain intact, ready
+for continuation. The prior header failure no longer blocks snapshot storage.

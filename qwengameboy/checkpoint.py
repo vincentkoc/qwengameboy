@@ -5,6 +5,7 @@ serialized. There are no Python objects, executable graph nodes or CPU microcode
 """
 
 import json
+import zlib
 from types import SimpleNamespace
 
 import torch
@@ -75,7 +76,8 @@ def descriptor(circuit):
     return SimpleNamespace(tables=tables)
 
 
-SNAPSHOT_FORMAT = "qwengameboy.snapshot.v1"
+SNAPSHOT_FORMAT = "qwengameboy.snapshot.v2"
+LEGACY_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v1"
 
 
 def save_snapshot(snapshot, path):
@@ -85,6 +87,33 @@ def save_snapshot(snapshot, path):
     from .peripherals import Event
 
     tensors = {}
+
+    def packed_integers(value):
+        if type(value) not in (list, tuple) or not value:
+            return None
+        row = None
+        if len(value) >= 32 and all(type(v) is int for v in value):
+            entries = value
+        elif (
+            len(value) >= 4
+            and type(value[0]) in (list, tuple)
+            and len(value[0])
+            and all(type(v) is type(value[0]) and len(v) == len(value[0]) for v in value)
+        ):
+            entries = (v for values in value for v in values)
+            row = "tuple" if type(value[0]) is tuple else "list"
+        else:
+            return None
+        if not all(type(v) is int and -(1 << 63) <= v < (1 << 63) for v in entries):
+            return None
+        name = f"array{len(tensors)}"
+        tensors[name] = torch.from_numpy(np.asarray(value, dtype=np.int64))
+        return {
+            "type": "integer_sequence",
+            "tensor": name,
+            "outer": "tuple" if type(value) is tuple else "list",
+            "row": row,
+        }
 
     def encode(value):
         if isinstance(value, (np.ndarray, bytes, bytearray)):
@@ -111,6 +140,9 @@ def save_snapshot(snapshot, path):
         if isinstance(value, dict):
             return {"type": "dict", "items": [[encode(k), encode(v)] for k, v in value.items()]}
         if isinstance(value, (tuple, list, set)):
+            packed = packed_integers(value)
+            if packed is not None:
+                return packed
             return {
                 "type": "tuple"
                 if isinstance(value, tuple)
@@ -125,8 +157,16 @@ def save_snapshot(snapshot, path):
             return value
         raise TypeError(f"unsupported snapshot value type: {type(value).__name__}")
 
-    tree = encode(snapshot)
-    save_file(tensors, str(path), metadata={"format": SNAPSHOT_FORMAT, "tree": json.dumps(tree)})
+    tree = json.dumps(encode(snapshot), separators=(",", ":")).encode()
+    # Long exact traces must not consume safetensors' bounded JSON header.
+    tensors["snapshot_tree"] = torch.from_numpy(
+        np.frombuffer(zlib.compress(tree, level=1), dtype=np.uint8).copy()
+    )
+    save_file(
+        tensors,
+        str(path),
+        metadata={"format": SNAPSHOT_FORMAT, "tree_encoding": "zlib-json.v1"},
+    )
 
 
 def load_snapshot(path):
@@ -134,7 +174,7 @@ def load_snapshot(path):
 
     with safe_open(str(path), framework="pt") as handle:
         metadata = handle.metadata()
-    if not metadata or metadata.get("format") != SNAPSHOT_FORMAT:
+    if not metadata or metadata.get("format") not in (SNAPSHOT_FORMAT, LEGACY_SNAPSHOT_FORMAT):
         raise ValueError("not a supported QwenGameBoy snapshot")
     tensors = load_file(str(path))
 
@@ -151,6 +191,19 @@ def load_snapshot(path):
                 if kind == "bytes"
                 else bytearray(array.tobytes())
             )
+        if kind == "integer_sequence":
+            array = tensors[value["tensor"]]
+            if (
+                array.dtype != torch.int64
+                or array.ndim != (1 if value["row"] is None else 2)
+                or value["outer"] not in ("list", "tuple")
+                or value["row"] not in (None, "list", "tuple")
+            ):
+                raise ValueError("invalid packed integer sequence")
+            items = array.tolist()
+            if value["row"] == "tuple":
+                items = [tuple(row) for row in items]
+            return tuple(items) if value["outer"] == "tuple" else items
         if kind == "event":
             return Event(*value["value"])
         if kind == "dict":
@@ -160,4 +213,13 @@ def load_snapshot(path):
             return tuple(items) if kind == "tuple" else set(items) if kind == "set" else items
         raise ValueError("unsupported snapshot type tag")
 
-    return decode(json.loads(metadata["tree"]))
+    if metadata["format"] == LEGACY_SNAPSHOT_FORMAT:
+        tree = metadata["tree"]
+    else:
+        if metadata.get("tree_encoding") != "zlib-json.v1":
+            raise ValueError("unsupported snapshot tree encoding")
+        packed = tensors.pop("snapshot_tree")
+        if packed.dtype != torch.uint8 or packed.ndim != 1:
+            raise ValueError("invalid snapshot tree storage")
+        tree = zlib.decompress(packed.numpy().tobytes())
+    return decode(json.loads(tree))

@@ -131,3 +131,13 @@ in-place numeric replay invalidates the projection before its next use.
 Authoritative convolution/recurrent snapshots and emitted coefficients retain
 their existing format. Measurements and qualification are in
 [the performance report](PERFORMANCE.md).
+
+
+Private full-machine snapshots now write the `qwengameboy.snapshot.v2` container.
+Rectangular integer trace tables and long integer vectors use exact int64 tensors;
+container and row types remain explicit. Remaining tree metadata is compressed
+JSON in a uint8 tensor, keeping it outside safetensors' bounded header. This
+prevents long checked runs from failing at the header-size ceiling. No CPU state,
+trace value or numeric model bit is discarded. Sparse coefficient checkpoints
+and the inner machine/peripheral schemas are unchanged. The loader still accepts
+legacy `qwengameboy.snapshot.v1` files; old readers cannot consume new containers.
