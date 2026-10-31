@@ -99,3 +99,10 @@ All input recipes, cartridge-derived frames and guest-written SRAM remain
 outside Git. No new upstream source or game assets are included.
 `peanut_prepare.c` is an original read-only export wrapper around that unchanged
 execution adapter. It is used only for private declared-start preparation.
+
+Disconnected serial behavior is researched against `Serial_Data_Transfer_(Link_Cable).md`
+at the pinned Pan Docs revision. The pinned Mooneye
+`acceptance/serial/boot_sclk_align-dmgABCmgb.s` identifies an unqualified silicon
+clock-phase limit. The standalone fixture and shared serial shifter are original;
+no new upstream source or test binary is copied. Exact links and ABI limits are
+in `docs/PHASED_LINK.md`.

@@ -36,8 +36,9 @@ not a hardware-completeness or commercial-compatibility claim.
   peak process RSS for the bounded capacity run is 2.78 GB. Full dense HF
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
-  mapper and peripherals. Current schemas: machine 4, peripherals 6. Older
-  incompatible snapshots reject explicitly. Fresh-process checkpoint/CLI
+  mapper and peripherals. Current schemas: machine 4, peripherals 7. Serial-idle
+  peripheral-6 states migrate; active legacy serial states reject before mutation.
+  Other incompatible snapshots reject explicitly. Fresh-process checkpoint/CLI
   execution and mid-record disk replay pass.
 
 See [trace](docs/TRACE.md), [architecture](docs/ARCHITECTURE.md),
@@ -448,7 +449,7 @@ An incomplete bounded action reports its absolute frame deadline; disk resume
 continues toward that deadline without repressing the button. Fulfilled
 deadlines execute no further instruction. Original STOP/joypad-read/WRAM-write/
 disk replay and boot tests: five pass in 13.54 s; final deadline/input rejection
-case: one pass in 5.71 s. Commercial ordinary-button continuation is next.
+case: one pass in 5.71 s. Commercial ordinary-button continuation is qualified below.
 
 ## Active-code consumer pruning
 The native kernel computes normalized outputs and MLP gate products only where
@@ -510,3 +511,16 @@ Prepared starts now support bounded frame targets, disclosed idle reuse and
 periodic checked snapshots. In-memory reference exports copy their recipe so
 later actions cannot alter the initial condition. Three prepared/reference
 tests pass in 28.20 s; standalone export regression: two tests, 5.27 s.
+
+## Disconnected serial completion
+Standalone internal-clock transfers now receive pulled-high bits, clear SC and
+request IRQ after eight edges. External-clock transfers wait without a cable.
+Standalone and linked drivers share one shifter; linked peers never double clock.
+The actual emitted HALT/serial-IRQ/RETI/received-byte fixture matches every CPU
+record and bus phase: 1,033 records / 4,204 T, received `FF`, 952 optional idle
+reuses. Standalone/snapshot/peripheral checks: nine tests, 7.42 s. Both full-phase
+link schedulers, timer, DMA and STAT regressions: 28 tests, 128.86 s.
+Peripheral schema 7 admits serial-idle schema-6 states and rejects ambiguous
+active legacy states before mutation. The existing SC-relative 512-T edge ABI
+is retained; silicon divider phase remains unqualified. Sources and exact trace:
+`docs/PHASED_LINK.md`. This is not authentic game-link qualification.

@@ -122,3 +122,36 @@ Generated-record/clock-tail disk replay and undefined-opcode failure/healthy
 restore also pass (2 tests, 5.81 s). A pending generated record is neither
 recomputed nor retired early on restore. All production CPU datapath logic
 remains in the same emitted weights; the new scheduler only drives their ABI.
+
+## Disconnected transfers
+
+A standalone `Machine` now advances an internal-clock serial transfer without
+requiring a `Link`. The disconnected input is high, so eight shifts receive
+`FF`, clear SC's start bit and request the serial interrupt. External-clock
+selection waits for a cable clock. `Link` disables the standalone clock and
+uses the same shift implementation, sampling both outgoing bits before either
+peer shifts. This prevents double clocking.
+
+This retains the existing SC-relative 512-T edge ABI. It does not qualify
+silicon reset/divider alignment: the pinned Mooneye boot-clock experiment
+specifically distinguishes reset phase from transfer-start phase.
+Pinned sources:
+[Pan Docs serial](https://github.com/gbdev/pandocs/blob/89f82b2181dac4e335bbbdd1451534e6b3a716cf/src/Serial_Data_Transfer_%28Link_Cable%29.md),
+[Mooneye boot clock](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/serial/boot_sclk_align-dmgABCmgb.s).
+The local fixtures are original; no upstream test-ROM pass is claimed.
+
+Peripheral snapshot schema 7 distinguishes this new standalone behavior.
+Serial-idle schema-6 states remain admissible. Active schema-6 states reject
+before machine or peripheral mutation because their original standalone/cable
+clock ownership is ambiguous. Schema-7 in-flight bytes replay exactly.
+
+The actual emitted standalone fixture writes SB/SC, HALTs, services serial IRQ
+0058 with RETI, stores the received `FF` in recurrent WRAM and STOPs. All 1,033
+CPU records and bus phases match the independent scalar checker, including
+completion at T=4,136 and total T=4,204. Optional fixed-point reuse accounts for
+952 records; the IRQ and post-wake instructions execute physically in weights.
+CPU trace SHA-256:
+`c9d9884001f0cfccc7b471aadba7df1608a9a26a2c54c230e399da49ff6067c0`.
+Standalone, snapshot-admission and peripheral checks: nine tests, 7.42 s.
+Both full-phase link schedulers, timer, DMA and STAT regressions: 28 tests,
+128.86 s. The paired and asymmetric exchange/replay traces remain unchanged.

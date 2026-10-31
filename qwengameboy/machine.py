@@ -413,6 +413,7 @@ class Machine:
     def restore(self, snapshot):
         if snapshot["version"] != 4:
             raise ValueError("incompatible machine snapshot")
+        self.host.check_snapshot(snapshot["host"])
         self.inference_epoch += 1
         self.memoized_instructions = snapshot.get("memoized_instructions", 0)
         self.memoized_forwards = snapshot.get("memoized_forwards", 0)

@@ -215,7 +215,26 @@ class Peripherals:
             self.interrupt(1, "ppu")
         self.stat_line = line
 
-    def tick(self, cycles):
+    def serial_clock_edge(self):
+        """Declared 512-T clock ABI; silicon reset/divider phase is unqualified."""
+        if self.mirror[0xFF02] & 0x81 != 0x81:
+            return False
+        self.serial_dot += 1
+        if self.serial_dot < 512:
+            return False
+        self.serial_dot = 0
+        return True
+
+    def serial_shift(self, incoming):
+        if not self.mirror[0xFF02] & 128:
+            return
+        self.emit(0xFF01, (self.mirror[0xFF01] << 1) | incoming, "serial")
+        self.serial_bits += 1
+        if self.serial_bits == 8:
+            self.emit(0xFF02, self.mirror[0xFF02] & 127, "serial")
+            self.interrupt(3, "serial")
+
+    def tick(self, cycles, *, serial=True):
         start = len(self.events)
         for _ in range(cycles):
             self.cycle += 1
@@ -248,6 +267,10 @@ class Peripherals:
                 self.update_stat()
             if self.mirror[0xFF40] & 128:
                 self.tick_ppu()
+            if serial and self.serial_clock_edge():
+                # A disconnected cable pulls the input high. A linked driver
+                # disables this path and relays both peers' outgoing bits.
+                self.serial_shift(1)
         return self.events[start:]
 
     def bus_flags(self):
@@ -421,11 +444,17 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 6, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 7, "state": copy.deepcopy(self.__dict__)}
+
+    @staticmethod
+    def check_snapshot(snapshot):
+        if snapshot["version"] not in (6, 7):
+            raise ValueError("incompatible peripheral snapshot")
+        if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
+            raise ValueError("legacy active serial snapshot requires its original clock driver")
 
     def restore(self, snapshot):
-        if snapshot["version"] != 6:
-            raise ValueError("incompatible peripheral snapshot")
+        self.check_snapshot(snapshot)
         self.__dict__ = copy.deepcopy(snapshot["state"])
 
 
@@ -438,27 +467,18 @@ class Link:
     def tick(self, cycles):
         """One common T-cycle clock; only cable bits and timing cross instance boundaries."""
         for _ in range(cycles):
-            self.left.tick(1)
-            self.right.tick(1)
+            self.left.tick(1, serial=False)
+            self.right.tick(1, serial=False)
             masters = [p for p in (self.left, self.right) if p.mirror[0xFF02] & 0x81 == 0x81]
             if len(masters) > 1:
                 raise ValueError("dual internal-clock serial collision unsupported")
             if not masters:
                 continue
             master = masters[0]
-            master.serial_dot += 1
-            if master.serial_dot < 512:
+            if not master.serial_clock_edge():
                 continue
-            master.serial_dot = 0
             self.edges += 1
-            active = [p for p in (self.left, self.right) if p.mirror[0xFF02] & 128]
-            a = (self.left.mirror[0xFF01] >> 7) if self.left in active else 1
-            b = (self.right.mirror[0xFF01] >> 7) if self.right in active else 1
+            a = (self.left.mirror[0xFF01] >> 7) if self.left.mirror[0xFF02] & 128 else 1
+            b = (self.right.mirror[0xFF01] >> 7) if self.right.mirror[0xFF02] & 128 else 1
             for peer, bit in [(self.left, b), (self.right, a)]:
-                if not peer.mirror[0xFF02] & 128:
-                    continue
-                peer.emit(0xFF01, (peer.mirror[0xFF01] << 1) | bit, "serial")
-                peer.serial_bits += 1
-                if peer.serial_bits == 8:
-                    peer.emit(0xFF02, peer.mirror[0xFF02] & 127, "serial")
-                    peer.interrupt(3, "serial")
+                peer.serial_shift(bit)
