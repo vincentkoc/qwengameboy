@@ -117,3 +117,8 @@ or assets. Its original homebrew checks compare separate C contexts with actual
 emitted CPU execution; the byte oracle is not a production backend or independent
 silicon edge-timing implementation. The adapter and fixture limitations are in
 `docs/PHASED_LINK.md`.
+
+The DMA-to-frame fixture is original guest code and original coordinate-expected
+pixels. Its standalone C pixel comparison uses the existing unchanged
+`peanut_frame.c`/pinned Peanut-GB renderer, with the same retained MIT notices.
+No cartridge binary, upstream test ROM or commercial asset is included.

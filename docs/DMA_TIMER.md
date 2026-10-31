@@ -104,3 +104,23 @@ Pending-DMA disk replay, legacy HRAM DMA replay and DMA-before-fetch completion
 passed together (3 tests, 21.96 s). Ruff and whitespace checks pass. The initial
 host corrections leave compiler and native tensor arithmetic unchanged; the
 later optional sampling profile changes coefficients.
+
+## Original DMA-to-frame integration
+
+`tests/test_dma_frame.py` combines the qualified boundaries in one original
+guest program. The actual emitted CPU draws a striped tile, clears all 160
+WRAM source bytes, writes two object entries and copies its DMA routine into
+HRAM. It executes that routine from recurrent HRAM while DMA transfers WRAM to
+OAM, then reads transferred OAM through the CPU into a separate WRAM marker.
+No host-seeded HRAM routine, source array or OAM image supplies these results.
+
+Only after readback does the guest enable the LCD. Both emitted bus profiles
+check every CPU record/access, all 23,040 pixels against a coordinate formula
+and a separate pinned C renderer, and one complete 70,224-T LCD interval.
+The host PPU and DMA remain disclosed. The C renderer checks stable pixels;
+it does not provide an independent DMA edge or collision-pixel oracle. Those
+edge observations remain the separately pinned hardware fixtures above.
+
+```sh
+uv run pytest tests/test_dma_frame.py -q -s
+```

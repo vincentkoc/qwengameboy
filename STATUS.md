@@ -1257,3 +1257,30 @@ screening states and traces agree. Active-source mean wall is 10.594885 versus
 10.342482 s, process CPU 9.756296 versus 9.540847 s, with individual regressions;
 these are small, variable concurrent results. Full measurement scope and setup
 costs are recorded in `docs/PERFORMANCE.md`. No isolated speedup is claimed.
+
+The original DMA-to-frame proof now passes both emitted bus profiles, including
+recurrent OAM readback through the guest CPU (two tests, 179.56 s). The guest
+writes all source OAM bytes and its HRAM routine itself, executes DMA from HRAM,
+reads FE05 back into WRAM as 16, then enables the LCD. Each run checks all 3,584
+CPU records/access phases, 147,168 generated tokens and 26,045 explicit input
+tokens. All 23,040 pixels match the independent C renderer and coordinate
+formula. Each complete LCD interval is 70,224 T; end/start sampling enables at
+T=5,388 / 5,384 and completes at T=75,612 / 75,608. CPU trace SHA-256 is
+`92f3ace46a31ae343c95882bda4f7eeec74a3cf5985201ea3d6706ad025c5d43`;
+pixel hash is
+`66cf926a9839876b9d5f6d78856dc03da48cc5f6350651130480941328dc669c`.
+Setup takes 5.364022 / 5.838334 s and execution 80.992075 / 83.696891 s during
+concurrent work. No idle reuse is used. Stable C pixels do not independently
+qualify DMA bus-edge or collision behavior; those limits remain explicit.
+
+Uninterrupted boot completes another 32,768-record budget: 118,846 checked
+records / 891,520 T, LCD now enabled but zero complete frames at that save.
+Setup is 9.563488 s, execution 2,061.069985 s and exact snapshot writes 53.978535 s.
+CPU trace SHA-256 is
+`a505ee24d8771dbe6c802287d0aeb48814d0fea5ec04dae61f6c2511447c8d65`;
+phase trace is
+`83ae8b376989570dbb948d5d7b79cd216f7e0ce0f466cc8a905c2f42abf29d64`.
+The next continuation pins the published active-head runtime and has produced
+its first host frame with every CPU/access record checked. Independent boot
+pixel comparison and meaningful uninterrupted title output remain pending.
+Prepared compiled title/post-evolution exports retain their separate provenance.
