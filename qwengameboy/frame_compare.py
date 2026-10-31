@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from . import checkpoint
+from .action_script import completed_snapshot_actions
 from .bootproof import verified_input
 from .bootstate import FORMAT, private_path
 from .player import Action
@@ -45,9 +46,23 @@ def parse_transition(value):
         raise argparse.ArgumentTypeError("expected hexadecimal WRAM:BEFORE:AFTER") from error
 
 
-def compare_frame(data, source, checked, play, addresses=(), transitions=()):
+def compare_frame(
+    data, source, checked, play, addresses=(), transitions=(), *, completed_script=False
+):
     addresses, transitions = tuple(addresses), tuple(transitions)
     check_transitions(transitions)
+    actions = None
+    if "controller" in checked:
+        if not completed_script:
+            raise ValueError("scripted snapshots require explicit --completed-script comparison")
+        actions = completed_snapshot_actions(checked["machine"], checked["controller"])
+    elif completed_script:
+        raise ValueError("completed-script comparison requires a checked action script")
+    elif checked.get("machine") and (
+        checked["machine"]["host"]["state"]["buttons"]
+        or any(event.source == "joypad-wake" for event, _ in checked["machine"]["inputs"])
+    ):
+        raise ValueError("button-driven comparisons require a completed checked script")
     digest = hashlib.sha256(data).hexdigest()
     if (
         source.get("format") != "qwengameboy.reference-start.v1"
@@ -79,11 +94,22 @@ def compare_frame(data, source, checked, play, addresses=(), transitions=()):
     # Reference VBlank-to-VBlank intervals enclose the same visible lines as
     # the emitted full LY=0-to-LY=0 intervals. Exclude the initial partial tail.
     intervals = host["completed_frames"] - 1
-    remaining = intervals
-    while remaining:
-        frames = min(remaining, 60)
-        play.execute(Action.parse(json.dumps({"buttons": [], "frames": frames})))
-        remaining -= frames
+    if actions is None:
+        remaining = intervals
+        while remaining:
+            frames = min(remaining, 60)
+            play.execute(Action.parse(json.dumps({"buttons": [], "frames": frames})))
+            remaining -= frames
+        input_replay = {"mode": "released_buttons", "reference_frames": intervals}
+    else:
+        for action in actions:
+            play.execute(action)
+        input_replay = {
+            "mode": "completed_action_script",
+            "actions": [{"buttons": list(a.buttons), "frames": a.frames} for a in actions],
+            "reference_frames": sum(a.frames for a in actions),
+            "clock_scope": "same declared buttons/frame counts; C VBlank versus compiled-host LY=0 deadlines, not equal input T-cycles",
+        }
     reference = play.probe.initial_state()
     actual = bytes(host["last_frame"])
     expected = play.pixels
@@ -130,7 +156,8 @@ def compare_frame(data, source, checked, play, addresses=(), transitions=()):
         "checked_instructions": checked["checked_commits"],
         "memoized_instructions": checked["machine"].get("memoized_instructions", 0),
         "emitted_t_cycles": host["cycle"],
-        "reference_frames_after_source": intervals,
+        "reference_frames_after_source": input_replay["reference_frames"],
+        "input_replay": input_replay,
         "reference_source_summary": source["summary"],
         "reference_result_summary": play.summary(),
         "reference_source_timing": source["state"]["source_timing"],
@@ -153,6 +180,11 @@ def main():
     p.add_argument("--private-report", type=Path, required=True)
     p.add_argument("--marker", type=lambda v: int(v, 16), action="append", default=[])
     p.add_argument("--transition", type=parse_transition, action="append", default=[])
+    p.add_argument(
+        "--completed-script",
+        action="store_true",
+        help="replay a complete checked script; C and compiled PPU frame clocks differ",
+    )
     args = p.parse_args()
     for path in (args.source, args.checked, args.recipe, args.private_report):
         if path is not None:
@@ -165,7 +197,15 @@ def main():
         else ReferencePlay.replay(data, source["recipe"])
     )
     try:
-        result = compare_frame(data, source, checked, play, args.marker, args.transition)
+        result = compare_frame(
+            data,
+            source,
+            checked,
+            play,
+            args.marker,
+            args.transition,
+            completed_script=args.completed_script,
+        )
     finally:
         play.close()
     write_private(args.private_report, (json.dumps(result, indent=2) + "\n").encode())

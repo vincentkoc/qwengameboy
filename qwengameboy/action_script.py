@@ -6,6 +6,7 @@ reference pixels, and its frame clock is the disclosed host PPU's clock.
 
 import copy
 import json
+from types import SimpleNamespace
 
 from .player import Action, ActionRun
 
@@ -14,6 +15,42 @@ def parse_actions(data):
     if not isinstance(data, list) or not 1 <= len(data) <= 4096:
         raise ValueError("action script requires 1..4096 strict button/frame objects")
     return tuple(Action.parse(json.dumps(value)) for value in data)
+
+
+def completed_snapshot_actions(machine, saved):
+    """Inspect metadata only; require a script covering its whole prepared run."""
+    host, cpu = machine["host"]["state"], machine["cpu"]
+    # This read-only view has no execution or button methods. Reuse the real
+    # controller's admission checks without constructing an inference backend.
+    boundary = SimpleNamespace(
+        backend=SimpleNamespace(model_hash=cpu["model_hash"], position=cpu["position"]),
+        host=SimpleNamespace(
+            cycle=host["cycle"],
+            completed_frames=host["completed_frames"],
+            buttons=host["buttons"],
+        ),
+        commits=machine["commits"],
+        input_trace=machine["inputs"],
+    )
+    script = ActionScript.restore(boundary, saved)
+    if not script.done or script.start_frames != 0:
+        raise ValueError("comparison requires a completed script beginning at the prepared source")
+    position, cycle = -1, -1
+    for record in script.completed:
+        binding = record["binding"]
+        if (
+            any(type(v) is not int for v in binding[1:])
+            or binding[1] <= position
+            or binding[2] <= cycle
+        ):
+            raise ValueError("completed script boundaries must advance position and clock")
+        position, cycle = binding[1:3]
+    if (
+        sum(record["instructions"] for record in script.completed) != len(boundary.commits)
+        or tuple(script.completed[-1]["binding"]) != script.binding[:5]
+    ):
+        raise ValueError("completed script does not cover the checked instruction interval")
+    return script.actions
 
 
 class ActionScript:

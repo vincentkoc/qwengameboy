@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 from . import checkpoint
+from .action_script import completed_snapshot_actions
 from .bootstate import FORMAT, private_path
 from .reference_play import png, write_private
 
@@ -41,6 +42,21 @@ def export_frame(
     source, checked = (checkpoint.load_snapshot(p) for p in (source_path, checked_path))
     report, comparison = (json.loads(p.read_text()) for p in (report_path, comparison_path))
     host = checked["machine"]["host"]["state"]
+    script_replay = None
+    if "controller" in checked:
+        actions = completed_snapshot_actions(checked["machine"], checked["controller"])
+        script_replay = {
+            "mode": "completed_action_script",
+            "actions": [{"buttons": list(a.buttons), "frames": a.frames} for a in actions],
+            "reference_frames": sum(a.frames for a in actions),
+        }
+        if (
+            json.dumps(report.get("action_script"), sort_keys=True)
+            != json.dumps(checked["controller"], sort_keys=True)
+            or any(comparison.get("input_replay", {}).get(k) != v for k, v in script_replay.items())
+            or comparison.get("reference_frames_after_source") != script_replay["reference_frames"]
+        ):
+            raise ValueError("compiled-frame action-script provenance mismatch")
     frame = bytes(host["last_frame"])
     frame_hash = hashlib.sha256(frame).hexdigest()
     trace = hashlib.sha256()
@@ -144,6 +160,7 @@ def export_frame(
             "memoized_instructions": report["memoized_instructions"],
             "memoized_forward_tokens": report["memoized_forward_tokens"],
             "physical_forward_tokens": report["actual_forward_tokens"],
+            "input_replay": comparison.get("input_replay", {"mode": "released_buttons"}),
         },
         "visual_status": "nonuniform"
         if len(set(frame)) > 1
@@ -152,7 +169,8 @@ def export_frame(
             "reference-prepared start, not emitted boot",
             "host PPU",
             "no public publication authorized",
-        ],
+        ]
+        + (["C VBlank versus compiled-host LY=0 input deadlines"] if script_replay else []),
     }
     write_private(image_path, encoded)
     write_private(image_path.with_suffix(".json"), (json.dumps(document, indent=2) + "\n").encode())

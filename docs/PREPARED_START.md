@@ -66,9 +66,9 @@ one entire new 70,224-T interval. Logical CPU/phase checks remain mandatory;
 physical and reused forwards are disclosed separately.
 
 `qwengameboy.frame_compare` replays the original private reference recipe,
-verifies its exported registers/RAM/pixels, then advances one ordinary released-
-button C frame. It compares those newly rendered visible lines with the emitted
-runner's first full interval. Optional WRAM markers compare the host mirror,
+verifies its exported registers/RAM/pixels, then advances ordinary released-
+button C frames for the checked full intervals. It compares those newly rendered
+visible lines with the emitted runner's final full interval. Optional WRAM markers compare the host mirror,
 independent scalar CPU and C reference. These are stable boundary checks, not
 cycle-aligned C traces; the known C early-I/O/overshoot limitations still apply.
 Neither pixels nor reference CPU results are fed to the production runner.
@@ -191,3 +191,29 @@ seven selected game-state bytes. The private PNG/provenance export records the
 separate earlier compiled species-transition proof. Menu navigation between
 those two preparations is reference-only; emitted boot or the whole animation
 is not implied. Setup/execution/snapshot costs are in `STATUS.md`.
+
+### Completed checked scripts
+
+A checked snapshot containing a controller requires explicit
+`frame_compare --completed-script`. The controller must be complete and cover
+all checked instructions from the prepared source. The checker validates its
+saved deadlines, model/position/clock/input binding and instruction counts
+without executing a model or pressing a button. Pending, partial and inconsistent
+plans reject before C advancement. Unscripted held-button or STOP-wake inputs
+also reject instead of being treated as released-button runs.
+
+The independent C replay then receives the same ordered buttons and declared
+frame counts. Its VBlank deadlines differ from the compiled host's LY=0
+deadlines: this does **not** assert equal input T-cycles. Every compiled CPU/access
+phase still has its separate scalar comparison using the actual input events.
+The returned `input_replay` records the plan and clock limitation. Frame export
+binds that plan to both the checked controller and execution report, and retains
+the limitation in the adjacent private JSON.
+
+An original stripe guest polls RIGHT, stores 42 in WRAM, and waits on VBlank.
+Its completed held/released script passes every compiled CPU/access check,
+all 23,040 independent C pixels and the WRAM transition from 0 to 42. Metadata
+and export-plan tampering reject. The pinned C oracle refreshes selected keys
+on guest JOYP writes; a static-selection joypad-IRQ fixture is outside that
+oracle's scope and was replaced by explicit guest polling, without changing
+its adapter or substituting CPU results.

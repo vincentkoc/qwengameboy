@@ -196,3 +196,8 @@ durations use VBlank boundaries, whereas the compiled controller uses LY=0
 boundaries and a prepared source's first tail is partial. Script support alone
 does not establish cycle-aligned C button inputs, a full commercial turn or
 autonomous pretrained play.
+
+Completed scripts can use `frame_compare --completed-script` for separate C
+pixel/marker checks and `frame_export` for a bound private export. The complete
+plan must cover the prepared run. C VBlank and host LY=0 input deadlines remain
+different; see [prepared comparisons](PREPARED_START.md#completed-checked-scripts).

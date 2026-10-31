@@ -5,6 +5,7 @@ import pytest
 from test_reference_play import original_cartridge
 
 from qwengameboy import checkpoint, core
+from qwengameboy.action_script import ActionScript, completed_snapshot_actions
 from qwengameboy.bootproof import validate
 from qwengameboy.frame_compare import compare_frame, parse_transition
 from qwengameboy.frame_export import export_frame
@@ -133,3 +134,116 @@ def test_transition_arguments_reject_before_replaying_a_reference():
     assert parse_transition("c000:00:ff") == (0xC000, 0, 255)
     with pytest.raises(ValueError, match="transitions require"):
         compare_frame(b"", {}, {}, None, transitions=((0xC000, 1, 1),))
+
+
+def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(tmp_path):
+    data = bytearray(original_cartridge())
+    # Poll JOYP through guest writes: the pinned C oracle refreshes its
+    # selected keys on writes, not reads, so a static selection cannot check
+    # a host-only joypad IRQ edge. VBlank wakes this original polling loop.
+    data[36:54] = bytes(
+        [0x3E, 99, 0xEA, 0, 0xC0, 0x3E, 1, 0xEA, 255, 255, 0xFB, 0xC3, 0x80, 0, 0, 0, 0, 0]
+    )
+    data[0x40] = 0xD9
+    data[0x80:0x92] = bytes(
+        [0x3E, 32, 0xE0, 0, 0xF0, 0, 0xCB, 0x47, 0x20, 5, 0x3E, 42, 0xEA, 1, 0xC0, 0x76, 0x18, 0xEE]
+    )
+    data = bytes(data)
+    play = ReferencePlay.replay(data, None)
+    try:
+        play.apply(Action.parse('{"buttons":[],"frames":3}'))
+        start = tmp_path / "start.safetensors"
+        play.export_start(start)
+    finally:
+        play.close()
+    source = checkpoint.load_snapshot(start)
+    assert source["state"]["memory"][0xC001] == 0
+    c = core.compile_core(
+        pages=tuple((a, "ram") for a in (0x8000, 0xC000, 0xFE00, 0xFE80, 0xFF00, 0xFF80))
+        + tuple((0xA000, f"eram{i}") for i in range(4)),
+        rom_size=len(data),
+        mapper="mbc3",
+        compact_address_gates=True,
+        bus_control=True,
+        timed_reads=True,
+        timed_fetches=True,
+        timed_writes=True,
+        dmg_io=True,
+    )
+    m, ref = create(c, emit(c), data, source)
+    actions = [{"buttons": ["RIGHT"], "frames": 2}, {"buttons": [], "frames": 1}]
+    script = ActionScript(m, actions)
+    path = tmp_path / "checked.safetensors"
+    result = validate(
+        m,
+        data,
+        40000,
+        reference=ref,
+        save_path=path,
+        idle_cache=True,
+        controller=script,
+    )
+    assert result["stop_reason"] == "action_script_complete" and script.done
+    assert m.host.mirror[0xC001] == ref.bus.ram[0xC001] == 42
+    checked = checkpoint.load_snapshot(path)
+    assert completed_snapshot_actions(checked["machine"], checked["controller"]) == script.actions
+    play = ReferencePlay.replay(data, source["recipe"])
+    try:
+        before = play.summary()
+        with pytest.raises(ValueError, match="explicit --completed-script"):
+            compare_frame(data, source, checked, play)
+        for kind in ("pending", "instructions", "last_position"):
+            bad = copy.deepcopy(checked)
+            controller = bad["controller"]
+            if kind == "pending":
+                controller["index"] = 1
+                controller["completed"] = controller["completed"][:1]
+            elif kind == "instructions":
+                controller["completed"][0]["instructions"] += 1
+            else:
+                binding = list(controller["completed"][-1]["binding"])
+                binding[1] -= 1
+                controller["completed"][-1]["binding"] = binding
+            with pytest.raises(ValueError):
+                compare_frame(data, source, bad, play, completed_script=True)
+            assert play.summary() == before
+        comparison = compare_frame(
+            data,
+            source,
+            checked,
+            play,
+            (0xC001,),
+            ((0xC001, 0, 42),),
+            completed_script=True,
+        )
+        assert comparison["pixel_match"] and comparison["transitions_match"], comparison
+        assert comparison["markers_match"] and comparison["markers"]["c001"]["reference_c"] == 42
+        assert comparison["complete_new_frame_intervals"] == 2
+        assert comparison["reference_frames_after_source"] == 3
+        assert comparison["input_replay"]["actions"] == actions
+        assert "not equal input T-cycles" in comparison["input_replay"]["clock_scope"]
+    finally:
+        play.close()
+    report_path, comparison_path = tmp_path / "report.json", tmp_path / "comparison.json"
+    report_path.write_text(json.dumps(dict(result, succeeded=True)))
+    comparison_path.write_text(json.dumps(comparison))
+    image = tmp_path / "compiled.png"
+    args = (start, path, report_path, comparison_path, image)
+    document = export_frame(*args, commit="script-test", require_nonuniform=True)
+    assert image.read_bytes() == png(m.host.last_frame)
+    assert document["proof_status"]["input_replay"]["actions"] == actions
+    expected_image = image.read_bytes()
+    comparison["input_replay"]["actions"][0]["buttons"] = []
+    comparison_path.write_text(json.dumps(comparison))
+    with pytest.raises(ValueError, match="action-script provenance"):
+        export_frame(*args, commit="script-test")
+    assert image.read_bytes() == expected_image
+
+
+def test_unplanned_buttons_reject_before_reference_replay():
+    from qwengameboy.peripherals import Event
+
+    for buttons, inputs in ((1, []), (0, [(Event(0, -2, 0, "joypad-wake"), [])])):
+        checked = {"machine": {"host": {"state": {"buttons": buttons}}, "inputs": inputs}}
+        with pytest.raises(ValueError, match="button-driven comparisons"):
+            compare_frame(b"", {}, checked, None)

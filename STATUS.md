@@ -1151,3 +1151,27 @@ unmodified gameplay and healed both party members. Its captured level is 10;
 Kadabra training, authentic link trade and Alakazam remain pending. No compiled
 capture claim or game-state edit is involved. Private source/replay receipts
 remain outside Git.
+
+
+The uninterrupted cartridge path now reaches 86,078 checked records / 664,272 T,
+with LCD still off and no generated frame. Its latest 16,384-record budget uses
+1,130.008649 s execution, 7.809298 s setup and 52.980774 s snapshot writing while
+functional work overlaps. CPU trace SHA-256 is
+`b691b39ede25b20788b5ae3d0442574e9bc7dcc7430259ff515232e044270d23`;
+phase trace is
+`bc144fb0e834d0996b94c182644a26a53be8a3a0eb670b16695eb31fb663ee1b`.
+That budget retains the previous cache-view kernel. Its next continuation uses
+the qualified prefix kernel. This is initialization evidence, not a compiled
+boot-frame claim.
+
+Completed checked button scripts now have an explicit independent C-frame
+comparison mode. Strict saved-plan/clock/count checks reject partial or altered
+scripts before reference advancement. Private frame exports bind the checked
+controller, execution report and replayed plan. An original held/released RIGHT
+polling guest passes all scalar CPU/access checks, all 23,040 C pixels and its
+0-to-42 WRAM transition. The new scripted proof and unplanned-input rejection
+pass together in 87.81 s; the existing released-frame and transition-argument
+cases also passed during qualification. C VBlank and compiled-host LY=0 input
+deadlines are disclosed as different clocks, not exact input-cycle equivalence.
+The ongoing commercial script remains incomplete; this tool qualification does
+not assert a complete cartridge turn.
