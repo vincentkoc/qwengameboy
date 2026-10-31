@@ -78,6 +78,11 @@ def main():
     parser.add_argument("--loop-cache", action="store_true")
     parser.add_argument("--stop-at-frame", type=int)
     parser.add_argument("--save-every", type=int, default=0)
+    parser.add_argument(
+        "--actions",
+        type=Path,
+        help="private JSON button script; resume with bootproof --continue-actions",
+    )
     args = parser.parse_args()
     if args.instructions <= 0:
         parser.error("positive instruction budget required")
@@ -85,6 +90,18 @@ def main():
         parser.error("positive completed-frame target required")
     if args.save_every < 0 or args.save_every and not args.save_state:
         parser.error("--save-every requires --save-state and a positive interval")
+    actions = None
+    if args.actions:
+        from .action_script import parse_actions
+
+        if args.stop_at_frame is not None:
+            parser.error("--actions supplies its own frame deadlines")
+        try:
+            private_path(args.actions)
+            actions = json.loads(args.actions.read_text())
+            parse_actions(actions)
+        except (OSError, ValueError, TypeError) as error:
+            parser.error(str(error))
     for path in (args.private_start, args.private_report, args.save_state):
         if path:
             private_path(path)
@@ -94,6 +111,11 @@ def main():
     weights = checkpoint.load(args.checkpoint)
     compiled = checkpoint.descriptor(weights)
     machine, reference = create(compiled, weights, data, source)
+    controller = None
+    if actions is not None:
+        from .action_script import ActionScript
+
+        controller = ActionScript(machine, actions)
     setup = time.perf_counter() - start
     report = validate(
         machine,
@@ -105,6 +127,7 @@ def main():
         idle_cache=args.idle_cache,
         loop_cache=args.loop_cache,
         stop_at_frame=args.stop_at_frame,
+        controller=controller,
         progress=lambda n, s: print(
             f"checked {n} prepared instructions in {s:.3f}s; T={machine.host.cycle}, "
             f"frames={machine.host.completed_frames}, memoized={machine.memoized_instructions}",

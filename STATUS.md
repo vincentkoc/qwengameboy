@@ -1073,3 +1073,28 @@ commercial trade proof is claimed. A separate read-only plan shows that 600
 released reference frames from the pre-damage source reduce enemy HP 20 to 17
 but wait at a dialogue prompt. A continuous full-turn proof therefore still
 needs checked ordinary button acknowledgements; it is not blocked by ROM data.
+
+## Checked controller scripts
+
+The validator now executes ordinary button scripts across bounded budgets and
+atomic private snapshots. A pending action retains its absolute frame deadline
+and press/release state. Resume requires `--continue-actions`; starting another
+script is allowed only after the previous one completes. No reference CPU
+result, RAM edit or reference pixel supplies model execution. Every generated
+CPU record and bus access remains independently checked.
+
+Both emitted profiles pass the original RIGHT/read/release/read fixture,
+including complete numeric-state, trace, phase and one-wake equality after
+disk resume. A separate-process beginning-of-M CLI round trip passes (21.42 s).
+Strict script guards, completed-script no-op, the existing checked STOP-wake
+case and both plain snapshot profiles pass. Ruff and diff checks pass. Usage
+and frame-clock boundaries are in `docs/PLAYER.md`.
+
+A private, ordinary-input C plan now encloses Scratch damage and the enemy's
+Tail Whip before returning to FIGHT: 58 actions / 464 reference frames, enemy
+HP 20 to 17, player defense stage 7 to 6. Its source, action bytes and hashes
+remain private. This is reference planning, not a compiled full-turn result;
+C VBlank button deadlines differ from the controller's LY=0 deadlines. The
+next actual compiled interval will use the declared script and preserve its
+own exact scalar CPU/access proof. Trade preparation has also legitimately
+cleared Nugget Bridge and the Rocket; Abra/Kadabra remain pending.

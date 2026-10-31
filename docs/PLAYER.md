@@ -156,3 +156,43 @@ stable WRAM/HRAM markers match a separate C replay of the same frame actions.
 The screen remains in the battle intro animation: this qualifies the language-
 to-button-to-checked-frame path, with no attack or autonomous strategy claim.
 All commercial observations, responses, hashes and snapshots remain private.
+
+## Resumable checked button scripts
+
+`bootproof --actions /private/path/actions.json` accepts an array of strict
+button/frame objects, with the same 1..60-frame contract as a single action.
+`prepared --actions` starts that script from a disclosed reference-prepared
+condition. The script supplies ordinary buttons only; all subsequent CPU
+records and bus accesses still execute through the emitted tensor machine and
+are compared against the independent scalar CPU.
+
+Each action has an absolute host completed-frame deadline. A checked snapshot
+atomically retains the action list, completed deadlines, pending action,
+instruction count, held buttons and model/clock/input binding. Continue with
+`bootproof --resume /private/path/checked.safetensors --continue-actions`, keeping
+the usual manifest, coefficient checkpoint, report and save arguments. Do not
+pass the original action file again for an incomplete script. A plain resume
+rejects before changing model state if it would discard this continuation.
+After a completed script, `--actions` can explicitly start another.
+
+A bounded budget does not complete an action or reapply its press. Guest STOP
+is reported separately, even if the script has pending actions. An already
+completed script does no further model or input work. New scripts are limited
+to 4,096 actions; malformed entries reject before execution. This is a declared
+controller, with no game-specific policy or hidden CPU interpreter.
+
+Both emitted bus profiles pass an original held/released-joypad fixture. Each
+CPU/access phase is checked; the guest stores EE for pressed RIGHT and EF for
+release. Disk resume preserves every numeric history/recurrent bit, logical
+position, CPU/phase trace and exactly one wake input. A pending release keeps
+its original frame deadline and does not reach a later A press. The
+beginning-of-M case also passes two separate CLI processes with serialized
+coefficients and checked state (21.42 s including the fixture). Existing single
+checked-action and both plain snapshot regressions pass as well.
+
+These synthetic tests declare an initial line-153 PPU condition so the first
+deadline is four T away; they do not claim a full new image. C reference action
+durations use VBlank boundaries, whereas the compiled controller uses LY=0
+boundaries and a prepared source's first tail is partial. Script support alone
+does not establish cycle-aligned C button inputs, a full commercial turn or
+autonomous pretrained play.

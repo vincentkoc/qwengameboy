@@ -103,7 +103,15 @@ def validate(
     loop_cache=False,
     stop_at_frame=None,
     initial_input_offset=None,
+    controller=None,
 ):
+    if controller is not None and (
+        controller.machine is not machine
+        or stop_at_frame is not None
+        or initial_input_offset is not None
+        or c_oracle is not None
+    ):
+        raise ValueError("checked action script owns its machine, deadline and input offset")
     if reference is None:
         reference = new_reference(machine, data)
     bus = reference.bus
@@ -135,6 +143,9 @@ def validate(
             if n == 0 and initial_input_offset is not None
             else len(machine.input_trace)
         )
+        if controller is not None and not controller.before_instruction():
+            stop_reason = "action_script_complete"
+            break
         cycle = machine.host.cycle
         fields, _ = runner()
         bus.begin(machine.input_trace[offset:], cycle)
@@ -147,11 +158,13 @@ def validate(
                 reference.stopped = False
         compare(list(machine.commits[-1]), reference)
         bus.finish(fields[k.CYCLES])
+        if controller is not None:
+            controller.checked_instruction()
         if c_oracle:
             c_oracle.check(fields)
         if save_path and save_every and (n + 1) % save_every == 0:
             io_start = time.perf_counter()
-            save_validated(machine, reference, data, save_path)
+            save_validated(machine, reference, data, save_path, controller=controller)
             save_seconds += time.perf_counter() - io_start
             last_saved = len(machine.commits)
         if progress and (n + 1) % 64 == 0:
@@ -166,6 +179,9 @@ def validate(
             stop_reason = "completed_frame_target"
             break
         seen_lcd_on |= bool(machine.host.mirror[0xFF40] & 128)
+        if controller is not None and controller.done:
+            stop_reason = "action_script_complete"
+            break
     execution_seconds = time.perf_counter() - start - save_seconds
     trace = b"".join(t.to_bytes(2, "little") for r in machine.commits for t in r)
     phases = b"".join(
@@ -210,10 +226,12 @@ def validate(
     if save_path:
         if last_saved != len(machine.commits):
             start = time.perf_counter()
-            save_validated(machine, reference, data, save_path)
+            save_validated(machine, reference, data, save_path, controller=controller)
             save_seconds += time.perf_counter() - start
         report["save_seconds"] = save_seconds
         report["last_saved_commits"] = len(machine.commits)
+    if controller is not None:
+        report["action_script"] = controller.snapshot()
     return report
 
 
@@ -281,6 +299,12 @@ def main():
         "--action", help="strict button/frame JSON; apply once, then check to its deadline"
     )
     parser.add_argument(
+        "--actions", type=Path, help="private JSON array of ordinary button/frame actions"
+    )
+    parser.add_argument(
+        "--continue-actions", action="store_true", help="resume the script embedded in --resume"
+    )
+    parser.add_argument(
         "--local-player", type=Path, help="explicit pinned local Qwen3.5-0.8B directory"
     )
     parser.add_argument(
@@ -296,6 +320,28 @@ def main():
     if args.stop_at_frame is not None and args.stop_at_frame < 1:
         parser.error("positive completed-frame target required")
     action = None
+    actions = None
+    if args.actions or args.continue_actions:
+        if (
+            args.action
+            or args.local_player
+            or args.stop_at_frame is not None
+            or args.c_oracle
+            or args.actions
+            and args.continue_actions
+            or args.continue_actions
+            and not args.resume
+        ):
+            parser.error("action script owns its inputs/deadlines; continuation requires --resume")
+        if args.actions:
+            from .action_script import parse_actions
+
+            try:
+                private_path(args.actions)
+                actions = json.loads(args.actions.read_text())
+                parse_actions(actions)
+            except (OSError, ValueError, TypeError) as error:
+                parser.error(str(error))
     if args.local_player and (args.action or args.stop_at_frame is not None or not args.resume):
         parser.error("--local-player requires --resume and supplies its own action/deadline")
     if args.action:
@@ -337,7 +383,28 @@ def main():
     initial, memory = post_firmware()
     machine = Machine(c, weights, data, initial, memory, timing="reads")
     machine.host.divider = 0xAB00
-    reference = restore_validated(machine, data, args.resume) if args.resume else None
+    controller = None
+    if args.resume and (args.actions or args.continue_actions):
+        from .action_script import ActionScript
+
+        reference, saved_controller = restore_validated(
+            machine, data, args.resume, include_controller=True
+        )
+        if args.continue_actions:
+            if saved_controller is None:
+                parser.error("resume snapshot has no checked action script")
+            controller = ActionScript.restore(machine, saved_controller)
+        elif (
+            saved_controller is not None
+            and not ActionScript.restore(machine, saved_controller).done
+        ):
+            parser.error("resume the pending script before starting another")
+    else:
+        reference = restore_validated(machine, data, args.resume) if args.resume else None
+    if actions is not None:
+        from .action_script import ActionScript
+
+        controller = ActionScript(machine, actions)
     setup = time.perf_counter() - start
     player_report = None
     if args.local_player:
@@ -378,6 +445,7 @@ def main():
             stop_on_lcd_off=args.stop_on_lcd_off,
             idle_cache=args.idle_cache,
             loop_cache=args.loop_cache,
+            controller=controller,
             **options,
         )
     except (AssertionError, RuntimeError, ValueError) as error:

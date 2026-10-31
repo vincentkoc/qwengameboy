@@ -21,7 +21,7 @@ def private_path(path):
     return path
 
 
-def save_validated(machine, reference, data, path):
+def save_validated(machine, reference, data, path, controller=None):
     path = private_path(path)
     bus = reference.bus
     if (
@@ -41,6 +41,10 @@ def save_validated(machine, reference, data, path):
         "cpu": {f.name: getattr(reference, f.name) for f in fields(CPU) if f.name != "bus"},
         "bus": {name: getattr(bus, name) for name in BUS_FIELDS},
     }
+    if controller is not None:
+        if controller.machine is not machine:
+            raise ValueError("controller belongs to a different machine")
+        document["controller"] = controller.snapshot()
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, scratch = tempfile.mkstemp(prefix=".qgb-boot-", dir=path.parent)
     os.close(descriptor)
@@ -52,7 +56,7 @@ def save_validated(machine, reference, data, path):
         Path(scratch).unlink(missing_ok=True)
 
 
-def restore_validated(machine, data, path):
+def restore_validated(machine, data, path, *, include_controller=False):
     document = checkpoint.load_snapshot(private_path(path))
     if (
         document["format"] != FORMAT
@@ -63,6 +67,8 @@ def restore_validated(machine, data, path):
         or document["bus"]["clock"] != document["machine"]["host"]["state"]["cycle"]
     ):
         raise ValueError("private validation snapshot provenance/boundary mismatch")
+    if "controller" in document and not include_controller:
+        raise ValueError("snapshot contains an action script; use --continue-actions")
     bus = PhaseBus(
         data, "mbc3", dmg_io=True, bus_start=machine.compiled.tables.get("bus_start", False)
     )
@@ -70,4 +76,4 @@ def restore_validated(machine, data, path):
         setattr(bus, name, document["bus"][name])
     reference = CPU(bus=bus, **document["cpu"])
     machine.restore(document["machine"])
-    return reference
+    return (reference, document.get("controller")) if include_controller else reference
