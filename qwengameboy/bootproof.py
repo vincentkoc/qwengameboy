@@ -266,7 +266,9 @@ def main():
         "--idle-cache", action="store_true", help="opt-in bit-proved fixed-point memoization"
     )
     parser.add_argument(
-        "--loop-cache", action="store_true", help="opt-in bit-proved periods of up to eight records"
+        "--loop-cache",
+        action="store_true",
+        help="opt-in bit-proved periods of up to sixteen records",
     )
     parser.add_argument(
         "--stop-at-frame",

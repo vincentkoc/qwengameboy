@@ -311,7 +311,8 @@ engineering receipt; no speedup is claimed for them.
 
 ## Maintained-kernel paired waiting programs
 
-These pairs use the maintained tensor arithmetic with the new host rollback and
+These pairs were measured at `9083ab0`, with an eight-record periodic bound and
+two prior PC cycles for nomination. They use the maintained tensor arithmetic with host rollback and
 optional numeric-period cache, after the visible commercial-frame qualification
 finished. No other project inference qualification overlaps them. Unrelated host
 load is uncontrolled. Each program has two alternating-order trials, with the
@@ -377,3 +378,29 @@ unchanging CPU wait first appears at record 1,045 and has a nine-instruction
 period, outside the initial eight-record bound. The measured first 288 records
 do not reach that wait. Qualification of the longer loop remains separate from
 this negative early-segment result; repeated PCs alone cannot authorize reuse.
+
+
+## Actual game sound-wait continuation
+
+The sixteen-record bound and earlier PC nomination qualify the genuine
+nine-record sound wait, but the measured interval yields little reuse. A checked
+1,045-record / 9,500-T prefix is restored for each run. Its CPU, bus and input
+transcripts match the preceding physically checked visible-frame proof exactly.
+Both modes then execute 32 physical warmup records and the same 256 measured
+records, ending at record 1,333 / 11,932 T. Qualification is included in execution.
+
+| Trial / variant | Setup s | Physical warmup s | Execution s | Measured physical forwards | Reused records |
+|---|---:|---:|---:|---:|---:|
+| 0 / physical | 3.315876 | 3.353768 | 27.636996 | 10,249 | 0 |
+| 0 / numeric period | 1.796470 | 3.363669 | 28.493803 | 10,051 | 5 |
+| 1 / numeric period | 1.762429 | 3.629509 | 27.662485 | 10,051 | 5 |
+| 1 / physical | 1.867273 | 4.297663 | 27.263486 | 10,249 | 0 |
+
+Every final model bit and complete host/input/CPU/bus transcript agrees, with
+independent scalar CPU/phase checks at every measured boundary. Reuse saves
+198 forwards, without repaying qualification cost. **No game-wait speedup is
+claimed.** No other project inference or reference advancement overlaps these
+pairs; unrelated host load remains uncontrolled. Shared checkpoint loading takes
+0.900614 s, separate from setup; physical warmup costs 1,284 forwards in every run. Private source and
+measurement hashes bind the report, without publishing commercial data. The
+validated `--resume` path avoids repeating the checked prefix in every trial.

@@ -79,9 +79,46 @@ def test_numeric_period_matches_every_physical_boundary_and_external_input(circu
 
 
 def test_period_argument_rejects_before_allocating_model():
-    for value in (1, 9, True, 2.5):
+    for value in (1, 17, True, 2.5):
         with pytest.raises(ValueError, match="period"):
             PeriodicCache(None, value)
+
+
+def test_nine_record_period_restores_inside_reuse_and_exits_on_irq(circuit, tmp_path):  # noqa: F811
+    c, weights = circuit
+    code = b"\xf0\xb0\xa7" + b"\0" * 6 + b"\x28\xf5\x10\0"
+    data = bytearray(code.ljust(32768, b"\0"))
+    data[0x60:0x66] = b"\x3e\x01\xe0\xb0\xd9\0"
+    data = bytes(data)
+    initial, memory = {core.IF: 0, core.STATUS: 1, core.IE: 16}, {0xFF00: 0x20}
+    slow, fast = (Machine(c, weights, data, initial, memory, timing="reads") for _ in range(2))
+    refs = [reference(m, data, initial, memory) for m in (slow, fast)]
+    cache, restored = PeriodicCache(fast), False
+    for i in range(160):
+        offsets = [len(m.input_trace) for m in (slow, fast)]
+        if i == 100:
+            for m in (slow, fast):
+                m.set_buttons(1)
+        for m, ref, runner, offset in (
+            (slow, refs[0], slow.instruction, offsets[0]),
+            (fast, refs[1], cache.step, offsets[1]),
+        ):
+            start = m.host.cycle
+            fields, _ = runner()
+            ref.bus.begin(m.input_trace[offset:], start)
+            compare(m.commits[-1], ref)
+            ref.bus.finish(fields[core.CYCLES])
+        state_equal(slow, fast)
+        if not restored and cache.templates is not None and cache.index != 0:
+            assert len(cache.templates) == 9
+            path = tmp_path / "nine-record-period.safetensors"
+            checkpoint.save_snapshot(fast.snapshot(), path)
+            fast.restore(checkpoint.load_snapshot(path))
+            restored = True
+        if fields[core.STATUS] & 8:
+            break
+    assert restored and cache.periodic_instructions > 0
+    assert fields[core.STATUS] & 8 and fast.host.mirror[0xFFB0] == 1
 
 
 def test_repeated_pcs_cannot_reuse_a_changing_counter(circuit):  # noqa: F811
@@ -134,7 +171,7 @@ def test_literal_period_matches_stock_hf_physical_replay():
         slow.instruction()
         cache.step()
         state_equal(slow, fast)
-    assert cache.periodic_instructions == 2
+    assert cache.periodic_instructions == 3
     calls, past = slow.backend.calls, None
     with torch.inference_mode():
         for begin, end in [(0, prefill)] + [(i, i + 1) for i in range(prefill, len(calls))]:

@@ -69,9 +69,10 @@ uncached runs of the same program, not the two programs against each other.
 
 ## Short numeric periods
 
-`--loop-cache` additionally permits periods of two to eight records. It is also
-off by default. Two repeated sequences of generated PCs nominate a period;
-another complete period executes physically. Every recurrent/history bit and
+`--loop-cache` additionally permits periods of two to sixteen records. It is also
+off by default. One observed return to a generated PC nominates a period;
+the next complete period executes physically. The PC return is only a cheap
+nomination, not evidence that any numeric state repeats. Every recurrent/history bit and
 the next token must return exactly to the starting state. A changing counter
 therefore rejects even when PCs repeat. Qualified periods retain only literal
 record/input/phase templates and changed uint32 bits, rather than one complete
@@ -93,8 +94,11 @@ and genuine IRQ-driven loop exit. A fast timer prevents periodic reuse. An
 incrementing/wrapping counter also remains physical. Separate stock HF inference
 physically replays every token of eight records of a two-instruction loop; its
 unique greedy outputs match the cached/native trace. Qualification across focused
-runs: seven initial tests in 73.15 s, changing counter in 9.87 s, stock HF in
-228.86 s; three native-cache tests in 8.71 s.
+runs initially covered seven tests in 73.15 s, a changing counter in 9.87 s
+and stock HF in 228.86 s; three native-cache tests passed in 8.71 s. The
+sixteen-record bound and earlier nomination pass the complete ten-test periodic
+suite in 182.39 s. This includes a nine-record poll, disk restore inside a
+reused period, a real joypad IRQ exit and the stock-HF physical replay.
 
 The actual full-memory 1 MiB polling fixture also agrees in every final model
 bit, complete host state and input/CPU/phase transcript: 41 records, 380 T,
@@ -108,7 +112,9 @@ uv run python -m qwengameboy.idle_benchmark \
   --wait poll --periodic --instructions 128 --repeat 2
 ```
 
-The first nine physical records are reported separately from steady execution.
+The original eight-record implementation reported nine initial physical records
+separately from steady execution. Private prepared benchmarks instead include
+qualification in measured execution after an equal physical warmup in both modes.
 Use `--loop-cache` on the private prepared/boot validator to opt in; reports
 identify `reuse_policy` and disclose reused versus actual forward counts. Cached
 proofs remain local and must qualify again after restore. These are bounded

@@ -38,13 +38,13 @@ def delta(previous, backend):
 
 
 class PeriodicCache:
-    def __init__(self, machine, max_period=8):
-        if type(max_period) is not int or not 2 <= max_period <= 8:
-            raise ValueError("numeric replay period must be between two and eight records")
+    def __init__(self, machine, max_period=16):
+        if type(max_period) is not int or not 2 <= max_period <= 16:
+            raise ValueError("numeric replay period must be between two and sixteen records")
         self.machine = machine
         self.idle = IdleCache(machine)
         self.max_period = max_period
-        self.history = deque(maxlen=2 * max_period)
+        self.history = deque(maxlen=max_period + 1)
         self.binding = None
         self.qualification = None
         self.templates = None
@@ -65,13 +65,16 @@ class PeriodicCache:
     def nominate(self):
         recent = list(self.history)
         for p in range(2, self.max_period + 1):
-            tail = recent[-2 * p :]
+            tail = recent[-p - 1 :]
             if (
-                len(tail) == 2 * p
+                len(tail) == p + 1
                 and None not in tail
                 and len(set(tail)) > 1
-                and tail[:p] == tail[p:]
+                and tail[0] == tail[-1]
             ):
+                # One observed PC return is only a cheap nomination. The next
+                # whole period must execute physically and close every model
+                # bit; requiring two earlier PC cycles adds no numeric proof.
                 self.qualification = {
                     "period": p,
                     "before": self.machine.backend.snapshot(),

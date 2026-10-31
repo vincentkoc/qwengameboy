@@ -742,3 +742,26 @@ Inspection of the already checked full-frame trace finds a dominant nine-record
 wait beginning at record 1,045, beyond the first cache bound and measured early
 segment. This is the next measured optimization target. A disk restore explicitly
 inside a reused period also passes every subsequent boundary comparison (19.36 s).
+
+
+## Longer exact periods and checked-resume measurement
+The optional numeric-period bound is now sixteen records. A single generated-PC
+return nominates a candidate; the entire next period still executes physically
+and must close every recurrent/history bit and the next token. Removing the
+extra preceding PC cycle does not remove any numeric proof. All ten periodic
+tests pass in 182.39 s, including the separate stock-HF physical replay, a
+nine-record poll, disk restore during reuse and genuine IRQ exit.
+
+The private benchmark can resume a validated emitted checkpoint. Its physical
+warmup, measurement forwards and resumed prefix are reported separately; proof
+qualification stays inside measured execution. A new physically executed seed
+at the real nine-record sound wait contains 1,045 records / 9,500 T. Its complete
+CPU/bus/input prefix matches the existing checked visible-frame run exactly.
+Four alternating continuation runs agree in complete model bits, host state and
+input/CPU/bus transcripts. For the same 32 physical warmup plus 256 measured
+records, physical execution takes 27.636996 / 27.263486 s and periodic execution
+28.493803 / 27.662485 s. Only five records / 198 forwards are reused: measured
+physical forwards fall from 10,249 to 10,051. The small reuse does not repay
+qualification overhead; no game-wait speedup is claimed. Setup, checkpoint load
+and physical warmup are separate in the private report. These results motivate
+filtering nominations that peripheral events will inevitably interrupt.
