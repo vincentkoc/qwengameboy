@@ -65,3 +65,11 @@ A skewed-attachment regression first failed with a 104-unit difference; it now
 rejoins and retains less than one maximum instruction duration of skew across
 100 batches. Instruction-level stepping still cannot establish exact cable
 edge/subcycle ordering between two different CPU instructions.
+
+
+A second original cartridge frame proof now covers guest-driven WRAM/HRAM/DMA,
+OAM recurrent readback and all 23,040 visible pixels. Both actual emitted sampling
+profiles match independently executed SameBoy pixels and the coordinate formula;
+every compiled CPU record/access also passes its separate scalar checker.
+Two cases pass in 33.21 s. See FRAME_PROOF.md for counts, hashes, declared entry,
+full host interval and the explicit startup/collision timing limits.

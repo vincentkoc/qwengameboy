@@ -185,3 +185,34 @@ three pass in 82.89 s. Its 2,985 records, 125,076 generated tokens, all access
 phases, 23,040 C/formula pixels and frame hash above are unchanged. Setup and
 execution take 2.765184 / 65.970724 s during functional work; this is not a
 controlled performance measurement. No host opcode executes CPU work.
+
+
+## Second independent DMA cartridge renderer
+
+`tests/test_sameboy_frame.py` wraps the original DMA guest in a valid 32 KiB
+cartridge, entered at 0100 with declared post-firmware registers/IO. Guest code
+turns LCD off, draws the tile, writes every WRAM source byte, copies/runs the
+HRAM DMA wait, reads OAM through the CPU, enables LCD and enters HALT. ROM/VRAM,
+WRAM/OAM/HRAM and the readback marker remain in emitted recurrent storage.
+
+Pinned SameBoy `1506d8046b411bd61c10cfd23c7c5c694d16535d` separately executes
+that cartridge. After six callbacks, all 23,040 stable pixels match the
+coordinate formula, all 160 source/transferred bytes agree and guest readback
+is 16. The actual emitted execution independently checks every CPU record and
+bus access against the scalar reference; SameBoy feeds no result or pixels into
+it. The full host interval after LCD enable remains exactly 70,224 T. SameBoy
+callbacks include startup/artificial intervals and are not equated to those
+host PPU edges.
+
+Both sampling profiles pass in 33.21 s. End-of-M: 18,219 records / 75,660 T,
+5.005286 s setup / 10.478174 s execution, 17,550 atomic records, 649,350 reused /
+27,347 actual forwards. Start-of-M: 18,218 records / 75,656 T,
+4.114869 / 9.186272 s, 17,549 atomic records, 649,313 reused / 27,347 actual
+forwards. These are qualification timings, not controlled performance data.
+Both frame hashes:
+`66cf926a9839876b9d5f6d78856dc03da48cc5f6350651130480941328dc669c`.
+CPU traces, end/start-of-M:
+`9e299e2502d5c7d22d1b4ce6ad3cb6556612884a245742334939af193e035514` /
+`cefe70ccf8aa4584a8671f6365178016552a8e3eced71ec83df1d00998866c85`.
+This strengthens stable DMA/frame integration, not LCD startup, OAM corruption,
+DMA collision or complete pixel-FIFO timing fidelity.

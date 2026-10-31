@@ -1676,3 +1676,16 @@ battle interval: 860,288 cumulative records, identical CPU/phase hashes,
 controller deadline. Snapshot object/history copying remains material. The
 active battle and pair continue, with their already loaded source identities
 preserved; no commercial gate or screenshot claim changes here.
+
+
+The original DMA fixture now also executes as a genuine 32 KiB homebrew
+cartridge through pinned SameBoy, independently of emitted execution. Both
+compiled sampling profiles check every CPU record/access, all 23,040 stable
+pixels, all 160 guest-written/transferred bytes and recurrent OAM readback 16.
+Two cases pass in 33.21 s. End-of-M: 18,219 records / 75,660 T; start-of-M:
+18,218 / 75,656 T. Each full host display interval is exactly 70,224 T after
+guest LCD enable; stable SameBoy callbacks are explicitly not a startup-edge
+oracle. Frame SHA-256 remains
+`66cf926a9839876b9d5f6d78856dc03da48cc5f6350651130480941328dc669c`.
+FRAME_PROOF.md records counts, CPU hashes and separate setup/execution timings.
+No commercial pixels/assets or reference results enter the compiled CPU.
