@@ -18,8 +18,9 @@ durations. Data and CPU results may differ. A mismatch stops execution; further
 steps and new snapshots are rejected until a healthy checkpoint is restored.
 No fallback to the older boundary scheduler or host opcode interpreter occurs.
 The older `LinkedMachines` retains its separate asymmetric boundary profile.
-General asymmetric full-phase scheduling remains a follow-up, required before
-claiming arbitrary commercial-game link compatibility.
+The independently scheduled full-phase driver below removes this matching-
+schedule restriction for the tested asymmetric homebrew. Commercial-game link
+compatibility remains unproved.
 
 ```python
 from qwengameboy.phased_link import PhasedPair
@@ -67,3 +68,57 @@ Generated-duration mismatch and paired IRQ/stack/ACK cases also pass. Selected
 single-machine snapshot, timer, write/IRQ and stock HF regressions passed with
 them (9 tests, 126.11 s). This qualifies the generated bus scheduling and fixed
 512-T serial edge ABI; silicon serial divider-phase behavior remains unqualified.
+
+## Independently scheduled full-phase peers
+
+`qwengameboy.async_link.PhasedLinkedMachines` advances each CPU through its own
+emitted fetch length, read/write phases and total duration. Its explicit states
+schedule protocol commands, not guest opcodes. A common `Link` T-cycle clock
+advances to the next peer event. An instruction boundary on one peer can coincide
+with an operand fetch, memory sample, write or internal-cycle tail on the other.
+
+```python
+from qwengameboy.async_link import PhasedLinkedMachines
+
+link = PhasedLinkedMachines(left, right)
+completed = link.step()  # (peer_index, generated_fields, continuation)
+saved = link.snapshot()
+link.restore(saved)
+```
+
+`step()` reports instruction completion after its clock tail. A model can have
+already generated its record while that tail is pending; it cannot begin its
+next instruction early. Snapshots retain the event stage, future deadline,
+instruction start, consumed-input cursor, remaining generated bus schedule,
+pending result, both complete recurrent/convolution states and cable state.
+No Python generator/thread stack needs to be reconstructed. An undefined opcode
+or invalid schedule stops the driver; restoring a healthy checkpoint is required.
+STOP is terminal for this bounded fixture API; HALT continues on the common
+clock and can wake on a timer IRQ. Silicon STOP oscillator behavior is not proved.
+
+The asymmetric serial fixture delays the receiver startup by four T-cycles and
+adds a NOP to each polling iteration. Actual CPU streams contain 394/468
+instructions and 14,193/16,857 generated tokens. Both store the opposite byte
+(69/96), with eight cable edges and total common clock 4,212 T-cycles. Every
+commit matches its independent CPU reference. Disk replay from a point inside
+both an instruction and serial byte reproduces all commits, phase inputs,
+peripheral states and cross-peer instruction completion order.
+
+First execution including machine setup and snapshot: 51.813490 s; compile/emission
+fixture setup is outside that timer. Asymmetric execution/replay plus the
+independent-fetch-length mid-instruction snapshot test passed in 104.71 s.
+The paired/asymmetric workloads differ; their wall times are not a speedup claim.
+
+- Left CPU trace: `b69b68f932f9733c328e65de1f0448e5cecc673f8717115c2da14c99e66d51ad`
+- Right CPU trace: `ccba04aa5c0a1befca4776795f6eb2633682cfecbf5fbb156e842a758dc6a0fa`
+
+Independent IRQ/stack versus normal data reads, HALT/timer wake and the
+single-machine DIV-read disk regression pass (3 tests, 8.81 s). The halted peer
+receives the timer reload at T=20 and completes its ISR STOP at T=44 while the
+other CPU continues to T=56. These qualify explicit cases under the disclosed
+peripheral ABI, not arbitrary game or silicon link compatibility.
+
+Generated-record/clock-tail disk replay and undefined-opcode failure/healthy
+restore also pass (2 tests, 5.81 s). A pending generated record is neither
+recomputed nor retired early on restore. All production CPU datapath logic
+remains in the same emitted weights; the new scheduler only drives their ABI.

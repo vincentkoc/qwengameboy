@@ -49,3 +49,6 @@ delay, source aliases and timer reload write windows through emitted CPU phases.
 
 [Paired full-phase serial](docs/PHASED_LINK.md) checks two isolated emitted CPUs,
 independent references and an in-flight cable snapshot replay.
+
+The full-phase link also supports independently generated peer schedules, with
+394/468-instruction homebrew streams and mid-instruction cable disk replay.

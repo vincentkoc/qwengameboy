@@ -1,209 +1,165 @@
 # Status
 
-## Verified checkpoints
-- M1: independent scalar SM83 oracle and explicit trace/token contract. All
-  documented base/CB paths, DAA, stack, signed SP, IME/EI/RETI, interrupt priority,
-  HALT bug, MBC3 masks/enable and RAM execution are tested. A separately pinned
-  Peanut-GB C oracle agrees on the tested base/CB cases and 2,000 random ALU/DAA
-  cases. This is not an external ROM compliance-suite or hardware proof.
-- M2: actual emitted bf16 Qwen3.5 weights free-run the original 21-instruction
-  loop/store/clear/load program. Stock HF checkpoint save/load reproduces every
-  generated token. See `docs/BASELINE.md` for measured early baseline.
-- Expanded M2: all documented base and CB opcode paths execute in emitted tensors
-  and match independent registers, flags, cycles, ordered writes and continuation.
-  Arithmetic boundaries, stack/RAM fetch, IRQ/EI/RETI, HALT bug and STOP/wake pass.
-  Stock unmodified HF also executes a 7-instruction expanded CB/stack program:
-  203 tokens in 57.2371 seconds, identical to the sparse tensor executor.
-- M3 memory: packed recurrent ROM, compiled MBC3 banking and all four RAM banks.
-  A full 1 MiB ROM + DMG memory configuration runs a 17-instruction boundary
-  program: 493 tokens, 204 T-cycles, 37.2640 seconds, 2.78 GB peak process RSS.
-  Dense chip size would be 67.33 GB bf16; sparse coordinate payload estimate is
-  334.22 MB. Full dense stock loading has not been attempted. See architecture.
-- M3 staged host integration: compiled original homebrew draws independently
-  expected pixels, handles a timer/HALT/IRQ/ISR, and runs an HRAM DMA transfer.
-  Mid-record and disk snapshot replay pass. CPU results always come from weights.
-  A new full-frame proof runs 2,985 compiled instructions across all 70,224 LCD
-  T-cycles, matching the independent CPU, C renderer and explicit pixel formula.
-  Setup 3.1218 s, execution 128.7052 s; see `docs/FRAME_PROOF.md`.
-- M5 serial primitive: two isolated compiled CPUs exchange bytes over a host-only
-  cable; both full commit streams match independent reference instances. Eight
-  edges / 4,096 cable T-cycles, 22,852 generated tokens, 184.1293 seconds. The
-  baseline uses synchronous streams. A second common-clock scheduler also passes
-  asymmetric 397/394-instruction streams and in-flight disk snapshot replay
-  (176.7962 seconds including tail replay). No game trade claim.
-- Standalone safe sparse checkpoint reloads without graph compilation. Full
-  memory file: 334,916,356 bytes; fresh-process CLI store/load execution passes.
-  Full safe snapshots retain recurrent/convolution, decoder and peripheral state.
-  See `docs/RUNTIME.md` for commands and proof boundaries.
+## Current implementation
 
-## Runtime acceleration checkpoint
-The generic native emitted-tensor kernel reduces the same full-memory boundary
-program from 32.8917 s to 4.9366/5.0640 s and store/load program from 9.8564 s to
-1.4473/1.4533 s. Full trace hashes and independent CPU comparisons match exactly.
-Setup, ROM initialization and seed costs are separated in `docs/PERFORMANCE.md`.
-Native code executes tensor arithmetic only; no CPU interpreter is substituted.
-CLI selects native by default, with the NumPy backend retained for comparison.
+The standalone SM83 CPU executes actual emitted Qwen3.5-compatible weights.
+Registers, ALU, branches, loads/stores, stack and banking come from the circuit;
+ROM/RAM are recurrent state. The generic native backend executes tensor math,
+not guest opcodes. Reference CPU, IR, stock HF and optimized emitted execution
+remain distinct. The host supplies disclosed PPU, DMA, timer, controller and
+serial events, all logged as explicit inputs. No commercial assets, generated
+checkpoints, credentials or private receipts are committed.
 
-## Validation
-The full base/CB emitted path matrix passed in 544.73 seconds; the corrected
-five-vector IRQ fixture passes separately. Stock expanded CPU, stock 1 MiB ROM
-probe, C oracle and boundary capacity execution are separate fidelity surfaces.
-Integration passes cover expected pixels, HRAM DMA with mid-record replay,
-timer IRQ at cycle 132, synchronous/asymmetric serial, safe weight/snapshot
-reload, and fresh-process full-memory CLI execution. Validation used scoped
-runs; the full suite was not repeated after every checkpoint. No repo-wide
-benchmark or commercial compatibility result is inferred from these surfaces.
-`uv run ruff check qwengameboy tests` and `git diff --check` pass.
+Independent reference, expanded compiled CPU, memory/peripheral homebrew,
+full-frame, serial primitive and local pretrained-controller gates below are
+implemented and tested. Commercial Pokémon boot/battle/evolution/trade gates
+remain blocked on the owner's ROM/save. This is a staged DMG implementation,
+not a hardware-completeness or commercial-compatibility claim.
 
-## Remaining gates and real limits
-M3 now has progressive pixels, scroll/window/object timing stalls, line-153 LY
-behavior, compiled DMA/PPU bus restrictions and final-M-cycle write timing. The
-actual full-frame homebrew proof passes without idle skipping. An optional emitted read-phase protocol now samples data at its last read
-machine cycle, preserving boundary IRQ selection. All base/CB decode cases and
-a stock HF late-memory sample pass. Optional emitted fetch phases now sample opcode/operand bytes at T=4/8/12;
-the optional write profile also selects permission at each write cycle. A complete
-fetch FIFO, OAM corruption and DMA collision pixels remain unqualified. Guest VRAM/OAM and
-CPU state remain recurrent; host mirrors serve disclosed rendering/DMA only.
-RTC, CGB and audio are unsupported. No idle skipping is implemented.
+## CPU and memory evidence
 
-No owner ROM/save has been supplied in the project. M4 Pokémon boot/battle and
-M5 authentic evolution/trade require those external inputs; no commercial assets
-were downloaded. Independent CPU, homebrew, recurrent capacity and compiled
-serial gates above are implemented.
-The next external unblock is an owner-supplied ROM/save and its intended private
-location; record hash/version privately before commercial reference comparison.
-A strict text-screen/button bridge and local-only pretrained Qwen adapter are
-implemented. A local pretrained controller ABI smoke passes; no pretrained
-gameplay result or fused-weight claim is made.
-Language and machine contexts remain separate. The pinned public Qwen3.5-0.8B checkpoint was tested locally; no paid service
-or commercial asset is used.
-No generated checkpoint, commercial asset, secret or local receipt is committed.
+- M1: independent scalar SM83 semantics and explicit trace contract. Pinned
+  Peanut-GB C checks agree on tested base/CB cases and 2,000 random ALU/DAA cases.
+- M2: the initial 21-instruction emitted-weight free run matches stock HF,
+  including checkpoint save/load. Expanded execution covers all 512 base/CB
+  decode cases, including 11 deliberate undefined-opcode traps; registers,
+  flags, cycles, ordered writes and continuation match independently. These
+  are scoped differential cases, not exhaustive hardware compliance.
+- Arithmetic boundaries, RAM/HRAM fetch, stack, signed SP, DAA, EI/RETI, IRQ
+  priority, HALT bug and logical STOP/button wake are checked. CPU timing uses
+  optional emitted fetch/read/write phases, with early IRQ ACK. The host
+  follows generated schedules and never decodes the guest opcode.
+- M3: packed 1 MiB recurrent ROM, full DMG address capacity, MBC3 bank masks,
+  RAM enable and all four RAM banks are tested. The full sparse checkpoint is
+  334,916,356 bytes. Estimated dense bf16 size is 67.33 GB; historical measured
+  peak process RSS for the bounded capacity run is 2.78 GB. Full dense HF
+  loading has not been attempted; small stock-HF fidelity probes are separate.
+- Safe snapshots retain recurrent/convolution state, decoder, phase latches,
+  mapper and peripherals. Current schemas: machine 4, peripherals 5. Older
+  incompatible snapshots reject explicitly. Fresh-process checkpoint/CLI
+  execution and mid-record disk replay pass.
 
-## Read-phase increment
-`timed_reads=True` / `timing="reads"` uses emitted READ_TIME/READ2_TIME tokens
-and PREPARE/SAMPLE inputs. The host advances peripherals; the circuit captures
-recurrent memory and computes all CPU results. DIV crossing a read phase, VRAM
-access becoming blocked, and IRQ arrival during a load pass. The 512 base/CB
-decode cases (including the 11 undefined-opcode traps) plus four targeted tests
-passed in 60.33 s. Stock unmodified HF matches every generated phase and CPU
-record token for a late-memory-change load (32.33 s including model setup).
-Mid-record disk replay preserves the already-advanced read clock (5.13 s).
-See `docs/READ_TIMING.md` for the exact contract and remaining fetch/write limits.
-Whole-machine snapshots now use schema 3; older whole-machine snapshots fail
-explicitly. CLI now wires its default bus gates and optional read protocol.
-Fresh-process full-memory timed checkpoint/run, legacy checkpoint replay, DMA
-write timing and native cache fidelity passed together (4 tests, 33.78 s).
+See [trace](docs/TRACE.md), [architecture](docs/ARCHITECTURE.md),
+[early baseline](docs/BASELINE.md), [runtime](docs/RUNTIME.md) and
+[emitted bus phases](docs/READ_TIMING.md).
 
-## Local pretrained controller smoke
+## Measured full-memory acceleration
+
+The same 1 MiB/MBC3 programs retain exact trace hashes and reference comparisons.
+The measured native checkpoint improves steady-state execution by 6.5–6.8x;
+setup, ROM initialization and seeding are measured separately.
+
+| Program | NumPy steady state | Native runs | CPU records / tokens / T-cycles |
+|---|---:|---:|---:|
+| Boundary program | 32.891674 s | 4.936620 / 5.064036 s | 17 / 493 / 204 |
+| Store/load | 9.856400 s | 1.447261 / 1.453260 s | 5 / 145 / 48 |
+
+Native compile/emission/executor setup: 5.538376 / 15.407495 / 1.759852 s
+(the last includes C compilation). The backend performs generic sparse
+arithmetic, exact projection memoization and GDN recurrence, with the same
+bf16 boundaries. Native/NumPy cache comparisons and stock-HF/reference token
+comparisons pass. No FPS is extrapolated from these bounded programs. These
+measurements preserve the original bus profile; staged full-frame profiles do
+more generated work and are reported separately. [Full report](docs/PERFORMANCE.md).
+
+## Peripheral and full-frame evidence
+
+The disclosed host PPU emits progressive pixels with scroll/window/object
+stalls, object priority, line-153 LY behavior and a latched DMG window Y
+condition. Compiled gates enforce DMA/VRAM/OAM bus restrictions at generated
+fetch/read/write times. Guest VRAM/OAM remain recurrent, with a render/DMA mirror.
+
+- Original full-frame homebrew matches every independent CPU commit, pinned C
+  renderer and coordinate formula: 2,985 instructions and 70,224 LCD T-cycles.
+  Legacy-profile setup/execution: 3.121796 / 128.705156 s. Complete emitted bus
+  profile: 3.784799 / 233.842810 s; 125,076 generated tokens (86,565 CPU + 38,511
+  phases), 122,892 per LCD frame excluding initialization. No idle skipping.
+- Optional DMG I/O masks and unused-address gates pass 142 selected non-audio
+  Mooneye-derived hardware vectors through original emitted homebrew (67.42 s).
+  Masked IF/write/IRQ stock-HF proof passes (95.37 s); an unused I/O operation
+  with no backing page also matches stock HF/native (48.47 s). This is not an
+  upstream test-ROM pass. Full-memory CLI with the profile passes (22.32 s).
+- Hardware-derived DMA start/restart/end and FE/FF-to-DE/DF WRAM alias cases
+  pass. Fresh/restarted OAM reads are blocked at +644 and allowed at +648
+  T-cycles. The pending transfer survives disk replay. Immediate start/restart
+  and the former second-store-blocking assumption were corrected.
+- The actual compiled TIMA reload-write experiment produces C/D/E/L =
+  FE/80/7F/7F. Timer/peripheral/write regressions: 15 tests, 41.39 s; pending
+  DMA disk/legacy/fetch regressions: 3, 21.96 s.
+- Four window-latch cases and a 114-instruction actual WY-write fixture pass.
+  Every CPU commit and two scanlines match explicit expectations. Window,
+  raster and button regressions: 10 tests, 15.24 s; unit checks: 12, 0.17 s.
+
+[Frame proof and limits](docs/FRAME_PROOF.md), [DMG I/O](docs/DMG_IO.md),
+[DMA/timer hardware sources](docs/DMA_TIMER.md), [provenance](PROVENANCE.md).
+
+## Serial primitives
+
+The older synchronous/asymmetric boundary schedulers remain separately labeled.
+New full-phase drivers execute two isolated CPU caches on one common T-cycle
+clock and follow generated bus schedules. They never share guest memory or
+compute game logic.
+
+- Matching-schedule driver: 394 instructions / 14,193 generated tokens per CPU,
+  eight cable edges, total 4,196 T-cycles. First execution including machine
+  setup and in-flight disk snapshot: 48.787986 s. Execution/replay and schedule
+  rejection: 2 tests, 93.65 s. Paired IRQ and duration/legacy/stock regressions:
+  9 tests, 126.11 s. Schedule mismatches fail closed.
+- Independently scheduled driver: asymmetric 394/468 instructions and
+  14,193/16,857 generated tokens, eight edges, common clock 4,212 T-cycles.
+  Both CPUs store the opposite 69/96 byte; every commit matches its independent
+  reference. First execution including machine setup/snapshot: 51.813490 s.
+  Execution/replay plus independent-fetch mid-instruction disk proof: 2 tests,
+  104.71 s. Both traces, phase inputs, peripherals and completion order replay
+  exactly. Different workloads are not compared as speedups.
+- Independent IRQ/stack and normal data-read schedules, HALT/timer wake and
+  single-machine DIV-read replay: 3 tests, 8.81 s. Generated-record/clock-tail
+  disk replay and undefined-opcode failure/restore: 2 tests, 5.81 s.
+
+The asynchronous scheduler retains explicit stage/deadline/input-cursor state;
+it can restore one CPU inside an instruction while the other is at a boundary.
+STOP is terminal for these bounded link fixtures. No authentic evolution or
+Pokémon trade is claimed. [Protocol, commands and hashes](docs/PHASED_LINK.md).
+
+## Local pretrained controller
+
 Public Apache-2.0 Qwen3.5-0.8B at revision
-`2fc06364715b967f1860aea9cf38778875588b17`, verified learned-weight SHA-256,
-chose RIGHT/1 from a text screen observation and an explicit controller-test task.
-The original compiled guest woke, read JOYP and stored 14. Every CPU commit
-matches the independent oracle: 7 instructions, 203 tokens, trace hash in
-`docs/PLAYER.md`. CPU bf16 / 4 Torch threads: load 3.2645 s, language choice
-26.8337 s, post-button CPU execution 0.16656 s. LCD stays off in this bounded
-ABI smoke; frame duration, gameplay strategy and vision are not proved. An
-earlier malformed duration was rejected before input. Learned weights stay
-ignored locally; no network is used during the smoke.
+`2fc06364715b967f1860aea9cf38778875588b17` is used unchanged through stock HF,
+with learned-weight SHA-256 verified before loading. Weights stay ignored locally.
+The observation is a completed-screen text shade grid; language context is
+separate from CPU trace/cache. Strict JSON admits only buttons and frame counts.
+No network API, paid compute, vision or pretrained-weight fusion is used.
 
-## Fetch-phase increment
-Optional compiled BOUNDARY/FETCH commands and generated FETCH_STATE/FETCH_LENGTH
-tokens now schedule opcode and operand sampling from recurrent memory at
-T=4/8/12. The host has no opcode decoder. Targeted timer-byte, DMA-completion,
-VRAM-blocking and mid-fetch IRQ cases pass (6 tests, 6.27 s). All base/CB decode
-cases and stock HF token fidelity pass for this protocol (93.41 s combined).
-The read-only phase profile remains available for exact earlier comparisons.
-Fetch/data latches and advanced clock are retained in mid-record snapshots.
-At that checkpoint write permission could become stale before its cycle;
-the write-phase increment below removes that limit in its optional profile.
-Mid-record fetch replay passed in 5.11 s; fresh-process full-memory fetch/read
-checkpoint compilation and CLI execution passed in 19.31 s.
+An earlier LCD-off ABI smoke passes. The additional original button-to-frame
+proof executes the requested RIGHT/1 duration: STOP wake, JOYP read, guest sprite
+coordinate logic and all 70,224 LCD T-cycles. All 2,994 CPU commits and the C/
+formula frame match. Total generated tokens: 125,406 (86,826 CPU + 38,580 phases);
+runtime inputs: 23,805. Model load 3.348290 s; compiled setup 3.573857 s;
+pre-input execution 0.208677 s; language choice 25.168347 s; button-to-frame CPU
+execution 251.909703 s. Integration test: 287.01 s; independent C branches: 3.01 s.
+This is an explicit controller task, not autonomous strategy or commercial play.
 
-## Write-phase increment
-Optional emitted write-address/value phases now apply recurrent writes and
-select bus permission at each write cycle. Early IRQ acknowledgement preserves
-new IF assertions. IF/IE heads update in their actual phase; the final CPU record
-does not repeat writes. All 512 decode cases pass (67.36 s); stock unmodified HF
-matches a store/load pair and IRQ stack/ACK transition (68.92 s). Targeted VRAM,
-DMA-first-write, IF/IE edge, snapshot and MBC3 cases pass; exact scoped durations
-are in `docs/READ_TIMING.md`. Legacy runtime/CLI/checkpoint regressions pass
-(10 tests, 50.34 s). Initial DMA mirrors now honor seeded mapper state before
-the first instruction. Snapshots use schema 4 and retain already-observed phases.
-The next proof runs the complete frame fixture under this new bus profile.
-The final aggregate CLI counter check passed in 20.21 s: generated token
-totals include bus phases and CPU records separately. DMA side-effect replay
-passed in 14.14 s and does not restart the transfer.
+[Player ABI](docs/PLAYER.md), [reproducible private demo, architecture and caption
+ draft](docs/DEMO.md). No post or visibility change was made.
 
-## Full bus-profile frame proof
-The full original frame passes under emitted fetch/read/write phases and early
-IRQ ACK: 2,985 exact reference CPU records, 70,224 LCD T-cycles, independently
-matching C renderer and coordinate formula. Setup 3.7848 s; execution including
-initialization 233.8428 s. Total 125,076 generated tokens = 86,565 CPU + 38,511
-bus-phase tokens; runtime input tokens 23,750. The actual LCD interval alone
-uses 2,926 instructions / 122,892 generated tokens. Frame hash is unchanged;
-new CPU/phase hashes and the comparison scope are in `docs/FRAME_PROOF.md`.
-This is the staged bus profile, separate from the unchanged same-program
-full-memory acceleration benchmark. No idle skipping or host opcode execution.
+## Validation scope and remaining gates
 
-## DMG I/O qualification
-Optional emitted I/O masks and unmapped read/write gates pass 142 selected
-non-audio Mooneye hardware vectors via original compiled homebrew (67.42 s),
-with every CPU commit checked independently. The MIT source revision and notice
-are retained; this is not an upstream Mooneye ROM-pass claim. Stock HF matches
-the masked IF read plus write/IRQ transitions (95.37 s). Reference/peripheral/
-raster/checkpoint regressions pass (34 tests, 6.07 s), and fresh full-memory
-CLI execution with the profile passes (22.32 s). Peripheral snapshot schema 3
-retains the profile. See `docs/DMG_IO.md` for scope and audio exclusions.
-The no-backing-page I/O no-op/read case also matches stock HF and native
-(48.47 s). Next is a pretrained button-to-full-frame homebrew proof.
+Validation is scoped to each coherent increment; the entire slow suite is not
+rerun after every checkpoint. Ruff and whitespace checks pass. Exact hashes,
+commands, source pins and earlier measurements remain in the linked reports.
+Commits publish incrementally through the repository's verified publisher.
 
-## Pretrained button-to-full-frame proof
-Pinned local Qwen3.5-0.8B chose RIGHT/1 from the blank text screen and explicit
-controller task. The actual emitted guest woke from STOP, computed the sprite
-coordinate, drew it and completed all 70,224 LCD T-cycles. Every one of 2,994
-CPU commits matches the independent reference; C renderer and pixel formula
-match the completed image. Generated tokens: 125,406 = 86,826 CPU + 38,580 bus
-phases; runtime input tokens 23,805. Model load 3.348290 s; compiled setup
-3.573857 s; pre-input execution 0.208677 s; language choice 25.168347 s;
-button-to-frame execution 251.909703 s. Test passed in 287.01 s; both independent
-C branch checks passed in 3.01 s. Exact hashes, architecture, reproduction and
-private caption draft are in `docs/DEMO.md`. No vision, autonomous strategy,
-fused learned weights, commercial-game or public-post claim.
-Next: hardware-derived DMA start/restart/source and timer reload qualification.
+Remaining accuracy limits: complete tile-fetch FIFO, WX glitches, OAM corruption,
+DMA collision pixels, LCD startup blanking, silicon sub-cycle races, STOP
+oscillator behavior and serial divider-phase alignment are unqualified. RTC,
+CGB and audio are unsupported. No idle skipping is implemented. The completed
+homebrew gates do not establish full hardware or commercial compatibility.
 
-## Hardware-derived DMA/timer correction
-Pinned Mooneye experiments exposed immediate DMA start/restart as incorrect.
-DMA now retains the first-cycle bus access, continues the old transfer during
-restart delay, activates at M=2 and matches the +644 blocked / +648 completed
-OAM read cases through emitted phases. DMG FE/FF sources correctly alias DE/DF
-WRAM, with effective-source capacity checks. Seven new DMA cases pass. The
-actual compiled TIMA reload experiment matches C/D/E/L = FE/80/7F/7F; timer and
-remaining peripheral/write regressions pass (15 tests, 41.39 s). Pending DMA
-survives disk replay; legacy DMA replay and DMA-before-fetch completion also
-pass (3 tests, 21.96 s). Peripheral snapshot schema 4 records pending requests.
-The old immediate-blocking two-store assertion was wrong: the second write
-four T-cycles after FF46 is allowed during startup. Details and source pins:
-`docs/DMA_TIMER.md`. Next: latch the PPU window Y condition across scanlines.
-
-## Window Y latch correction
-The disclosed PPU now latches WY=LY at scanline start, retains the DMG condition
-across WY/window-enable changes, clears it on VBlank/LCD disable, and pauses row
-counting on hidden lines. Late WY writes cannot create retroactive matches.
-Four direct cases plus a 114-instruction actual compiled guest pass; every CPU
-commit and the first two scanlines are checked. Window/raster/button regressions:
-10 tests, 15.24 s. Unit window/raster/peripheral checks: 12, 0.17 s. Peripheral
-snapshot schema 5 retains both window and pending DMA state. Source and limits
-are in `docs/FRAME_PROOF.md`; WX glitches/full FIFO remain unqualified.
-Next: equal-schedule serial exchange through full emitted bus phases.
-
-## Paired full-phase serial
-Two isolated emitted CPUs now exchange 96/69 through generated fetch/read/write
-phases on a common T-cycle clock. Both 394-instruction / 14,193-token streams
-match independent CPU instances; eight cable edges, total 4,196 T-cycles. First
-execution including machine setup and in-flight disk snapshot: 48.787986 s;
-execution plus exact replay and schedule rejection tests: 93.65 s. Generated
-schedule/duration mismatches fail closed; paired IRQ ACK/stack also passes.
-Selected single-machine/stock regressions pass (9 tests, 126.11 s). Exact hashes
-and bounds: `docs/PHASED_LINK.md`. This driver requires matching schedules;
-asymmetric full-phase scheduling is the next independent gate, now implemented
-as an explicit serializable scheduler and awaiting actual-weight tests.
+M4 Pokémon boot/battle and M5 authentic evolution/trade require an owner-supplied
+lawful ROM and suitable save in an explicitly relevant private location. None
+was supplied in the project; no commercial ROM/assets were downloaded. Record
+ROM hash/version privately before comparing the same inputs against a reference.
+That is the next external acceptance gate. Independent CPU/compiler, capacity,
+peripheral/frame, asymmetric serial and pretrained homebrew gates above have
+continued despite its absence. Retain the owning checkout and ignored local
+proof checkpoints; no unrelated checkout, process or tmux pane was changed.
