@@ -404,3 +404,24 @@ pairs; unrelated host load remains uncontrolled. Shared checkpoint loading takes
 0.900614 s, separate from setup; physical warmup costs 1,284 forwards in every run. Private source and
 measurement hashes bind the report, without publishing commercial data. The
 validated `--resume` path avoids repeating the checked prefix in every trial.
+
+
+A peripheral lookahead filter then repeats the exact same checked continuation.
+Every final numeric bit, host field and CPU/input/bus transcript agrees with
+both the physical control and the preceding unfiltered-cache runs. Each cached
+run rejects 25 nominations before copying model state, physically qualifies four
+periods and reuses the same five records / 198 forwards.
+
+| Trial / variant | Setup s | Physical warmup s | Execution s |
+|---|---:|---:|---:|
+| 0 / physical | 3.982830 | 4.518956 | 36.596484 |
+| 0 / filtered numeric period | 2.008517 | 3.744023 | 26.608373 |
+| 1 / filtered numeric period | 1.651300 | 2.910486 | 26.544925 |
+| 1 / physical | 1.819524 | 3.899366 | 31.725652 |
+
+Measured physical forwards remain 10,249 versus 10,051. Qualification stays
+inside execution. No project inference or reference advancement overlaps these
+pairs. The physical controls vary substantially from the preceding unfiltered
+measurement, despite unchanged physical tensor arithmetic. These are raw wall
+times with uncontrolled host load, not an isolated causal speedup or gameplay
+FPS result. Runtime source hashes now accompany the measurement source hash.

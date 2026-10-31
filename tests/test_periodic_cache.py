@@ -7,7 +7,9 @@ from qwengameboy.machine import Machine
 from qwengameboy.periodic_cache import PeriodicCache
 
 
-@pytest.mark.parametrize("case", ["plain", "timer", "fast_timer", "joypad", "dma", "ppu"])
+@pytest.mark.parametrize(
+    "case", ["plain", "near_divider", "timer", "fast_timer", "joypad", "dma", "ppu"]
+)
 def test_numeric_period_matches_every_physical_boundary_and_external_input(circuit, tmp_path, case):  # noqa: F811
     c, weights = circuit
     code = b"\xf0\xb0\xa7\x28\xfb\x10\0"  # Poll HRAM; an IRQ may release the loop.
@@ -33,6 +35,11 @@ def test_numeric_period_matches_every_physical_boundary_and_external_input(circu
             offset = len(m.host.events)
             m.host.write(0xFF46, 0xC0)
             m.inject(m.host.events[offset:])
+    if case == "near_divider":
+        # The first PC-return nomination precedes a known DIV change. Reject
+        # its expensive numeric qualification, then qualify a later quiet one.
+        for m in (slow, fast):
+            m.host.divider = 192
     refs = [reference(m, data, initial, memory) for m in (slow, fast)]
     cache = PeriodicCache(fast)
     restored = False
@@ -71,6 +78,8 @@ def test_numeric_period_matches_every_physical_boundary_and_external_input(circu
         assert cache.periodic_instructions > 0
     if case in ("timer", "fast_timer", "joypad"):
         assert fields[core.STATUS] & 8 and fast.host.mirror[0xFFB0] == 1
+    if case == "near_divider":
+        assert cache.peripheral_rejections > 0 and cache.qualification_attempts > 0
     assert slow.memoized_instructions == 0
     assert restored or case == "fast_timer"
     print(

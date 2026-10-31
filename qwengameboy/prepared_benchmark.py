@@ -81,6 +81,8 @@ def run(weights, data, source=None, instructions=256, repeat=2, warmup=32, resum
                 "resumed_from_instructions": prefix,
                 "memoized_instructions": machine.memoized_instructions,
                 "periodic_instructions": getattr(cache, "periodic_instructions", 0),
+                "periodic_qualification_attempts": getattr(cache, "qualification_attempts", 0),
+                "periodic_peripheral_rejections": getattr(cache, "peripheral_rejections", 0),
                 "memoized_forward_tokens": machine.memoized_forwards,
                 "actual_forward_tokens": machine.backend.position - machine.memoized_forwards,
                 "t_cycles": machine.host.cycle,
@@ -138,6 +140,10 @@ def main():
             ["git", "rev-parse", "HEAD"], text=True
         ).strip(),
         "benchmark_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "runtime_source_sha256": {
+            name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+            for name in ("periodic_cache.py", "native_backend.py", "tensor_kernel.c")
+        },
         "source_reference_only": args.private_start is not None,
         "scope": "same prepared program, physical warmup; proof qualification included in execution",
         "runs": run(

@@ -50,6 +50,8 @@ class PeriodicCache:
         self.templates = None
         self.index = 0
         self.periodic_instructions = 0
+        self.qualification_attempts = 0
+        self.peripheral_rejections = 0
 
     def quiet(self, fields, inputs):
         m = self.machine
@@ -62,6 +64,22 @@ class PeriodicCache:
             and all(e.address == -3 and e.source == "compiled-read-phase" for e, _ in inputs)
         )
 
+    def quiet_window(self, cycles):
+        """Reject doomed nominations before copying full model state.
+
+        This only filters candidates. Physical numeric closure and per-T replay
+        checks remain mandatory, including if guest writes change the future.
+        """
+        m = self.machine
+        saved, flags = m.host.speculative_snapshot(), m.host.bus_flags()
+        try:
+            for _ in range(cycles):
+                if m.host.tick(1) or flags != m.host.bus_flags():
+                    return False
+            return True
+        finally:
+            m.host.rewind_speculation(saved)
+
     def nominate(self):
         recent = list(self.history)
         for p in range(2, self.max_period + 1):
@@ -69,12 +87,16 @@ class PeriodicCache:
             if (
                 len(tail) == p + 1
                 and None not in tail
-                and len(set(tail)) > 1
-                and tail[0] == tail[-1]
+                and len({pc for pc, _ in tail}) > 1
+                and tail[0][0] == tail[-1][0]
             ):
                 # One observed PC return is only a cheap nomination. The next
                 # whole period must execute physically and close every model
                 # bit; requiring two earlier PC cycles adds no numeric proof.
+                if not self.quiet_window(sum(cycles for _, cycles in tail[1:])):
+                    self.peripheral_rejections += 1
+                    continue
+                self.qualification_attempts += 1
                 self.qualification = {
                     "period": p,
                     "before": self.machine.backend.snapshot(),
@@ -135,7 +157,9 @@ class PeriodicCache:
         fields, continuation = m.instruction() if q is not None else self.idle.step()
         new_inputs = m.input_trace[inputs:]
         quiet = self.quiet(fields, new_inputs)
-        self.history.append(fields[core.PCLO] + 256 * fields[core.PCHI] if quiet else None)
+        self.history.append(
+            (fields[core.PCLO] + 256 * fields[core.PCHI], fields[core.CYCLES]) if quiet else None
+        )
         if q is not None:
             if not quiet:
                 self.qualification = None

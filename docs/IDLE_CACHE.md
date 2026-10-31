@@ -85,6 +85,12 @@ inputs prevent qualification. Peripheral events or transient access changes
 cancel reuse before the next physical instruction. Native projection and
 convolution caches are then invalidated lazily, retaining coefficient adjacency
 and profiling counters. These derived caches are not authoritative model state.
+Before allocating numeric qualification snapshots, a speculative peripheral
+lookahead rejects periods that cannot remain quiet for the previously observed
+cycle duration. It rolls back every host field and history entry. This is only
+a candidate filter: it supplies no CPU result and does not replace physical
+closure or per-T checks when actual replay occurs. Reports count attempted
+qualifications and peripheral rejections separately.
 The tensor arithmetic and compiled coefficients are unchanged.
 
 Six original polling-program cases compare every intermediate numeric state,

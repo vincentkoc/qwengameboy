@@ -765,3 +765,22 @@ physical forwards fall from 10,249 to 10,051. The small reuse does not repay
 qualification overhead; no game-wait speedup is claimed. Setup, checkpoint load
 and physical warmup are separate in the private report. These results motivate
 filtering nominations that peripheral events will inevitably interrupt.
+
+
+## Peripheral lookahead before numeric qualification
+A speculative host-only lookahead now filters candidate periods before copying
+full model state. It uses the previously observed period duration, ticks every
+T, rejects peripheral events/access changes and rolls back every host field.
+The successful path still needs complete physical numeric closure, and actual
+replay still checks every T-cycle. No CPU result is supplied by lookahead.
+
+The eleven-test periodic suite passes in 205.97 s, including stock HF replay,
+all intermediate model bits, disk restore, real IRQ exit and a nomination that
+would cross the next DIV change. Alternating timing on the same checked real
+nine-record wait finishes with identical complete state and transcripts. Each
+cached run rejects 25 doomed nominations and attempts four physical numeric
+qualifications, reusing five records / 198 forwards. Cached wall times are
+26.608373 / 26.544925 s; physical controls 36.596484 / 31.725652 s. The controls
+vary substantially from the preceding pair, so these raw measurements do not
+isolate a causal game-runtime speedup. The earlier negative timing remains
+recorded; every T and full physical closure are still required.
