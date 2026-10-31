@@ -1,24 +1,28 @@
 # Status
 
-## M1 checkpoint
-- Independent scalar SM83 oracle implements all documented base/CB decode paths,
-  flags, control flow/stack, signed SP, DAA, EI delay, interrupt priority and HALT bug.
-- 25 original tests pass, including every documented opcode path, all CB paths,
-  20,000 valid BCD add/sub cases, explicit illegal-opcode traps, stack, RAM
-  execution and MBC3 bank masks/RAM enable. These are not external compliance proof.
-- Trace/memory/host boundary specified in `docs/TRACE.md`.
-- Generic Qwenputer machinery pinned with MIT notice. Project environment frozen
-  in `uv.lock`: Python 3.13, Torch 2.15.0, Transformers 5.22.1, NumPy 2.5.4.
-- Validation: `uv run pytest -q`; `uv run ruff check qwengameboy/reference.py tests`.
+## Verified checkpoints
+- M1: independent scalar SM83 oracle covers all documented base/CB decode paths.
+  Original tests cover DAA, arithmetic boundaries, cycles, stack, EI delay,
+  interrupt priority, HALT bug, MBC3 banking/RAM enable and execution from RAM.
+  This is not an external compliance-suite or hardware proof.
+- M2 early subset: **actual emitted bf16 Qwen3.5 model**, 21 homebrew instructions,
+  252 generated tokens, exact differential PC/A/B/F/HALT/cycles/writes, recurrent
+  ROM fetch and recurrent RAM store/clear/load. Stock HF save/load and exact-zero
+  sparse backend reproduce the entire trace. No host CPU interpreter bypass.
+- 26 tests; `uv run pytest -q`, `uv run ruff check qwengameboy tests`.
+- Measured baseline and reproducible command: `docs/BASELINE.md`.
 
 ## Next gate
-M2: minimal actual emitted Qwen3.5 SM83 subset, free-running generated trace,
-independent differential check, stock HF save/load fidelity and measured baseline.
+Expand compiled ISA and memory, then deterministic host peripherals/homebrew
+frame validation. The direct-emission architecture risk is reduced, not finished.
 
 ## Real limits
-No compiled CPU proof yet. No compliance-suite or hardware-cycle validation.
-The reference's bus operations are instruction-ordered, not mid-cycle accurate.
-No PPU, DMA, timer, joypad, serial or RTC implementation yet. No Pokémon ROM or
-save supplied in this project; commercial validation awaits owner data. No
-commercial assets, pretrained weights, generated checkpoints or local receipts
-are committed. This is not a working Pokémon demo.
+The emitted subset is 13 base instructions, A/B/F/PC, 128-byte ROM, 128-byte
+WRAM. See `docs/ARCHITECTURE.md`. Other registers, complete ISA, banking,
+interrupts, RAM instruction fetch and peripherals are not compiled yet.
+Reference bus operations are instruction-ordered, not mid-cycle accurate.
+No hardware/compliance suites, complete snapshots, PPU/DMA/timer/joypad/serial,
+Pokémon, evolution/trade, or pretrained-language integration claims.
+No owner ROM/save supplied in this project; commercial validation awaits data,
+while independent CPU/compiler work continues. No generated checkpoints,
+commercial assets, credentials or local receipts are committed.

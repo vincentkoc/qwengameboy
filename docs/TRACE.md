@@ -32,3 +32,8 @@ must be explicit inputs. The initial reference samples lines at instruction
 boundaries; precise mid-instruction bus timing is a later fidelity gate.
 No idle skipping is implemented. A full snapshot needs all recurrent matrices,
 convolution buffers, trace phase, mapper and host peripheral clocks/state.
+
+The implemented spike's exact token layout and capacity are in
+`ARCHITECTURE.md`. HALT is terminal for the spike; the reference separately models
+wake/interrupt behavior. No rendered frame or complete-Game-Boy claim follows
+from this CPU proof.

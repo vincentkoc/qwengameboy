@@ -1,11 +1,23 @@
 # QwenGameBoy
 
-A native SM83 Game Boy CPU compiled into Qwen-compatible neural weights.
+A direct SM83 circuit compiled into Qwen3.5-compatible neural weights.
 
-**Status: specification/bootstrap only. No working CPU or Pokémon demo yet.**
+**Working early CPU proof, not a complete Game Boy or Pokémon demo.** The
+standalone emitted model free-runs a homebrew loop and recurrent RAM store/load,
+checked against an independent scalar oracle. Stock Hugging Face checkpoint
+save/load reproduces the same generated trace. No emulator runs inside RISC-V.
 
-The goal is exact guest execution in compiled model layers, not a Game Boy emulator hosted inside a virtual RISC-V CPU. See [SPEC.md](SPEC.md) for architecture, acceptance gates and the disclosed host PPU boundary.
+```sh
+uv sync --frozen --python 3.13
+uv run pytest -q
+uv run python -m qwengameboy.validate --reload --sparse
+```
 
-First target: a small real emitted-weight CPU program checked against an independent reference. Pokémon and two-instance trading are later milestones.
+The validation command creates a disposable checkpoint in the system temporary
+directory for stock loading, verifies it, then removes it. No pretrained model
+download is needed. Dependencies are locked in `uv.lock`.
 
-Commercial ROMs and assets are not included.
+See [architecture and exact supported subset](docs/ARCHITECTURE.md),
+[trace contract](docs/TRACE.md), [measured baseline](docs/BASELINE.md),
+[current gaps](STATUS.md), [provenance](PROVENANCE.md), and [full spec](SPEC.md).
+Commercial ROMs, assets and saves are not included.
