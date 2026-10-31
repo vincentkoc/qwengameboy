@@ -14,6 +14,7 @@ typedef struct {
     int *active;
     int count, kernel, finite_conv;
     int *conv_active;int conv_count;
+    float *conv_cached;uint8_t *conv_valid;
 } Layer;
 typedef struct {
     int hidden, nk, nv, layers, vocab;
@@ -24,13 +25,13 @@ typedef struct {
 } Model;
 
 static int profiling;
-static uint64_t forward_ns, forward_calls, norm_ns, conv_ns, gdn_ns;
+static uint64_t forward_ns, forward_calls, norm_ns, conv_ns, gdn_ns, conv_calls, conv_hits;
 static uint64_t now_ns(void) {
     struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t);
     return (uint64_t)t.tv_sec*1000000000ULL+t.tv_nsec;
 }
-void qgb_profile(int enabled) { profiling=enabled; forward_ns=forward_calls=norm_ns=conv_ns=gdn_ns=0; }
-void qgb_profile_totals(uint64_t *out) { out[0]=forward_calls;out[1]=forward_ns;out[2]=norm_ns;out[3]=conv_ns;out[4]=gdn_ns; }
+void qgb_profile(int enabled) { profiling=enabled; forward_ns=forward_calls=norm_ns=conv_ns=gdn_ns=conv_calls=conv_hits=0; }
+void qgb_profile_totals(uint64_t *out) { out[0]=forward_calls;out[1]=forward_ns;out[2]=norm_ns;out[3]=conv_ns;out[4]=gdn_ns;out[5]=conv_calls;out[6]=conv_hits; }
 
 static float bf(float x) {
     uint32_t u; memcpy(&u, &x, 4);
@@ -105,12 +106,20 @@ int qgb_forward(Model *m,int token) {
                Preserve the history bit for bit; do not skip a signed-zero input. */
             uint32_t bits;memcpy(&bits,&qkv[i],4);
             const float zero4[4]={0};
+            const float repeated[4]={qkv[i],qkv[i],qkv[i],qkv[i]};
+            if(profiling)conv_calls++;
+            /* Cached activation belongs to the current history window. If the
+               next input leaves that window bit-identical, nothing changes. */
+            if(la->kernel==4 && la->conv_valid[i] && !memcmp(hist,repeated,sizeof(repeated))) {
+                qkv[i]=la->conv_cached[i];if(profiling)conv_hits++;continue;
+            }
             if(la->finite_conv && la->kernel==4 && bits==0 && !memcmp(hist,zero4,sizeof(zero4))) {
-                qkv[i]=0;continue;
+                qkv[i]=0;la->conv_cached[i]=0;la->conv_valid[i]=1;continue;
             }
             memmove(hist,hist+1,(la->kernel-1)*sizeof(float));hist[la->kernel-1]=qkv[i];
             float v=0;for(int j=0;j<la->kernel;j++)v+=hist[j]*la->conv[i*la->kernel+j];
             v=bf(v);qkv[i]=v==0.0f?v:bf(silu(v));
+            la->conv_cached[i]=qkv[i];la->conv_valid[i]=1;
         }
         if(profiling)conv_ns+=now_ns()-stage;
         mat(&la->maps[1],y,z,scratch);mat(&la->maps[2],y,aa,scratch);

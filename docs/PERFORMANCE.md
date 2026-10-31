@@ -115,3 +115,36 @@ and the final native cache/restore/activation gate passes 3 tests in 3.96 s.
 The longer private scalar run checks 256 instructions / 9,273 generated tokens /
 2,732 T-cycles in 63.282879 s using the intermediate pruned kernel; it is not
 compared as a speedup against the differently sized 64-instruction program.
+
+
+## Exact unchanged-window memoization
+
+A convolution output can also be reused when shifting in the next coefficient
+leaves all four history values bit-identical. Each channel's cached result is
+computed from that exact window and unchanged weights; validity starts false on
+construction/reset/restore. History and recurrence are still authoritative and
+snapshot unchanged. No token/phase/opcode prediction is involved.
+
+The same full-memory programs retain their reference comparisons and hashes:
+
+| Workload | Prior kernel, two runs | Window cache, two runs |
+|---|---:|---:|
+| boundary17 | 2.788347 / 2.747338 s | 2.014809 / 2.063090 s |
+| store5 | 0.789856 / 0.774156 s | 0.573533 / 0.576717 s |
+
+Mean additional gains: 1.36x / 1.36x. Compiler/emission/executor setup:
+5.057689 / 13.103381 / 1.665639 s. Reset+ROM initialization:
+0.171901–0.180009 s; seed: 0.015028–0.016233 s. These costs are excluded from
+steady-state times. Relative to the newly measured pre-optimization native
+baseline, combined mean improvements are 2.42x / 2.36x. Historical NumPy runs
+remain a separate earlier measurement, not a contemporaneous comparison.
+
+The same private full-phased Red64 improves from 15.615839 to 12.899705 s,
+setup 2.974212 s, with unchanged generated work and independently checked CPU/
+bus accesses. The profiler sees 1,575,035,253 cache hits in 1,602,871,374 windows;
+convolution takes 3.339091 s of 12.868470 s inside forward. Full CPU/phase hashes
+are checked privately. Native/restore/all-bf16 arithmetic gate: 3 tests, 4.53 s.
+A continued private Red128->512 segment checks 384 new instructions in
+71.388063 s, setup+restore 3.711364 s; totals 18,489 generated tokens /
+5,464 T-cycles. These differently sized runs are not a speed comparison.
+The longer stock-HF/phase/full-frame gate is running as a separate validation.

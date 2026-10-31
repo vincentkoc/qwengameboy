@@ -20,6 +20,7 @@ def test_native_actual_tensors_match_numpy_tokens_and_cache():
     assert profile["forward_calls"] == len(prompt) + 251
     assert 0 < profile["convolution_seconds"] < profile["forward_seconds"]
     assert sum(m["calls"] for m in profile["matrices"]) > 0
+    assert 0 < profile["convolution_cache_hits"] < profile["convolution_windows"]
     for a, b in zip(numpy.state, native.state):
         assert np.array_equal(a["history"].view(np.uint32), b["history"].view(np.uint32))
         for head in a["recurrent"]:

@@ -225,3 +225,18 @@ matches a fresh C-checked Red128 exactly in CPU/phase hashes and counters:
 4,665 generated tokens / 1,368 T-cycles / zero frames. Complete private snapshot:
 238,140,280 bytes. Setup, new execution and save costs: `docs/BOOT_PROOF.md`.
 The next bounded segment can continue this checked prefix without repeating it.
+
+
+## Exact convolution-window cache
+Numeric memoization now reuses an activation only when the next input leaves
+its complete convolution window bit-identical. Its pure cache is discarded on
+reset/restore; CPU and peripheral semantics remain outside the tensor kernel.
+Same full-memory boundary/store programs: 2.014809/2.063090 s and
+0.573533/0.576717 s, about 1.36x beyond the preceding kernel, or 2.42x/2.36x
+combined against this turn's initial native baseline. Exact trace hashes and
+reference checks remain unchanged. Same private Red64: 12.899705 s, versus
+15.615839 s preceding, excluding setup. `docs/PERFORMANCE.md` separates costs.
+Native/cache/signed-zero/all-bf16 gate: 3 tests, 4.53 s. Continued Red128->512:
+384 new checked instructions in 71.388063 s; totals 18,489 generated tokens /
+5,464 T-cycles. Blue512 and stock-HF/phase/full-frame checks are still running.
+No commercial frame/title/gameplay claim follows from these bounded segments.

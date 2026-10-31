@@ -42,6 +42,8 @@ class Layer(c.Structure):
             ("finite_conv", c.c_int),
             ("conv_active", I),
             ("conv_count", c.c_int),
+            ("conv_cached", P),
+            ("conv_valid", c.POINTER(c.c_uint8)),
         ]
     )
 
@@ -149,7 +151,9 @@ class NativeExecutor(Executor):
                     )
                 )
             ).astype(np.int32)
-            self.references.extend([pointers, active, conv_active])
+            conv_cached = np.zeros(len(layer["conv"]), np.float32)
+            conv_valid = np.zeros(len(layer["conv"]), np.uint8)
+            self.references.extend([pointers, active, conv_active, conv_cached, conv_valid])
             self.c_layers[i] = Layer(
                 (Matrix * 8)(*[matrix(layer["maps"][n]) for n in names]),
                 *[fp(layer[n]) for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm")],
@@ -161,6 +165,8 @@ class NativeExecutor(Executor):
                 bool(np.isfinite(layer["conv"]).all()),
                 conv_active.ctypes.data_as(I),
                 len(conv_active),
+                fp(conv_cached),
+                conv_valid.ctypes.data_as(c.POINTER(c.c_uint8)),
             )
         self.model = Model(
             self.embedding.shape[1],
@@ -190,7 +196,7 @@ class NativeExecutor(Executor):
         self.lib.qgb_profile(1)
 
     def profile_stop(self):
-        totals = (c.c_uint64 * 5)()
+        totals = (c.c_uint64 * 7)()
         self.lib.qgb_profile_totals(totals)
         self.lib.qgb_profile(0)
         matrices = []
@@ -215,6 +221,8 @@ class NativeExecutor(Executor):
             "norm_seconds": totals[2] / 1e9,
             "convolution_seconds": totals[3] / 1e9,
             "gated_delta_seconds": totals[4] / 1e9,
+            "convolution_windows": totals[5],
+            "convolution_cache_hits": totals[6],
             "matrices": matrices,
         }
 
