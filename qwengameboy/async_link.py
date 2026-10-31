@@ -192,6 +192,20 @@ class PhasedLinkedMachines:
                 raise RuntimeError("asynchronous scheduler made no progress")
             self.link.tick(when - now)
 
+    def set_buttons(self, peer, mask):
+        """Ordinary input at the shared clock, including inside a peer record."""
+        if self.failed:
+            raise RuntimeError("asynchronous link stopped; restore a healthy checkpoint")
+        if type(peer) is not int or peer not in (0, 1):
+            raise ValueError("peer 0 or 1 required")
+        if type(mask) is not int or not 0 <= mask <= 255:
+            raise ValueError("byte button mask required")
+        self.inputs(peer)
+        self.machines[peer].set_buttons(mask)
+        # Machine input has already been injected. Do not replay its host events
+        # at the next phase; other pending cable events were drained above.
+        self.states[peer]["cursor"] = len(self.machines[peer].host.events)
+
     def snapshot(self):
         if self.failed:
             raise RuntimeError("cannot snapshot failed asynchronous link")

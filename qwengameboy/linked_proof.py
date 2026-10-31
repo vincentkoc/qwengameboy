@@ -1,0 +1,172 @@
+"""Private bounded proof of two isolated full-memory emitted SM83 peers."""
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from . import checkpoint
+from .async_link import PhasedLinkedMachines
+from .bootproof import new_reference, post_firmware, verified_input
+from .bootstate import private_path
+from .linked_validation import LinkedValidation
+from .machine import Machine
+from .prepared import create
+from .reference_play import write_private
+
+
+def save_private(driver, path):
+    path = private_path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, scratch = tempfile.mkstemp(prefix=".qgb-linked-", dir=path.parent)
+    os.close(fd)
+    try:
+        checkpoint.save_snapshot(driver.snapshot(), scratch)
+        os.chmod(scratch, 0o600)
+        os.replace(scratch, path)
+    finally:
+        Path(scratch).unlink(missing_ok=True)
+
+
+def summary(driver):
+    peers = []
+    for m, checked in zip(driver.scheduler.machines, driver.checked):
+        trace = hashlib.sha256()
+        for record in m.commits[:checked]:
+            for token in record:
+                trace.update(token.to_bytes(2, "little"))
+        phases = hashlib.sha256()
+        for cycle, token in m.phase_tokens:
+            phases.update(cycle.to_bytes(8, "little") + token.to_bytes(2, "little"))
+        peers.append(
+            {
+                "checked_records": checked,
+                "generated_records": len(m.commits),
+                "checked_trace_sha256": trace.hexdigest(),
+                "phase_prefix_sha256": phases.hexdigest(),
+                "phase_prefix_scope": "includes any retained unfinished record",
+                "generated_tokens": sum(len(r) for r in m.commits) + len(m.phase_tokens),
+                "input_tokens": sum(len(t) for _, t in m.input_trace),
+                "actual_forward_tokens": m.backend.position - m.memoized_forwards,
+                "memoized_records": m.memoized_instructions,
+                "completed_host_frames": m.host.completed_frames,
+            }
+        )
+    return {
+        "peers": peers,
+        "t_cycles": driver.scheduler.machines[0].host.cycle,
+        "cable_edges": driver.scheduler.link.edges,
+        "validation": "every completed CPU record and independent bus access; unfinished records retained",
+        "execution": "actual emitted weights; host PPU and bit cable disclosed",
+        "commercial_frame_or_trade_gate": "not established by a bounded prefix",
+    }
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--manifest", type=Path, required=True)
+    p.add_argument("--left-name", required=True)
+    p.add_argument("--right-name", required=True)
+    p.add_argument("--checkpoint", type=Path, required=True)
+    p.add_argument("--left-start", type=Path)
+    p.add_argument("--right-start", type=Path)
+    p.add_argument("--resume", type=Path)
+    p.add_argument("--private-report", type=Path, required=True)
+    p.add_argument("--save-state", type=Path, required=True)
+    p.add_argument("--records", type=int, default=512)
+    p.add_argument("--save-every", type=int, default=0)
+    args = p.parse_args()
+    if bool(args.resume) == bool(args.left_start or args.right_start):
+        p.error("choose a checked resume or two private prepared starts")
+    if not args.resume and not (args.left_start and args.right_start):
+        p.error("both prepared starts are required")
+    if args.records < 1 or args.save_every < 0:
+        p.error("positive record budget and nonnegative save interval required")
+    for path in (
+        args.left_start,
+        args.right_start,
+        args.resume,
+        args.private_report,
+        args.save_state,
+    ):
+        if path:
+            private_path(path)
+    data = [verified_input(args.manifest, n) for n in (args.left_name, args.right_name)]
+    sources = [args.resume] if args.resume else [args.left_start, args.right_start]
+    source_hashes = []
+    for path in sources:
+        with path.open("rb") as handle:
+            source_hashes.append(hashlib.file_digest(handle, "sha256").hexdigest())
+    start = time.perf_counter()
+    weights = checkpoint.load(args.checkpoint)
+    compiled = checkpoint.descriptor(weights)
+    if args.resume:
+        initial, memory = post_firmware()
+        machines = [Machine(compiled, weights, d, initial, memory, timing="reads") for d in data]
+        references = [new_reference(m, d) for m, d in zip(machines, data)]
+    else:
+        pairs = [
+            create(compiled, weights, d, checkpoint.load_snapshot(path))
+            for d, path in zip(data, (args.left_start, args.right_start))
+        ]
+        machines, references = map(list, zip(*pairs))
+    driver = LinkedValidation(PhasedLinkedMachines(*machines), references)
+    if args.resume:
+        driver.restore(checkpoint.load_snapshot(args.resume))
+    setup = time.perf_counter() - start
+    prefix, start_cycle = driver.checked.copy(), machines[0].host.cycle
+    start, saves, last_saved = time.perf_counter(), 0.0, None
+    stop_reason = "record_budget"
+    while sum(driver.checked) - sum(prefix) < args.records:
+        if not driver.step():
+            stop_reason = "both_guests_stopped"
+            break
+        count = sum(driver.checked) - sum(prefix)
+        if args.save_every and count // args.save_every != (last_saved or 0) // args.save_every:
+            saving = time.perf_counter()
+            save_private(driver, args.save_state)
+            saves += time.perf_counter() - saving
+            last_saved = count
+        if count % 128 < 2:
+            print(
+                json.dumps({"new_checked_records": count, "t_cycles": machines[0].host.cycle}),
+                flush=True,
+            )
+    execution = time.perf_counter() - start - saves
+    if last_saved != sum(driver.checked) - sum(prefix):
+        saving = time.perf_counter()
+        save_private(driver, args.save_state)
+        saves += time.perf_counter() - saving
+    report = dict(
+        summary(driver),
+        execution_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        runtime_source_sha256={
+            name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+            for name in (
+                "linked_proof.py",
+                "linked_validation.py",
+                "async_link.py",
+                "native_backend.py",
+                "tensor_kernel.c",
+            )
+        },
+        rom_sha256=[hashlib.sha256(d).hexdigest() for d in data],
+        source_sha256=source_hashes,
+        setup_seconds=setup,
+        execution_seconds=execution,
+        snapshot_seconds=saves,
+        resumed_from_checked=prefix,
+        start_t_cycles=start_cycle,
+        stop_reason=stop_reason,
+        succeeded=True,
+    )
+    write_private(args.private_report, (json.dumps(report, indent=2) + "\n").encode())
+    print(json.dumps(report), flush=True)
+
+
+if __name__ == "__main__":
+    main()

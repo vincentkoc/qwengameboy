@@ -244,3 +244,29 @@ preserves the original owners. Invalid/shared/closed/active ports reject before
 mutation. Existing one/two-byte actual compiled exchanges retain their separate
 scalar and C-byte comparisons. This adapter remains a byte oracle with explicit
 single-master/no-overlap limits; it does not establish an authentic game trade.
+
+
+## Checked paired continuation and controller input
+
+`PhasedLinkedMachines.set_buttons(peer, mask)` drains pending visible events,
+then injects the ordinary joypad input at the shared clock, even when the other
+CPU is inside an instruction. Its event cursor advances once; the next phase
+cannot inject the same input again. Invalid peer/mask types and a failed link
+reject before mutation. Both sampling profiles reproduce complete numeric,
+CPU/input/phase and host state after disk restore.
+
+`LinkedValidation` keeps a separate scalar CPU/access checker per peer. It
+checks each completed record after that peer's clock tail. A generated record
+that is still waiting for its tail is retained separately from the checked
+count. Its checkpoint includes both emitted caches, scheduler, independent CPU
+and bus states, and input/checked cursors. Reference mismatch stops execution;
+reference values never become model results. A healthy checkpoint can restore
+the checked route. ROM identity and boundary/cursor admission run before restore.
+
+The private `python -m qwengameboy.linked_proof` runner accepts two qualified
+prepared starts or its own checked paired resume. It enforces private output
+paths and separates setup, execution and snapshot time. The record budget is
+shared across completed peer records; a simultaneous completion can exceed it
+by one record. The runner currently supplies no controller script; snapshots
+retain their existing ordinary buttons. Bounded CPU prefixes alone establish
+neither a new commercial frame nor a trade outcome.

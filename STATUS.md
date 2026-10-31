@@ -1425,3 +1425,18 @@ ordinary inputs: summary, CPU/RAM and every source pixel equal the preceding
 source exactly (66.027866 s). No provenance guard is relaxed. Its private export
 proves a never-connected external waiting port; a bounded actual compiled
 prefix is next.
+
+The admitted Kadabra link-counter input runs 256 actual full-memory records /
+9,380 generated tokens / 2,408 T with scalar CPU/access agreement. Setup is
+3.674553 s; execution 13.649018 s. CPU trace is
+`389aeb654760a4ff4e2c7d027ad2f890b8e06995ccad6cf5b20660db49175541`;
+phase trace is
+`b00d2742f709830ec1d1f061db7f76ee5a49131df525092139f39a1acaa0b2d4`.
+No new frame or transfer completes. Paired ordinary input now supports a shared
+clock inside asymmetric records, without duplicate injection. Eight selected
+controller/serial/IRQ/pending-tail cases pass in 50.93 s across both sampling
+profiles. Four additional checked-pair tests pass in 13.05 s: pending-record
+and independent-reference disk/in-memory restoration, exact numeric replay,
+provenance rejection and fail-closed reference mismatch. The private paired
+proof runner retains those checked cursors across bounded continuations;
+its first commercial paired prefix is the next check.

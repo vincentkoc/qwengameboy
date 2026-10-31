@@ -348,3 +348,50 @@ def test_undefined_opcode_stops_link_and_healthy_snapshot_restores(compiled):
         scheduler.snapshot()
     scheduler.restore(saved)
     assert not scheduler.failed and [m.host.cycle for m in machines] == [0, 0]
+
+
+def test_ordinary_controller_input_during_asymmetric_record_replays_once(compiled, tmp_path):
+    c, w = compiled
+    programs = [b"\xfa\x00\xc0\xf0\x00\xea\x01\xc0\x10\0", b"\0\xf0\x00\xea\x01\xc0\x10\0"]
+    initials, memories = [{k.IF: 0}, {k.IF: 0}], [{0xFF00: 0x20}, {0xFF00: 0x20}]
+    machines = [
+        Machine(c, w, p, i, m, timing="reads") for p, i, m in zip(programs, initials, memories)
+    ]
+    scheduler = PhasedLinkedMachines(*machines)
+    step, refs, cursors, log = checked_driver(scheduler, programs, initials, memories)
+    step()
+    assert machines[0].host.cycle == 4
+    assert scheduler.states[0]["stage"] != "boundary"
+    for peer, mask in ((True, 1), (2, 1), (0, True), (0, -1), (0, 256)):
+        with pytest.raises(ValueError):
+            scheduler.set_buttons(peer, mask)
+    scheduler.set_buttons(1, 1)
+    inputs = list(machines[1].input_trace)
+    scheduler.set_buttons(1, 1)
+    assert machines[1].input_trace == inputs
+    assert sum(e.source == "joypad-wake" for e, _ in inputs) == 1
+    assert scheduler.states[1]["cursor"] == len(machines[1].host.events)
+    path = tmp_path / "async-buttons.safetensors"
+    checkpoint.save_snapshot(scheduler.snapshot(), path)
+    saved = copy.deepcopy((refs, cursors, log))
+
+    def finish():
+        for _ in range(20):
+            if not step():
+                return
+        raise AssertionError("controller fixture budget exceeded")
+
+    finish()
+    assert [m.host.mirror[0xC001] for m in machines] == [0xEF, 0xEE]
+    wanted = scheduler.snapshot()
+    numeric = [m.backend.snapshot() for m in machines]
+    scheduler.restore(checkpoint.load_snapshot(path))
+    refs[:], cursors[:], log[:] = copy.deepcopy(saved)
+    finish()
+    for m, expected, bits in zip(machines, wanted["machines"], numeric):
+        assert same_state(bits, m.backend)
+        assert m.input_trace == expected["inputs"] and m.commits == expected["commits"]
+        assert m.host.snapshot() == expected["host"] and m.phase_tokens == expected["phase_tokens"]
+    scheduler.failed = True
+    with pytest.raises(RuntimeError, match="stopped"):
+        scheduler.set_buttons(0, 0)
