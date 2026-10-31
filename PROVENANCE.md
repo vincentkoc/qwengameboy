@@ -84,3 +84,11 @@ private state outside Git. No ROM/artwork/save/build output is copied here.
 Peanut-GB header; it compiles without embedding cartridge bytes and never feeds
 CPU results to a production executor. Initial register values are a declared
 post-firmware test profile, not an included boot ROM or seeded logo.
+
+
+DMG STAT-write transient research uses `STAT.md` at the same pinned Pan Docs
+revision. The original shared-line blocking fixture adapts
+[Mooneye stat_irq_blocking.s](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/ppu/stat_irq_blocking.s),
+under the already retained MIT notice. Its hardware table qualifies DMG ABC,
+MGB and later models, and explicitly fails DMG 0; the latter is not qualified
+here. No upstream ROM or commercial bytes are copied.

@@ -31,6 +31,7 @@ class Peripherals:
     lcd_dot: int = 0
     ly: int = 0
     stat_line: bool = False
+    stat_write_until: int = 0
     dma_source: int = 0
     dma_index: int = 160
     dma_dot: int = 0
@@ -148,6 +149,9 @@ class Peripherals:
         elif address == 0xFF44:
             self.events.append(Event(self.cycle, address, self.mirror[address], "io-feedback"))
         elif address == 0xFF41:
+            # DMG transiently enables all STAT IRQ sources for one M-cycle.
+            # This only affects the shared IRQ line; preserve requested readback.
+            self.stat_write_until = self.cycle + 4 if self.mirror[0xFF40] & 128 else 0
             self.emit(address, (self.mirror[address] & 7) | (value & 0x78) | 0x80, "ppu")
             self.update_stat()
         elif address == 0xFF40:
@@ -155,6 +159,7 @@ class Peripherals:
             self.emit(address, value, "cpu-mirror")
             if was_on and not value & 128:
                 self.lcd_dot, self.ly, self.stat_line = 0, 0, False
+                self.stat_write_until = 0
                 self.window_line = 0
                 self.window_y_triggered = False
                 self.line_sprites = []
@@ -199,11 +204,12 @@ class Peripherals:
         coincidence = self.mirror[0xFF44] == self.mirror[0xFF45]
         stat = (self.mirror[0xFF41] & 0x78) | 0x80 | mode | (int(coincidence) << 2)
         self.emit(0xFF41, stat, "ppu")
+        enables = 0x78 if self.cycle < self.stat_write_until else stat & 0x78
         line = on and bool(
-            (mode == 0 and stat & 8)
-            or (mode == 1 and stat & 16)
-            or (mode == 2 and stat & 32)
-            or (coincidence and stat & 64)
+            (mode == 0 and enables & 8)
+            or (mode == 1 and enables & 16)
+            or (mode == 2 and enables & 32)
+            or (coincidence and enables & 64)
         )
         if line and not self.stat_line:
             self.interrupt(1, "ppu")
@@ -237,6 +243,9 @@ class Peripherals:
             if self.dma_pending_source is not None and self.cycle == self.dma_start_cycle:
                 self.dma_source, self.dma_index, self.dma_dot = self.dma_pending_source, 0, 0
                 self.dma_pending_source = None
+            if self.stat_write_until and self.cycle >= self.stat_write_until:
+                self.stat_write_until = 0
+                self.update_stat()
             if self.mirror[0xFF40] & 128:
                 self.tick_ppu()
         return self.events[start:]
@@ -412,10 +421,10 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 5, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 6, "state": copy.deepcopy(self.__dict__)}
 
     def restore(self, snapshot):
-        if snapshot["version"] != 5:
+        if snapshot["version"] != 6:
             raise ValueError("incompatible peripheral snapshot")
         self.__dict__ = copy.deepcopy(snapshot["state"])
 

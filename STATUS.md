@@ -35,7 +35,7 @@ not a hardware-completeness or commercial-compatibility claim.
   peak process RSS for the bounded capacity run is 2.78 GB. Full dense HF
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
-  mapper and peripherals. Current schemas: machine 4, peripherals 5. Older
+  mapper and peripherals. Current schemas: machine 4, peripherals 6. Older
   incompatible snapshots reject explicitly. Fresh-process checkpoint/CLI
   execution and mid-record disk replay pass.
 
@@ -240,3 +240,22 @@ Native/cache/signed-zero/all-bf16 gate: 3 tests, 4.53 s. Continued Red128->512:
 384 new checked instructions in 71.388063 s; totals 18,489 generated tokens /
 5,464 T-cycles. Blue512 and stock-HF/phase/full-frame checks are still running.
 No commercial frame/title/gameplay claim follows from these bounded segments.
+
+
+## DMG STAT write interrupt fidelity
+The new hardware-derived zero-write test first failed on the prior host PPU.
+STAT writes now transiently enable all shared IRQ sources for one M-cycle,
+including writes of zero; an already-high shared line blocks another request.
+The four-T deadline and line state survive mid-transient snapshots. Requested
+readback bits are retained. LCD disable cancels the transient. CGB is unsupported.
+An actual emitted LDH to STAT requests IF at T=12 and the compiled CPU services
+the next IRQ at vector 0048; every CPU/access phase matches independently and
+mid-transient disk replay is exact. STAT/private-boot/Machine gate: 21 tests,
+22.86 s. Peripheral/raster/window/DMA/timer regression: 30 tests, 40.33 s.
+These test wall times overlap other project checks and are not performance
+comparisons. `docs/STAT_IRQ.md` gives hardware sources and qualification limits.
+Peripheral schema 6 rejects older snapshots lacking the transient; private
+schema-5 Red/Blue512 proofs remain historical evidence. Fresh commercial boot
+segments will use schema 6. Both old-profile builds passed 512 instructions /
+18,489 generated tokens / 5,464 T-cycles; Blue setup/execution 2.933628 /
+90.827571 s. No full commercial frame or title is claimed.

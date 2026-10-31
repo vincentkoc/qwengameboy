@@ -128,3 +128,7 @@ explicit background-only formula. Window/raster/button regressions pass together
 Peripheral snapshot schema 5 retains the latch and pending DMA. This does not
 qualify WX=0/166 glitches, repeated triggers in one line, complete FIFO behavior
 or silicon sub-cycle edges.
+
+
+The current peripheral schema is 6, adding the DMG STAT-write transient and its
+IRQ-line deadline. Older snapshots reject explicitly. See [STAT fidelity](STAT_IRQ.md).
