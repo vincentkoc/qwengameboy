@@ -51,14 +51,14 @@ class IdleCache:
         if m.decoder or m.pending_events is not None:
             raise ValueError("idle memoization requires an instruction boundary")
         if self.binding == self.current_binding() and self.template is not None:
-            saved_host = m.host.snapshot()
+            saved_host = m.host.speculative_snapshot()
             flags = m.host.bus_flags()
             events, changed_flags = [], False
             for _ in range(self.template["fields"][core.CYCLES]):
                 events.extend(m.host.tick(1))
                 changed_flags |= flags != m.host.bus_flags()
             if not events and not changed_flags and flags == m.bus_control:
-                start = saved_host["state"]["cycle"]
+                start = saved_host[0]["cycle"]
                 t = self.template
                 m.commits.append(t["record"])
                 m.phase_tokens.extend((start + dt, token) for dt, token in t["phases"])
@@ -73,7 +73,7 @@ class IdleCache:
                 m.memoized_forwards += t["forwards"]
                 self.binding = self.current_binding()
                 return t["fields"].copy(), t["continuation"]
-            m.host.restore(saved_host)
+            m.host.rewind_speculation(saved_host)
         self.binding = self.template = None
         # HALT or a repeated generated PC permits trying a numeric fixed point.
         # Neither establishes one: every model bit must compare exactly. No

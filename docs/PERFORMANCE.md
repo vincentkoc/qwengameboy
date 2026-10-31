@@ -276,3 +276,31 @@ CPU hash `23ff55e3286fdae3b2f0249f7a6dd5cce77069b3829bd1339108fe2ef938b10f`;
 phase hash `682937356847701ebef08f11d9ce4b9ae8b8c5471edb672adc378806323e136d`.
 Use the idle benchmark's `--wait self_branch` option. This program has different
 timing from HALT; its speedup is neither a comparison against HALT nor game FPS.
+
+## Host speculation and reproducible profiles
+
+Idle reuse formerly deep-copied all historical peripheral events before every
+attempt. Local rollback now copies current mutable state while retaining the
+three append-only histories: events, frame hashes and completed-frame cycles.
+Rejection truncates speculative appends. Serialized machine snapshots remain
+complete and unchanged.
+
+A host-component pair uses the same privately checked state with 896 genuine
+events and two frame boundaries. Each trial performs 128 identical quiet 4-T
+ticks and exact rollbacks. Full-copy costs are 1.284008 / 1.183622 s; retained-
+history costs are 0.003395 / 0.003294 s. Every final host field and history agrees
+exactly. Other qualification overlapped this component measurement; it is not
+a CPU speedup or gameplay FPS. Full-memory execution measurements follow
+separately when the current checked continuation finishes.
+
+The original full-memory benchmark now accepts `--backend native --profile`.
+Profiles cover steady-state forwards only, excluding reset/ROM initialization
+and seed tokens. Profiling and ordinary execution retain identical instruction,
+token, T-cycle and trace results on both original programs. The profiler itself
+adds overhead; its duration is reported separately from uninstrumented pairs.
+
+Additional paired candidates were measured and rejected: persistent workspace
+allocation and exact RMS-scalar reuse did not consistently improve both original
+full-memory programs. They passed numeric comparisons but are absent from the
+maintained tensor kernel. Their detailed measurements remain in the private
+engineering receipt; no speedup is claimed for them.

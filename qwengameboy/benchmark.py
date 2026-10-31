@@ -21,7 +21,7 @@ def workloads():
     }
 
 
-def measure(executor, compiled, data):
+def measure(executor, compiled, data, *, profile=False):
     start = time.perf_counter()
     executor.reset()
     rom.initialize(executor, compiled, data)
@@ -30,6 +30,8 @@ def measure(executor, compiled, data):
     for t in core.seed(b""):
         executor.forward(t)
     seed_seconds = time.perf_counter() - start
+    if profile:
+        executor.profile_start()
     start = time.perf_counter()
     tokens = []
     for _ in range(2000):
@@ -41,9 +43,10 @@ def measure(executor, compiled, data):
     else:
         raise AssertionError("benchmark budget exceeded")
     seconds = time.perf_counter() - start
+    profile_result = executor.profile_stop() if profile else None
     reference = oracle(data, mapper="mbc3")
     count = compare(tokens, reference)
-    return {
+    report = {
         "reset_rom_seconds": reset_rom,
         "seed_seconds": seed_seconds,
         "steady_seconds": seconds,
@@ -55,13 +58,19 @@ def measure(executor, compiled, data):
             b"".join(t.to_bytes(2, "little") for t in tokens)
         ).hexdigest(),
     }
+    if profile:
+        report["profile"] = profile_result
+    return report
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--backend", choices=["numpy", "native"], default="numpy")
     p.add_argument("--repeat", type=int, default=1)
+    p.add_argument("--profile", action="store_true", help="profile native steady-state forwards")
     args = p.parse_args()
+    if args.profile and args.backend != "native":
+        p.error("profiling requires the native backend")
     start = time.perf_counter()
     compiled = core.compile_core(core.dmg_pages(), 0x100000, "mbc3", True)
     compile_seconds = time.perf_counter() - start
@@ -84,7 +93,9 @@ def main():
         "runs": {},
     }
     for name, data in workloads().items():
-        result["runs"][name] = [measure(executor, compiled, data) for _ in range(args.repeat)]
+        result["runs"][name] = [
+            measure(executor, compiled, data, profile=args.profile) for _ in range(args.repeat)
+        ]
     print(json.dumps(result, indent=2))
 
 

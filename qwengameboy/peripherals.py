@@ -446,6 +446,25 @@ class Peripherals:
     def snapshot(self):
         return {"version": 7, "state": copy.deepcopy(self.__dict__)}
 
+    def speculative_snapshot(self):
+        """Local tick rollback; immutable history entries are append-only.
+
+        This is not a serialized snapshot. Keep the original history lists and
+        their lengths, but copy every other mutable field before speculation.
+        """
+        history = ("events", "frame_hashes", "frame_cycles")
+        state = {
+            name: value if name in history else copy.deepcopy(value)
+            for name, value in self.__dict__.items()
+        }
+        return state, {name: len(state[name]) for name in history}
+
+    def rewind_speculation(self, saved):
+        state, lengths = saved
+        for name, length in lengths.items():
+            del state[name][length:]
+        self.__dict__ = state
+
     @staticmethod
     def check_snapshot(snapshot):
         if snapshot["version"] not in (6, 7):

@@ -644,3 +644,29 @@ steady-state costs fall from 22.005814 / 21.065666 s to 2.868730 / 3.907997 s
 qualification and checkpoint load are separate in `docs/PERFORMANCE.md`.
 The kernel is shared between variants; this is a waiting-program gain, not
 active gameplay FPS. The default remains physical inference with the cache off.
+
+## Bounded host rollback without historical copies
+Speculative idle ticks now retain immutable event/frame-history prefixes instead
+of deep-copying them each time. Current mutable fields are still copied; rollback
+truncates speculative appends and restores all peripheral state. No T-cycle or
+CPU operation is skipped by this change. Serialized snapshot schemas are unchanged.
+
+Twelve actual emitted no-cache/cache CPU/bus/state/input/disk comparisons pass
+in 154.45 s. Nine direct rollback/replay edges pass in 4.10 s, including timer
+reload, serial, STAT expiry, DMA start/end, mode 3, VBlank capture and frame-list
+append. Serial/prepared regressions: six tests, 91.90 s. The checked-host component
+pair reduces 128 quiet tick/rollback attempts from 1.284008 / 1.183622 s to
+0.003395 / 0.003294 s, with identical complete host state. This is a component
+cost, not a whole-CPU performance claim. A new benchmark `--profile` option
+separates inference profiling from setup; actual original-program traces match
+profiled and ordinary runs.
+
+Workspace and RMS-scalar kernel candidates were measured and discarded because
+neither consistently improves both full-memory programs. The tensor kernel and
+compiled coefficients retain their preceding qualified implementation.
+
+The private compiled evolution screenshot and adjacent provenance are exported.
+Its first completion frame is honestly labeled as white transition output.
+Existing compiled continuation remains uninterrupted; an ordinary-input reference
+post-evolution display condition is prepared for a visibly meaningful checked
+frame. No reference-only title is labeled as compiled boot.

@@ -25,6 +25,12 @@ event. External input, model position changes and machine restore invalidate
 the binding. Cached proofs are not serialized; a restored runner qualifies
 again from physical inference.
 
+Speculative host ticks copy current mutable peripheral state, retaining immutable
+event/frame-history prefixes by reference. A rejected tick truncates appended
+history and restores all current fields. This removes repeated copying of the
+entire past without skipping a T-cycle. Ordinary serialized snapshots still
+include complete history and retain their existing schema.
+
 `generated_tokens` and the saved transcripts count logical outputs, including
 reused results. `memoized_instructions` and `memoized_forward_tokens` disclose
 reuse. `actual_forward_tokens` subtracts reused forwards from the logical
