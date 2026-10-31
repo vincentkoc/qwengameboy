@@ -1415,3 +1415,58 @@ are not justified by these measurements; no cache code is adopted. Native
 source identities are pinned before setup at the published span implementation.
 Concurrent host-only serial qualification does not change the loaded screening
 runtime. These remain bounded overlapping screens, not isolated FPS claims.
+
+## Proven-unchanged MLP downstream reuse
+
+The native kernel now reuses an already valid MLP downstream projection when
+both exact upstream projections report zero changed rows. Their pointwise SiLU
+product must then be unchanged. This avoids recomputing that product and
+rescanning its consumed columns. Initial binding, numeric rewind and reset
+invalidate all derived caches. Misses retain the original product, bf16
+boundaries and ordered COO sum. No CPU/address/opcode rule participates.
+
+The baseline is the published contiguous-span kernel. The same progressed
+307,557-record boot source, 16 warmup records and 128 measured records execute
+5,045 actual forwards without replay in every run. All numeric bits, next token,
+position, complete CPU/access/input histories and host/reference state agree
+at warmup and measured boundaries. Shared coefficient/ROM load: 1.177331 s.
+
+| Trial | Downstream reuse | Setup/restore / warmup s | Steady wall / process CPU s |
+|---|---|---|---|
+| 0 | absent | 21.774915 / 0.829549 | 6.688312 / 6.351243 |
+| 0 | present | 13.262752 / 0.762878 | 6.267651 / 5.924410 |
+| 1 | present | 15.294535 / 0.754501 | 5.976802 / 5.704862 |
+| 1 | absent | 15.044078 / 0.795222 | 7.805798 / 7.339454 |
+
+The same original full-memory boundary17/store5 programs also preserve all
+complete numeric states, next tokens, positions, token traces and independent
+instruction/cycle counts across eight runs. Both use one common emitted
+1 MiB/MBC3 coefficient object. Compilation/emission: 9.025007 / 23.908271 s.
+Original/reuse executor construction: 2.823170 / 2.472772 s wall and
+1.720344 / 1.665979 s process CPU. Reset/ROM and seed costs stay separate:
+
+| Trial | Comparison | Program | Reset/ROM wall s | Seed wall s | Steady wall / process CPU s |
+|---|---|---|---|---|---|
+| 0 | original | boundary17 | 0.759751 | 0.028317 | 0.618302 / 0.589659 |
+| 0 | original | store5 | 0.693364 | 0.026450 | 0.177237 / 0.172729 |
+| 0 | reuse | boundary17 | 1.018048 | 0.025733 | 0.550155 / 0.535042 |
+| 0 | reuse | store5 | 0.711982 | 0.026816 | 0.160224 / 0.155589 |
+| 1 | reuse | boundary17 | 0.701287 | 0.027482 | 0.570011 / 0.557028 |
+| 1 | reuse | store5 | 0.692325 | 0.025048 | 0.152685 / 0.148493 |
+| 1 | original | boundary17 | 0.683072 | 0.026787 | 0.642527 / 0.623284 |
+| 1 | original | store5 | 0.719370 | 0.026683 | 0.191666 / 0.183277 |
+
+Both steady process-CPU pairs improve on both original programs and the busy
+prefix. Reset costs remain mixed. Original trace hashes and counts are unchanged:
+boundary17 is 17 records / 493 tokens / 204 T; store5 is 5 / 145 / 48 T.
+These measurements overlap other project work; they are bounded comparisons,
+not gameplay FPS or compounded historical speed ratios.
+
+Qualification under the adopted candidate: 21 arithmetic/cache/journal cases
+pass in 19.50 s; a separate forced downstream-recomputation/numeric-rewind
+comparison passes in 4.42 s. Three stock-HF/literal-token/every-replayed-token
+cases pass in 353.42 s. Six full-frame DMA/object cases retain all independent
+CPU/access/pixel hashes and counts in 99.91 s, including both DMA profiles and
+both bus profiles. Two start-of-M live-OAM fresh/restart cases also retain every
+independent boundary and pending disk replay in 33.27 s. The earlier DMA
+qualification on the baseline kernel is not counted as candidate evidence.

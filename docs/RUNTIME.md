@@ -184,6 +184,15 @@ average; other matrices retain the existing path. Signed zero/NaN payloads use
 bit comparisons, and invalid caches always recompute. No guest opcode or
 architectural state participates in this decision.
 
+The downstream MLP projection also reuses a valid cached result when neither
+of its two source projections has changed any row. Their exact SiLU/product
+input is then unchanged without another dense product/column scan. This uses
+existing generic projection metadata and adds no persistent numeric state.
+Invalidation/reset/restore clears validity, and a miss retains the original
+arithmetic. Profiling records the projection cache hit; skipped arithmetic
+contributes no projection time. See PERFORMANCE.md for same-input measurements
+and stock-HF/literal/replay qualification.
+
 
 ## Disconnected serial timing profiles
 

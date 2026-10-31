@@ -1971,3 +1971,24 @@ are functional timings during concurrent project work. Full-frame startup,
 DMA/PPU collision pixels, halted-DMA behavior and silicon sub-T edges remain
 outside this qualification. The commercial boot, full-turn and Kadabra-pair
 controllers continue their existing exact checked states; none is complete yet.
+
+
+The generic native MLP now reuses a valid downstream projection only when both
+source projections report zero changed rows. No persistent numeric state or
+guest CPU rule is added; misses and invalidation retain the original arithmetic.
+On the same 128-record busy prefix / 5,045 physical forwards, both process-CPU
+pairs improve: 6.351243→5.924410 s and 7.339454→5.704862 s. All numeric bits,
+tokens, positions and complete CPU/access/input/host/reference states agree.
+Both original full-memory boundary17/store5 programs also improve in each
+steady CPU pair, preserving their exact full states, hashes and counts across
+eight runs. PERFORMANCE.md separates compilation, emission, construction,
+reset/ROM, seed, warmup and inference; reset costs are mixed. No FPS extrapolation.
+
+Qualification: 21 arithmetic/cache/journal cases pass in 19.50 s; the forced
+downstream-recomputation/numeric-rewind comparison passes in 4.42 s. Three
+stock-HF/literal/every-replayed-token cases pass in 353.42 s. Six independent
+full-frame DMA/object cases pass in 99.91 s, with unchanged CPU/access/pixel
+hashes; two independent start-of-M live DMA progress/restart/disk cases pass
+in 33.27 s. Baseline runs are excluded from this candidate's qualification.
+The existing commercial jobs retain their loaded runtime until natural budget
+boundaries. Their controllers/profiles remain unchanged and gates remain open.

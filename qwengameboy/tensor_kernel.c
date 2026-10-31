@@ -357,12 +357,19 @@ int qgb_forward(Model *m,int token) {
         if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[5],y,NULL,scratch);mat(&la->maps[6],y,NULL,scratch);
         const float *projected_gate=la->maps[5].cached,*up=la->maps[6].cached;
-        for(int j=0;j<la->maps[7].nused;j++) {
-            int i=la->maps[7].used[j];
-            float value=projected_gate[i];
-            gate[i]=bf(bf(value==0.0f?value:silu(value))*up[i]);
+        if(la->maps[7].valid && !la->maps[5].changed_rows && !la->maps[6].changed_rows) {
+            /* Both exact source projections are unchanged. Their pointwise
+               product and the downstream projection therefore remain exact. */
+            la->maps[7].changed_rows=0;
+            if(profiling){la->maps[7].profile[0]++;la->maps[7].profile[1]++;}
+        } else {
+            for(int j=0;j<la->maps[7].nused;j++) {
+                int i=la->maps[7].used[j];
+                float value=projected_gate[i];
+                gate[i]=bf(bf(value==0.0f?value:silu(value))*up[i]);
+            }
+            mat(&la->maps[7],gate,NULL,scratch);
         }
-        mat(&la->maps[7],gate,NULL,scratch);
         norm_valid&=residual(x,&la->maps[7],h,&residual_safe);
     }
     norm(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid);

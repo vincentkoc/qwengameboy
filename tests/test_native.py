@@ -51,6 +51,47 @@ def test_pruned_convolution_restores_unprojected_history_including_signed_zero()
             assert np.array_equal(a["history"].view(np.uint32), b["history"].view(np.uint32))
 
 
+def test_mlp_cache_matches_forced_recomputation_across_tokens_and_numeric_rewind():
+    weights = emit(compile_spike())
+    reused, recomputed = NativeExecutor(weights), NativeExecutor(weights)
+    prompt = seed_tokens(HOME_BREW) + [STEP]
+    unchanged_sources = 0
+
+    def advance(token):
+        nonlocal unchanged_sources
+        # Invalidating only the downstream projection forces the original
+        # pointwise product and ordered COO sum, independent of reuse guards.
+        for layer in recomputed.c_layers:
+            layer.maps[7].valid = 0
+        assert reused.forward(token) == recomputed.forward(token)
+        assert np.array_equal(
+            reused.capture_numeric_state()["numeric_bits"],
+            recomputed.capture_numeric_state()["numeric_bits"],
+        )
+        for a, b in zip(reused.c_layers, recomputed.c_layers, strict=True):
+            unchanged_sources += not a.maps[5].changed_rows and not a.maps[6].changed_rows
+            for i in (5, 6, 7):
+                left, right = a.maps[i], b.maps[i]
+                assert np.array_equal(
+                    np.ctypeslib.as_array(left.cached, shape=(left.height,)).view(np.uint32),
+                    np.ctypeslib.as_array(right.cached, shape=(right.height,)).view(np.uint32),
+                )
+        assert reused.position == recomputed.position
+
+    for i in range(len(prompt) + 64):
+        advance(prompt[i] if i < len(prompt) else reused.next_token)
+        if i == len(prompt) + 8:
+            saved = reused.snapshot()
+    assert unchanged_sources > 0
+    # Later derived values must never survive a numeric rewind, even when the
+    # restored forward's source projections themselves have no changed rows.
+    for executor in (reused, recomputed):
+        executor.restore(saved)
+        executor.numeric_state_changed()
+    for _ in range(32):
+        advance(reused.next_token)
+
+
 def test_in_place_numeric_replay_invalidates_derived_caches_without_losing_profile():
     weights = emit(compile_spike())
     replay, rebuilt = NativeExecutor(weights), NativeExecutor(weights)
