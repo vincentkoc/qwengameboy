@@ -40,7 +40,7 @@ not a hardware-completeness or commercial-compatibility claim.
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
   mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
-  peripherals 9. Serial-idle
+  peripherals 10. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
@@ -1922,3 +1922,10 @@ Linked schedulers reject this profile before CPU/restore mutation. Cable
 write-edge integration and sub-T/collision timing remain open. The uninterrupted
 boot, full-turn controller and Kadabra pair continue their existing checked
 profiles; no commercial completion claim.
+
+
+The opt-in divider profile also preserves timer-before-serial ordering when a
+DIV reset triggers both edges. A final serial bit requests IF.3 immediately;
+the pending TIMA overflow reload requests IF.2 four T later, retaining both
+requests. Exact mid-reload replay and thirteen related host/serial cases pass
+(14 selected cases, 4.53 s). Default serial timing and active runs are unchanged.

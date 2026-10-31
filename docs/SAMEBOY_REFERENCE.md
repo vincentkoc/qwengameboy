@@ -150,3 +150,12 @@ in 1.90 s; eleven checked linked/controller/packed-history disk cases pass in
 mutation. Cable integration, SC/DIV write-induced cable edges, dual-master
 collisions and sub-T silicon timing remain unqualified. No linked clock or
 commercial run is migrated.
+
+
+A concurrent DIV reset now preserves the pinned core's timer-before-serial
+ordering. The regression starts with both timer and serial divider signals
+high, TIMA=FF and seven transmitted bits: TIMA clears first, then the last
+serial bit completes and requests IF.3. Four T later TMA reloads and IF.2 joins
+IF.3 without losing either request. Mid-reload snapshot replay agrees exactly.
+Fourteen selected host/serial regressions pass in 4.53 s. This ordering change
+affects only the opt-in divider profile.

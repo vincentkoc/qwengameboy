@@ -143,12 +143,12 @@ class Peripherals:
                 serial_fall = bool(self.divider & 128)
                 self.divider = 0
                 self.emit(address, 0, "timer")
-                if self.serial_timing == "divider" and serial_fall:
-                    self.serial_master_edge()
             else:
                 self.emit(address, value, "timer")
             if old and not self.timer_signal():
                 self.increment_timer()
+            if address == 0xFF04 and self.serial_timing == "divider" and serial_fall:
+                self.serial_master_edge()
         elif address == 0xFF05:
             if self.cycle >= self.reload_until:
                 self.reload_delay = 0

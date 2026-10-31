@@ -338,3 +338,25 @@ def test_divider_machine_rejects_prepared_or_ambiguous_entry_before_backend_setu
     for kwargs in ({"host_start": {}}, {"ram_image": bytes(65536)}, {"serial_timing": "unknown"}):
         with pytest.raises(ValueError, match="reset entry"):
             Machine(compiled, None, b"", timing="reads", **({"serial_timing": "divider"} | kwargs))
+
+
+def test_div_reset_orders_timer_before_serial_and_preserves_both_interrupts():
+    p = Peripherals(serial_timing="divider")
+    p.mirror[0xFF01], p.mirror[0xFF02] = 0xA5, 0xFF
+    p.mirror[0xFF05], p.mirror[0xFF06], p.mirror[0xFF07] = 255, 42, 7
+    p.divider, p.serial_master_clock, p.serial_bits = 384, True, 7
+    p.write(0xFF04, 0)
+    assert [(e.address, e.value, e.source) for e in p.events] == [
+        (0xFF05, 0, "timer"),
+        (0xFF01, 0x4B, "serial"),
+        (0xFF02, 0x7F, "serial"),
+        (0xFF0F, 8, "serial"),
+    ]
+    assert p.serial_bits == 0 and p.reload_delay == 4
+    saved = p.snapshot()
+    p.tick(4)
+    assert p.mirror[0xFF05] == 42 and p.mirror[0xFF0F] == 12
+    expected = p.snapshot()
+    p.restore(saved)
+    p.tick(4)
+    assert p.snapshot() == expected
