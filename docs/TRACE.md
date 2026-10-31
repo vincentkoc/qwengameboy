@@ -1,0 +1,34 @@
+# Execution boundaries and trace ABI v0
+
+Four components have separate labels: scalar `reference.CPU`, circuit IR evaluator,
+emitted Qwen3.5 model, and host peripherals. Neither compiler nor executor imports
+`reference`. The reference is an oracle, never a source of generated CPU results.
+
+An instruction commit records pre-fetch PC, opcode (null for interrupt/idle),
+T-cycles, post-state `(A,F,B,C,D,E,H,L,SP,PC,IME,EI-delay,halted,stopped,halt-bug)`,
+and ordered bus `(read|write,address,value)` operations. F's low nibble is zero.
+Undefined opcodes trap explicitly; production support must declare its subset.
+Reset begins at PC=0 with zero registers, no boot ROM; this is not DMG post-boot state.
+
+Circuit token families will encode seed address/value writes, step, computed
+register/memory writes and commit. Only the model predicts CPU results. Boot
+seeding is explicit and precedes free running. One commit closes an instruction;
+intermediate trace tokens are not independent instructions. Exact token IDs and
+supported states belong to each versioned compiler, not to an implicit decoder.
+
+Authoritative memory includes ROM, registers and mapper registers in recurrent
+state. ROM is seeded once, then immutable to guest writes. Bus mapping:
+0000–3fff fixed ROM, 4000–7fff banked ROM, 8000–9fff VRAM, a000–bfff
+cartridge RAM, c000–dfff WRAM, e000–fdff echo, fe00–fe9f OAM,
+fea0–feff open bus (ff), ff00–ff7f I/O, ff80–fffe HRAM, ffff IE.
+MBC3 supports power-of-two 2–128 bank ROMs, zero remapped to bank one before
+physical address masking, four enabled RAM banks, and open bus for unavailable
+RAM/RTC selections. RTC clock/latch behavior is unsupported.
+
+Host event ABI: timestamped inputs, deterministic ordering (CPU bus operation,
+then elapsed T-cycle peripheral events, then boundary interrupt sampling).
+Controller wake, I/O read answers, timer/PPU/DMA writes and interrupt injection
+must be explicit inputs. The initial reference samples lines at instruction
+boundaries; precise mid-instruction bus timing is a later fidelity gate.
+No idle skipping is implemented. A full snapshot needs all recurrent matrices,
+convolution buffers, trace phase, mapper and host peripheral clocks/state.
