@@ -28,6 +28,9 @@ def main():
     compile_parser.add_argument(
         "--timed-reads", action="store_true", help="emit scheduled data-read phases"
     )
+    compile_parser.add_argument(
+        "--timed-fetches", action="store_true", help="also emit opcode/operand fetch phases"
+    )
     run_parser = commands.add_parser("run", help="bounded execution; no ROM downloads")
     run_parser.add_argument("--checkpoint", type=Path, required=True)
     run_parser.add_argument("--rom", type=Path, required=True)
@@ -37,7 +40,7 @@ def main():
     args = parser.parse_args()
     start = time.perf_counter()
     if args.command == "compile":
-        if args.timed_reads and args.legacy_bus:
+        if (args.timed_reads or args.timed_fetches) and args.legacy_bus:
             parser.error("timed reads require compiled bus gates")
         if args.output.exists():
             parser.error("output already exists; choose another path")
@@ -47,7 +50,8 @@ def main():
             args.mapper,
             compact_address_gates=True,
             bus_control=not args.legacy_bus,
-            timed_reads=args.timed_reads,
+            timed_reads=args.timed_reads or args.timed_fetches,
+            timed_fetches=args.timed_fetches,
         )
         weights = emit(compiled)
         checkpoint.save(weights, args.output)

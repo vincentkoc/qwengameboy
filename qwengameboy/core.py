@@ -37,6 +37,8 @@ ROMBANK, RAMBANK, RAMENABLE = 30, 31, 32
 BUS = 33
 READ_TIME, READ2_TIME = 34, 35
 PREPARE, SAMPLE, SAMPLE2 = 5, 6, 7
+FETCH_STATE, FETCH_LENGTH = 36, 37
+BOUNDARY, FETCH_OPCODE, FETCH_OPERAND, FETCH_HIGH = 8, 9, 10, 11
 REGS = [B, C, D, E, H, L, None, A]
 FIELDS = [
     PCLO,
@@ -129,11 +131,14 @@ def compile_core(
     compact_address_gates=False,
     bus_control=False,
     timed_reads=False,
+    timed_fetches=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
     if timed_reads and not bus_control:
         raise ValueError("timed reads require compiled bus-control gates")
+    if timed_fetches and not timed_reads:
+        raise ValueError("timed fetches require compiled read phases")
     from . import rom as packed_rom
 
     tables = {}
@@ -143,7 +148,7 @@ def compile_core(
     const = g.const
     fam = {
         i: g.token_feature(f"family{i}", lambda t, i=i: int(t // 256 == i))
-        for i in range(36 if timed_reads else 34 if bus_control else 33)
+        for i in range(38 if timed_fetches else 36 if timed_reads else 34 if bus_control else 33)
     }
     step = g.token_feature("STEP", lambda t: int(t == STEP))
     commit = g.token_feature("COMMIT", lambda t: int(t == COMMIT))
@@ -329,10 +334,19 @@ def compile_core(
     imm, valid_imm = memory(fetch1, "fetch.imm")
     high, valid_high = memory(fetch2, "fetch.high")
     if timed_reads:
-        fetch = capture(op + imm + high + [valid_op, valid_imm, valid_high], PREPARE, "fetch.latch")
-        op, imm, high = fetch[:8], fetch[8:16], fetch[16:24]
-        valid_op, valid_imm, valid_high = fetch[24:]
-        boundary = capture(ie + irq, PREPARE, "boundary.irq")
+        if timed_fetches:
+            first = capture(op + [valid_op], FETCH_OPCODE, "fetch.op.latch")
+            second = capture(imm + [valid_imm], FETCH_OPERAND, "fetch.imm.latch")
+            third = capture(high + [valid_high], FETCH_HIGH, "fetch.high.latch")
+            op, imm, high = first[:8], second[:8], third[:8]
+            valid_op, valid_imm, valid_high = first[8], second[8], third[8]
+        else:
+            fetch = capture(
+                op + imm + high + [valid_op, valid_imm, valid_high], PREPARE, "fetch.latch"
+            )
+            op, imm, high = fetch[:8], fetch[8:16], fetch[16:24]
+            valid_op, valid_imm, valid_high = fetch[24:]
+        boundary = capture(ie + irq, BOUNDARY if timed_fetches else PREPARE, "boundary.irq")
         ie, irq = boundary[:8], boundary[8:]
     opcodes = {i: eq(op, i, f"op.{i:02x}") for i in range(256)}
     cb_ops = {i: eq(imm, i, f"cb.{i:02x}") for i in range(256)}
@@ -874,6 +888,10 @@ def compile_core(
             generated[r] = result
     length2 = sum((a for a, n in lengths if n >= 2), const(0)[0])
     length3 = sum((a for a, n in lengths if n >= 3), const(0)[0])
+    if timed_fetches:
+        # STOP advances PC over its padding without another M-cycle. Oscillator
+        # and STOP edge behavior remain separate hardware-qualification gates.
+        length2 -= opcodes[0x10]
     validity += [
         legal,
         valid1,
@@ -936,6 +954,18 @@ def compile_core(
             ([prepare], const(READ_TIME, family_bits) + first_time),
             ([fam[READ_TIME]], const(READ2_TIME, family_bits) + second_time),
         ]
+    if timed_fetches:
+        boundary_command = g.token_feature("BOUNDARY", lambda t: int(t == BOUNDARY))
+        fetch_command = g.token_feature("FETCH_OPCODE", lambda t: int(t == FETCH_OPCODE))
+        fetch_length = select_default(
+            [(opcodes[0x10], const(1))],
+            choose([(a, const(n)) for a, n in lengths], 8, "fetch.length"),
+            "fetch.bus.length",
+        )
+        cases += [
+            ([boundary_command], const(FETCH_STATE, family_bits) + [execute] + const(0, 7)),
+            ([fetch_command], const(FETCH_LENGTH, family_bits) + fetch_length),
+        ]
     for i, r in enumerate(FIELDS[:-1]):
         active = fam[r] + (fam[NOVAL] if r == MVAL else fam[NO2] if r == M2VAL else 0)
         nxt = FIELDS[i + 1]
@@ -961,7 +991,8 @@ def compile_core(
         code,
         state,
         latch,
-        vocab_size=(36 if timed_reads else 34 if bus_control else 33) * 256,
+        vocab_size=(38 if timed_fetches else 36 if timed_reads else 34 if bus_control else 33)
+        * 256,
         family_bits=family_bits,
         tables={
             "rom_heads": tables,
@@ -970,6 +1001,7 @@ def compile_core(
             "pages": pages,
             "bus_control": bus_control,
             "timed_reads": timed_reads,
+            "timed_fetches": timed_fetches,
         },
     )
 

@@ -47,11 +47,35 @@ Stock unmodified HF and the native executor produce identical phase/commit
 outputs when recurrent memory is explicitly changed between preparation and
 sampling; the scalar reference checks the resulting CPU state.
 
-This is a staged timing improvement, not a complete machine-cycle CPU. Opcode
-and operand fetches are still captured at the instruction boundary. Write
+This is a staged timing improvement, not a complete machine-cycle CPU. With data-read phases alone, opcode
+and operand fetches are captured at the instruction boundary; the optional
+fetch protocol below removes that limitation. Write
 permission is selected when the result record is computed, rather than at each
 later write's bus cycle. Peripheral event sampling uses the end of a machine
 cycle, not an independently qualified silicon T-phase. Read-timed link scheduling,
 STOP oscillator behavior, I/O read masks and interrupt edge races remain further
 gates. No idle skipping is implemented. Whole-machine snapshot schema 3 rejects
 older whole-machine snapshots rather than guessing missing timing state.
+
+## Optional opcode and operand fetch phases
+
+`timed_fetches=True` (CLI `compile --timed-fetches`) additionally requires/enables
+read phases. It retains the same `timing="reads"` host mode. At `BOUNDARY=8`,
+weights capture IRQ lines and generate `FETCH_STATE=36` (1: execute an instruction,
+0: interrupt or idle). For execution, the host advances to T=4 and sends
+`FETCH_OPCODE=9`. The model samples the opcode from recurrent memory with the
+current bus permissions and generates `FETCH_LENGTH=37` (1–3, zero for undefined
+opcodes). The host follows that generated length, sending `FETCH_OPERAND=10` at
+T=8 and `FETCH_HIGH=11` at T=12 when needed. It never decodes the opcode.
+PREPARE/SAMPLE then handle any data reads as above. STOP advances past its padding
+without a second fetch cycle; its oscillator and edge behavior remain unqualified.
+
+Targeted tests sample DIV changes independently at opcode, low-operand and
+high-operand fetches; finish DMA before a previously blocked ROM fetch; block a
+VRAM fetch after mode 3 begins; and retain boundary IRQ selection while an IRQ
+arrives during a fetch. The six cases passed in 6.27 s. All 512 base/CB decode
+cases and the stock HF late-memory-change test passed in 93.41 s together.
+Mid-record replay additionally retains both fetch and data latches and their
+already-advanced clock. These tests qualify their explicit cases, not all
+silicon bus edge races. Write permissions are still selected when the result
+record is computed and can become stale before its later write cycle.

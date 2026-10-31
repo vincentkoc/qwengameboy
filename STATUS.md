@@ -60,8 +60,8 @@ M3 now has progressive pixels, scroll/window/object timing stalls, line-153 LY
 behavior, compiled DMA/PPU bus restrictions and final-M-cycle write timing. The
 actual full-frame homebrew proof passes without idle skipping. An optional emitted read-phase protocol now samples data at its last read
 machine cycle, preserving boundary IRQ selection. All base/CB decode cases and
-a stock HF late-memory sample pass. Opcode/operand fetches remain at the
-boundary; write permissions remain selected when results are computed. A complete
+a stock HF late-memory sample pass. Optional emitted fetch phases now sample opcode/operand bytes at T=4/8/12;
+write permissions remain selected when results are computed. A complete
 fetch FIFO, OAM corruption and DMA collision pixels remain unqualified. Guest VRAM/OAM and
 CPU state remain recurrent; host mirrors serve disclosed rendering/DMA only.
 RTC, CGB and audio are unsupported. No idle skipping is implemented.
@@ -105,3 +105,16 @@ matches the independent oracle: 7 instructions, 203 tokens, trace hash in
 ABI smoke; frame duration, gameplay strategy and vision are not proved. An
 earlier malformed duration was rejected before input. Learned weights stay
 ignored locally; no network is used during the smoke.
+
+## Fetch-phase increment
+Optional compiled BOUNDARY/FETCH commands and generated FETCH_STATE/FETCH_LENGTH
+tokens now schedule opcode and operand sampling from recurrent memory at
+T=4/8/12. The host has no opcode decoder. Targeted timer-byte, DMA-completion,
+VRAM-blocking and mid-fetch IRQ cases pass (6 tests, 6.27 s). All base/CB decode
+cases and stock HF token fidelity pass for this protocol (93.41 s combined).
+The read-only phase profile remains available for exact earlier comparisons.
+Fetch/data latches and advanced clock are retained in mid-record snapshots.
+The next independent timing gate is selecting write permission at each write
+cycle; current permission can become stale between result computation and write.
+Mid-record fetch replay passed in 5.11 s; fresh-process full-memory fetch/read
+checkpoint compilation and CLI execution passed in 19.31 s.

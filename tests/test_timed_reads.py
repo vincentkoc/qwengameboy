@@ -102,7 +102,21 @@ def test_scheduled_reads_keep_exact_reference_commits(compiled):
     assert [t % 256 for _, t in m.phase_tokens if t // 256 == k.READ_TIME].count(12) == 1
 
 
-def static_record(executor):
+def static_record(executor, fetches=False):
+    if fetches:
+        executor.forward(k.BOUNDARY)
+        t = executor.next_token
+        assert t // 256 == k.FETCH_STATE
+        executor.forward(t)
+        if t % 256:
+            executor.forward(k.FETCH_OPCODE)
+            t = executor.next_token
+            assert t // 256 == k.FETCH_LENGTH
+            executor.forward(t)
+            if t % 256 >= 2:
+                executor.forward(k.FETCH_OPERAND)
+            if t % 256 >= 3:
+                executor.forward(k.FETCH_HIGH)
     executor.forward(k.PREPARE)
     times = []
     for family in (k.READ_TIME, k.READ2_TIME):
@@ -126,8 +140,11 @@ def static_record(executor):
     return record
 
 
-def test_all_base_cb_instructions_with_staged_read_latches(compiled):
+@pytest.mark.parametrize("fetches", [False, True])
+def test_all_base_cb_instructions_with_staged_read_latches(compiled, fetches):
     _c, w = compiled
+    if fetches:
+        w = emit(k.compile_core(bus_control=True, timed_reads=True, timed_fetches=True))
     executor = NativeExecutor(w)
     initial = {
         k.PCLO: 64,
@@ -149,20 +166,23 @@ def test_all_base_cb_instructions_with_staged_read_latches(compiled):
             executor.reset()
             for t in k.seed(program, initial, memory)[:-1]:
                 executor.forward(t)
-            record = static_record(executor)
+            record = static_record(executor, fetches)
             if not prefix and opcode in k.ILLEGAL:
                 assert record == [TRAP]
             else:
                 assert compare(record, oracle(program, initial, memory)) == 1
 
 
-def test_stock_hf_read_phase_tokens_and_late_memory_sample():
+@pytest.mark.parametrize("fetches", [False, True])
+def test_stock_hf_read_phase_tokens_and_late_memory_sample(fetches):
     import torch
 
     from qwengameboy.weights import emit as dense
 
     torch.set_num_threads(1)
-    c = k.compile_core(((0, "rom"), (0xC000, "ram")), bus_control=True, timed_reads=True)
+    c = k.compile_core(
+        ((0, "rom"), (0xC000, "ram")), bus_control=True, timed_reads=True, timed_fetches=fetches
+    )
     model, _ = dense(c)
     native = NativeExecutor(model)
     cache = None
@@ -182,6 +202,13 @@ def test_stock_hf_read_phase_tokens_and_late_memory_sample():
     program = bytes([0x7E, 0x76])
     initial = {k.H: 0xC0}
     feed(k.seed(program, initial, {0xC000: 1})[:-1])
+    if fetches:
+        feed([k.BOUNDARY])
+        assert native.next_token == k.token(k.FETCH_STATE, 1)
+        feed([native.next_token])
+        feed([k.FETCH_OPCODE])
+        assert native.next_token == k.token(k.FETCH_LENGTH, 1)
+        feed([native.next_token])
     feed([k.PREPARE])
     assert native.next_token == k.token(k.READ_TIME, 8)
     feed([native.next_token])

@@ -204,6 +204,9 @@ class Machine:
 
     def prepare_reads(self):
         """Read phases come from weights; the host has no opcode/address decoder."""
+        self.read_elapsed = 0
+        if self.compiled.tables.get("timed_fetches"):
+            self.prepare_fetches()
         self.inject([Event(self.host.cycle, -3, k.PREPARE, "compiled-read-phase")])
         times = []
         for family in (k.READ_TIME, k.READ2_TIME):
@@ -215,16 +218,39 @@ class Machine:
             self.backend.forward(output)
         if times[1] and (not times[0] or times[1] != times[0] + 4):
             raise RuntimeError("invalid compiled second read schedule")
-        self.read_elapsed = 0
         for when, command in zip(times, (k.SAMPLE, k.SAMPLE2)):
             if not when:
                 continue
-            self.inject(self.host.tick(when - self.read_elapsed))
-            self.read_elapsed = when
-            flags = self.host.bus_flags()
-            if flags != self.bus_control:
-                self.inject([Event(self.host.cycle, -1, flags, "bus-control")])
-            self.inject([Event(self.host.cycle, -3, command, "compiled-read-phase")])
+            self.read_phase(when, command)
+
+    def read_phase(self, when, command):
+        if when < self.read_elapsed:
+            raise RuntimeError("compiled read schedule moved backwards")
+        self.inject(self.host.tick(when - self.read_elapsed))
+        self.read_elapsed = when
+        flags = self.host.bus_flags()
+        if flags != self.bus_control:
+            self.inject([Event(self.host.cycle, -1, flags, "bus-control")])
+        self.inject([Event(self.host.cycle, -3, command, "compiled-read-phase")])
+
+    def phase_output(self, family, allowed):
+        output = self.backend.next_token
+        if output // 256 != family or output % 256 not in allowed:
+            raise RuntimeError("invalid compiled fetch schedule")
+        self.phase_tokens.append((self.host.cycle, output))
+        self.backend.forward(output)
+        return output % 256
+
+    def prepare_fetches(self):
+        self.inject([Event(self.host.cycle, -3, k.BOUNDARY, "compiled-read-phase")])
+        if not self.phase_output(k.FETCH_STATE, (0, 1)):
+            return
+        self.read_phase(4, k.FETCH_OPCODE)
+        length = self.phase_output(k.FETCH_LENGTH, range(4))
+        if length >= 2:
+            self.read_phase(8, k.FETCH_OPERAND)
+        if length >= 3:
+            self.read_phase(12, k.FETCH_HIGH)
 
     def flush_events(self):
         if self.pending_events is None:
