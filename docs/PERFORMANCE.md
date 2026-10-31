@@ -918,3 +918,46 @@ continue concurrently. These bounded measurements reject periodic reuse for
 this segment; no speedup or gameplay FPS follows. The live boot retains its
 preceding fixed-point policy. Private receipt SHA-256 is
 `ce5a7a4f72900ff8c34bb29b316ab25b72d5074496ca339a7e83173d368b21a1`.
+
+## Token-level numeric replay for asynchronous full-memory peers
+
+An opt-in `ForwardTape` records physical inference's literal numeric writes per
+input token. Two equal generated record periods only nominate a candidate. Its
+whole convolution/recurrent state and next token must close bit-exactly after
+another physically executed period. Only then may the tape replay. Each input
+must equal the recorded token; a mismatch immediately resumes physical tensor
+inference at the exact intermediate state. The ordinary scheduler still runs
+every bus phase, peripheral tick and independent CPU/access comparison.
+
+The frozen private paired cartridge wait starts at 6,496 checked records per
+peer. Both use the original end-of-M full-1-MiB ROM/all-ERAM checkpoint. Four
+alternating runs execute 64 combined warmup records, then the same 512 measured
+records / 19,028 logical forwards. After both intervals, every model bit, next
+token, position, host/controller/reference state, scheduler state and complete
+input/CPU/phase traces agree across all four runs.
+
+| Trial / policy | Setup s | Warmup s | Measured wall s | Process CPU s | Reused forwards |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 physical | 7.526784 | 3.436597 | 26.745157 | 25.832355 | 0 |
+| 0 tape | 5.282645 | 2.481561 | 5.030373 | 4.881887 | 17,464 |
+| 1 tape | 5.014000 | 2.721159 | 5.053228 | 4.894741 | 17,464 |
+| 1 physical | 5.924703 | 3.459707 | 27.076846 | 26.431441 | 0 |
+
+Shared file loading/hashing takes 3.848514 s outside those columns. Setup,
+warmup, verification and snapshot storage are outside measured execution.
+Concurrent project jobs remain active: these are bounded raw measurements,
+not an isolated machine comparison or a game FPS claim. Tape runs retain 1,564
+physical forwards in the measured interval. Each peer physically qualifies
+12 cycles, encounters 11 changed-input misses and makes 13 qualification
+attempts over warmup plus measurement. No cable edge occurs in this segment.
+
+Final CPU trace per peer:
+`d7bd3fc35fe93762f83d2060e3473e6c6a0a86c5bb3ed5d29821b203b06844c5`.
+Final phase prefix per peer:
+`668abc51e86a5ca2e370c98410e7aea6318086dd78fc73f725d739ea7dab98eb`.
+Frozen source SHA-256:
+`5aa121cdaed19d2e0d91b660aa0a403e863f84840fbe4f7736fccb882c13d740`.
+Private measured receipt SHA-256:
+`e6a917c8afeb8aca93884335602b4fa3fe589a004963a2f4cbb7e224d9d9e3da`.
+The receipt pins the exact runtime source hashes; source and commercial inputs
+remain outside Git. No commercial trade gate follows from this wait benchmark.

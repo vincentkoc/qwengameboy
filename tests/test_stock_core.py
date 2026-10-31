@@ -22,5 +22,19 @@ def test_expanded_core_stock_hf_matches_emitted_executor():
     assert compare(actual, oracle(program)) == 7
     executor = Executor(model)
     assert executor.run(core.seed(program), limit=300) == actual
-    assert NativeExecutor(model).run(core.seed(program), limit=300) == actual
+    native = NativeExecutor(model)
+    assert native.run(core.seed(program), limit=300) == actual
+    journaled = NativeExecutor(model)
+    for token in core.seed(program):
+        nxt, writes = journaled.capture_forward(token)
+        assert writes is not None
+    for token in actual:
+        assert nxt == token
+        if token not in (1, 2):
+            nxt, writes = journaled.capture_forward(token)
+            assert writes is not None
+    from qwengameboy.idle_cache import same_state
+
+    assert same_state(native.snapshot(), journaled)
+    assert native.position == journaled.position
     print({"stock_seconds": seconds, "instructions": 7, "tokens": len(actual)})

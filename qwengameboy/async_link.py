@@ -25,6 +25,7 @@ class PhasedLinkedMachines:
         self.machines = (left, right)
         self.link = Link(left.host, right.host)
         self.failed = False
+        self.forward_tapes = None
         self.states = [
             {
                 "stage": "boundary",
@@ -37,6 +38,26 @@ class PhasedLinkedMachines:
             }
             for m in self.machines
         ]
+
+    def enable_forward_tapes(self, **bounds):
+        """Opt in at a common complete boundary; tapes are never serialized."""
+        if (
+            self.failed
+            or self.forward_tapes is not None
+            or any(s["stage"] != "boundary" for s in self.states)
+        ):
+            raise ValueError("forward tapes require healthy complete boundaries")
+        from .forward_tape import ForwardTape
+
+        tapes = []
+        try:
+            for m in self.machines:
+                tapes.append(ForwardTape(m, **bounds))
+        except Exception:
+            for tape in tapes:
+                tape.detach()
+            raise
+        self.forward_tapes = tapes
 
     def command(self, i, command):
         m = self.machines[i]
@@ -75,6 +96,8 @@ class PhasedLinkedMachines:
         stage = state["stage"]
         now = m.host.cycle
         if stage == "boundary":
+            if self.forward_tapes is not None:
+                self.forward_tapes[i].begin_record()
             state["start"] = now
             m.read_elapsed = 0
             m.phase_writes, m.phase_attempts = [], []
@@ -148,6 +171,8 @@ class PhasedLinkedMachines:
             self.schedule(i, "end", cycles)
         elif stage == "end":
             m.flush_events()
+            if self.forward_tapes is not None:
+                self.forward_tapes[i].end_record()
             state["cursor"] = len(m.host.events)
             fields, control = state["result"]
             state["finished"] = bool(fields[k.STATUS] & 8)

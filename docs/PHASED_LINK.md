@@ -276,3 +276,32 @@ it cannot restart the initial gesture. A controller-bearing checkpoint rejects
 ordinary resume that would lose its plan. The controller supplies only joypad
 inputs and never reads game state or edits RAM. Bounded CPU prefixes alone establish
 neither a new commercial frame nor a trade outcome.
+
+## Opt-in literal forward tapes
+
+At complete shared boundaries, `link.enable_forward_tapes()` enables bounded
+numeric-cycle qualification independently for each native tensor CPU. It never
+skips a host phase or T-cycle. Repeated complete generated records nominate a
+period; they do not prove one. An additional physical period must return every
+history/recurrent bit and next token to its starting state. Captured per-token
+writes then reproduce exact intermediate numeric states, guarded by identical
+input tokens. A changed timer, joypad, serial or bus input cancels reuse before
+that token and resumes ordinary physical inference. Derived operator caches are
+invalidated before that inference.
+
+The tape handles no guest opcode and computes no register, address or ALU result.
+It applies opaque addresses and literal bit patterns recorded by the native
+arithmetic. Journal capacity, total write count and token count are bounded;
+overflow falls back to correct physical execution. Signed zero is preserved.
+Opaque journals are executor-owned, expire on rebind/reset/restore, and are never
+serialized. Generation, position, next-token and numeric-invalidation bindings
+prevent stale tape use. A restored scheduler starts new qualification at its
+next complete record, even if its snapshot retains an incomplete peer record.
+
+`memoized_forwards` counts individually replayed forwards. Whole-record reuse
+counters are unchanged, since a record can mix physical inference and replay.
+The default scheduler still uses physical inference. Qualification covers both
+sampling profiles, asymmetric partial records, disk restore, changed ordinary
+input, timer IRQ, actual cable IRQ and every intermediate numeric state. A small
+physical token sequence also matches unmodified stock HF. The bounded
+full-memory comparison and remaining performance limits are in PERFORMANCE.md.

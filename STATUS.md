@@ -1465,3 +1465,40 @@ complete state/traces: 128 measured records each, zero periodic reuse, and slowe
 periodic execution. Exact separated costs are in `docs/PERFORMANCE.md`; this
 candidate stays off for that segment. The paired compiled controller separately
 resumes its genuine held A input and saved deadline; no transfer is claimed.
+
+Token-level replay now removes a major paired waiting cost without replacing the
+CPU. An opt-in native journal records literal physical tensor writes; reuse
+requires a separately executed cycle to close every numeric bit and next token.
+Every token still passes through ordinary phase scheduling, host peripherals and
+the independent CPU/access checker. Changed inputs cancel replay before physical
+inference; journals are bounded, local to one executor generation and absent
+from saved checkpoints. The default remains physical inference.
+
+The frozen full-memory paired wait compares four alternating exact runs, each
+with 64 combined warmup records and 512 measured records / 19,028 forwards.
+Physical execution is 26.745157 / 27.076846 s; tape execution is 5.030373 /
+5.053228 s, with 17,464 reused forwards. All numeric bits, positions, controller,
+reference/host state and input/CPU/phase traces agree. Setup and loading are
+separated in PERFORMANCE.md. These concurrent-run measurements establish this
+bounded improvement; no game FPS or compiled trade completion is inferred.
+
+Qualification: native journal cases cover signed zero, dense updates, decay,
+capacity overflow and stale/cross-owner rejection. Stock-HF plus phase checks
+pass eight cases in 275.93 s. Sixteen tape cases pass across focused invocations
+(8 in 84.51 s; 7 including stock HF in 235.48 s; one per-token comparison in
+6.62 s). They include both sampling profiles, actual eight-edge cable exchange,
+timer/joypad wake, bounds fallback, a changing-counter rejection, every replayed
+intermediate numeric state, external numeric invalidation and partial disk
+restore. Existing commercial boot, battle and genuine Kadabra pair budgets
+continue under their already loaded qualified runtime; none is interrupted.
+
+Both DMA-to-full-frame cases pass with the journal-capable native kernel in
+141.01 s, including independent C/coordinate pixels and guest recurrent OAM
+readback. No PPU feature is added by the numeric replay change.
+
+Final native journal/arithmetic and checked-pair regressions pass nineteen cases
+in 22.74 s. A separate 512-record instrumented paired screen identifies
+1.287436 s in twenty derived-cache invalidations, versus 2.097048 s in 1,564
+physical forwards (4.057490 s total wall time). These nested diagnostic times
+are not a second throughput comparison. Reducing safe invalidation cost is the
+next performance gate; complete numeric comparisons remain mandatory.

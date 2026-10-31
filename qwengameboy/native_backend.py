@@ -3,6 +3,7 @@
 import ctypes as c
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -80,6 +81,24 @@ class Prefix(c.Structure):
     ]
 
 
+class Journal(c.Structure):
+    _fields_ = [
+        ("addresses", c.POINTER(c.c_size_t)),
+        ("values", c.POINTER(c.c_uint32)),
+        ("capacity", c.c_size_t),
+        ("count", c.c_size_t),
+        ("overflow", c.c_int),
+    ]
+
+
+@dataclass(frozen=True)
+class NumericWrites:
+    owner: object
+    generation: int
+    addresses: np.ndarray
+    values: np.ndarray
+
+
 class Model(c.Structure):
     _fields_ = [(n, c.c_int) for n in ("hidden", "nk", "nv", "layers", "vocab")] + [
         ("eps", c.c_float),
@@ -88,6 +107,7 @@ class Model(c.Structure):
         ("head", Matrix),
         ("layer", c.POINTER(Layer)),
         ("head_prefix", c.POINTER(Prefix)),
+        ("journal", c.POINTER(Journal)),
     ]
 
 
@@ -119,6 +139,11 @@ def library():
         _library = c.CDLL(str(target))
         _library.qgb_forward.argtypes = [c.POINTER(Model), c.c_int]
         _library.qgb_forward.restype = c.c_int
+        _library.qgb_apply_writes.argtypes = [
+            c.POINTER(c.c_size_t),
+            c.POINTER(c.c_uint32),
+            c.c_size_t,
+        ]
         _library.qgb_numeric_state.argtypes = [c.POINTER(Model), c.c_void_p, c.c_size_t, c.c_int]
         _library.qgb_numeric_state.restype = c.c_int
     return _library
@@ -234,6 +259,9 @@ class NativeExecutor(Executor):
         self.bind()
 
     def bind(self):
+        self.binding_generation = getattr(self, "binding_generation", 0) + 1
+        self.journal_buffer = None
+        self.numeric_epoch = getattr(self, "numeric_epoch", 0) + 1
         self.c_layers = (Layer * len(self.layers))()
         self.references = []
         self.convolutions = []
@@ -307,7 +335,63 @@ class NativeExecutor(Executor):
             head,
             self.c_layers,
             c.pointer(self.head_prefix) if self.head_prefix.count * 4 < head.n * 3 else None,
+            None,
         )
+
+    def capture_forward(self, token, *, capacity=65536):
+        """Run physical inference and capture opaque literal numeric writes.
+
+        Overflow discards the journal without changing inference. This records
+        no CPU operation and is not a proof that replay is eligible.
+        """
+        if type(capacity) is not int or not 1 <= capacity <= 1000000:
+            raise ValueError("journal capacity must be 1..1000000")
+        if self.model.journal:
+            raise RuntimeError("native write journal is already active")
+        if self.journal_buffer is None or self.journal_buffer[2].capacity != capacity:
+            addresses = np.empty(capacity, np.uintp)
+            values = np.empty(capacity, np.uint32)
+            journal = Journal(
+                addresses.ctypes.data_as(c.POINTER(c.c_size_t)),
+                values.ctypes.data_as(c.POINTER(c.c_uint32)),
+                capacity,
+                0,
+                0,
+            )
+            self.journal_buffer = addresses, values, journal
+        addresses, values, journal = self.journal_buffer
+        journal.count = journal.overflow = 0
+        self.model.journal = c.pointer(journal)
+        try:
+            result = NativeExecutor.forward(self, token)
+        finally:
+            self.model.journal = None
+        if journal.overflow:
+            return result, None
+        addresses, values = addresses[: journal.count].copy(), values[: journal.count].copy()
+        addresses.flags.writeable = values.flags.writeable = False
+        return result, NumericWrites(self, self.binding_generation, addresses, values)
+
+    def replay_numeric_writes(self, writes):
+        """Apply captured bits only; caller must prove deterministic replay.
+
+        Literal token/position accounting belongs to that caller. Opaque memory
+        addresses are never serialized and expire when executor state rebinds.
+        """
+        if (
+            not isinstance(writes, NumericWrites)
+            or writes.owner is not self
+            or writes.generation != self.binding_generation
+        ):
+            raise ValueError("numeric write journal owner/generation mismatch")
+        if self.model.journal:
+            raise RuntimeError("cannot replay during physical journal capture")
+        self.lib.qgb_apply_writes(
+            writes.addresses.ctypes.data_as(c.POINTER(c.c_size_t)),
+            writes.values.ctypes.data_as(c.POINTER(c.c_uint32)),
+            len(writes.values),
+        )
+        self.numeric_state_changed()
 
     def reset(self):
         super().reset()
@@ -347,6 +431,7 @@ class NativeExecutor(Executor):
 
     def numeric_state_changed(self):
         """In-place numeric replay invalidates derived operator caches lazily."""
+        self.numeric_epoch += 1
         self.state_dirty = True
 
     def invalidate_state_caches(self):

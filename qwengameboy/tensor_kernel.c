@@ -12,6 +12,26 @@ typedef struct {
     int32_t *row_ptr,*row_order,*col_ptr,*col_order;uint8_t *dirty;
     int32_t *dirty_rows;int valid,changed_rows;
 } Matrix;
+typedef struct {
+    uintptr_t *addresses;uint32_t *values;size_t capacity,count;int overflow;
+} Journal;
+static void journal_bits(Journal *j,float *target,uint32_t value) {
+    uint32_t old;memcpy(&old,target,4);
+    if(old!=value) {
+        if(j->count<j->capacity) {
+            j->addresses[j->count]=(uintptr_t)target;j->values[j->count++]=value;
+        } else j->overflow=1;
+    }
+    memcpy(target,&value,4);
+}
+static void journal_float(Journal *j,float *target,float value) {
+    uint32_t bits;memcpy(&bits,&value,4);journal_bits(j,target,bits);
+}
+/* Opaque addresses originate only in this executor's physical write journal.
+   The Python owner/generation guard rejects cross-instance or stale replay. */
+void qgb_apply_writes(const uintptr_t *addresses,const uint32_t *values,size_t count) {
+    for(size_t i=0;i<count;i++)memcpy((void *)addresses[i],&values[i],4);
+}
 typedef struct {int valid,kn,qn,row;} Support;
 static void key_support(Support *s,const float *keys,const float *query) {
     if(s->valid)return;
@@ -52,6 +72,7 @@ typedef struct {
     Matrix head;
     Layer *layer;
     Prefix *head_prefix;
+    Journal *journal;
 } Model;
 
 static int profiling;
@@ -244,7 +265,12 @@ int qgb_forward(Model *m,int token) {
             if(la->finite_conv && la->kernel==4 && bits==0 && !memcmp(hist,zero4,sizeof(zero4))) {
                 qkv[i]=0;la->conv_cached[i]=0;la->conv_valid[i]=1;la->conv_marked[i]=0;continue;
             }
-            memmove(hist,hist+1,(la->kernel-1)*sizeof(float));hist[la->kernel-1]=input;
+            if(m->journal) {
+                for(int j=0;j<la->kernel-1;j++) {
+                    uint32_t bits;memcpy(&bits,hist+j+1,4);journal_bits(m->journal,hist+j,bits);
+                }
+                uint32_t bits;memcpy(&bits,&input,4);journal_bits(m->journal,hist+la->kernel-1,bits);
+            } else {memmove(hist,hist+1,(la->kernel-1)*sizeof(float));hist[la->kernel-1]=input;}
             float v=0;for(int j=0;j<la->kernel;j++)v+=hist[j]*la->conv[i*la->kernel+j];
             v=bf(v);qkv[i]=v==0.0f?v:bf(silu(v));
             la->conv_cached[i]=qkv[i];la->conv_valid[i]=1;
@@ -267,7 +293,10 @@ int qgb_forward(Model *m,int token) {
             float *values=qkv+2*nk*128+v*128,*state=la->recurrent[v];
             float a=aa[v]+la->dt[v];
             float decay=delta_decay(la->decay_cache?&la->decay_cache[v]:NULL,a,la->a_log[v]);
-            if(decay!=1.0f)for(int i=0;i<16384;i++)state[i]*=decay;
+            if(decay!=1.0f) {
+                if(m->journal)for(int i=0;i<16384;i++)journal_float(m->journal,state+i,state[i]*decay);
+                else for(int i=0;i<16384;i++)state[i]*=decay;
+            }
             Support local={0},*support=la->support?&la->support[kh]:&local;
             key_support(support,keys,query);
             int kn=support->kn,qn=support->qn,row=support->row;
@@ -276,12 +305,18 @@ int qgb_forward(Model *m,int token) {
                 float inv=1.0f/sqrtf(sum(tmp,128)+1e-6f);
                 for(int j=0;j<128;j++)k[j]=keys[j]*inv;
                 if(kn==1 && k[row]==1.0f) {
-                    for(int j=0;j<128;j++)state[row*128+j]+=(values[j]-state[row*128+j])*beta[v];
+                    if(m->journal)for(int j=0;j<128;j++) {
+                        float *target=state+row*128+j;
+                        journal_float(m->journal,target,*target+(values[j]-*target)*beta[v]);
+                    } else for(int j=0;j<128;j++)state[row*128+j]+=(values[j]-state[row*128+j])*beta[v];
                 } else {
                     float diff[128]={0};
                     for(int i=0;i<128;i++)for(int j=0;j<128;j++)diff[j]+=state[i*128+j]*k[i];
                     for(int j=0;j<128;j++)diff[j]=(values[j]-diff[j])*beta[v];
-                    for(int i=0;i<128;i++)for(int j=0;j<128;j++)state[i*128+j]+=k[i]*diff[j];
+                    if(m->journal)for(int i=0;i<128;i++)for(int j=0;j<128;j++) {
+                        float *target=state+i*128+j;
+                        journal_float(m->journal,target,*target+k[i]*diff[j]);
+                    } else for(int i=0;i<128;i++)for(int j=0;j<128;j++)state[i*128+j]+=k[i]*diff[j];
                 }
             }
             if(!qn)continue;
