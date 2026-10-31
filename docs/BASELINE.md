@@ -33,3 +33,21 @@ DeltaNet operations. This is a single bounded measurement, not a hardware
 benchmark suite. Concurrent local work and startup affect timing. No FPS or
 commercial-game performance is inferred. Checkpoint scratch is deleted after
 the fidelity test; generated weights are never committed.
+
+## Sparse emitted-tensor backend
+
+A later original generic NumPy executor runs the same emitted bf16 coefficients
+with float64 sparse dot accumulation and fp32/bf16 activation boundaries. It
+keeps Gated DeltaNet recurrence and convolution history, skips exact-zero
+matrices/heads, and contains no guest opcode dispatch. On the identical
+21-instruction trace it measured 0.8982 s including seed tokens (one bounded run).
+The full generated trace hash matches the stock HF baseline above. This is a
+separate backend measurement, not stock HF throughput. Sparse parameter emission
+uses the same emitter with a coordinate factory: 125,701 nonzero parameters,
+22,295,204 bytes of coordinate/embedding payload (excluding Python object
+and executor overhead). Generated sparse coefficients are bf16-checked.
+
+A mid-record snapshot test restores all recurrent matrices, convolution windows,
+position, pending next token and model fingerprint, then reproduces 80 further
+tokens exactly. Host peripheral state has a separate snapshot. A CPU-only
+snapshot does not constitute a full Game Boy checkpoint.

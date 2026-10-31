@@ -210,7 +210,7 @@ def clearable_dims(g: Graph, traces: list[list[int]]) -> set[int]:
 
 def emit_layers(g: Graph, lay: Layout, tc: dict, first: int, prefix: str,
                 alloc: Alloc | None = None, keep: set[int] | None = None,
-                chip: Expr | None = None) -> dict:
+                chip: Expr | None = None, zeros=torch.zeros) -> dict:
     """Weights of the chip layers, named ``{prefix}layers.{first + i}.*``.
 
     With ``keep``, the MLP sublayer of the nodes named ``exit.*`` also clears every chip dim
@@ -237,15 +237,15 @@ def emit_layers(g: Graph, lay: Layout, tc: dict, first: int, prefix: str,
     one = Expr({ONE: 1})
     for L in range(g.n_layers()):
         p = f"{prefix}layers.{first + L}."
-        qkv = torch.zeros(2 * nk * HD + nv * HD, h, dtype=f32)
-        convw = torch.zeros(2 * nk * HD + nv * HD, 1, tc["linear_conv_kernel_dim"], dtype=f32)
-        zw = torch.zeros(nv * HD, h, dtype=f32)
-        bw = torch.zeros(nv, h, dtype=f32)
-        aw = torch.zeros(nv, h, dtype=f32)
-        ow = torch.zeros(h, nv * HD, dtype=f32)
-        gate = torch.zeros(inter, h, dtype=f32)
-        up = torch.zeros(inter, h, dtype=f32)
-        down = torch.zeros(h, inter, dtype=f32)
+        qkv = zeros(2 * nk * HD + nv * HD, h, dtype=f32)
+        convw = zeros(2 * nk * HD + nv * HD, 1, tc["linear_conv_kernel_dim"], dtype=f32)
+        zw = zeros(nv * HD, h, dtype=f32)
+        bw = zeros(nv, h, dtype=f32)
+        aw = zeros(nv, h, dtype=f32)
+        ow = zeros(h, nv * HD, dtype=f32)
+        gate = zeros(inter, h, dtype=f32)
+        up = zeros(inter, h, dtype=f32)
+        down = zeros(h, inter, dtype=f32)
         heads = [n for n in g.nodes if isinstance(n, Head) and n.level == 2 * L + 1]
         for j, n in enumerate(heads):
             vhs = n.vheads()
@@ -299,15 +299,15 @@ def emit_layers(g: Graph, lay: Layout, tc: dict, first: int, prefix: str,
                 up[u, lay.off + i] = (lay.ballast / K) / (lay.ballast * lay.scale)
                 down[lay.off + i, u] = -1.0
         layer = {
-            "input_layernorm.weight": torch.zeros(h, dtype=f32),
-            "post_attention_layernorm.weight": torch.zeros(h, dtype=f32),
+            "input_layernorm.weight": zeros(h, dtype=f32),
+            "post_attention_layernorm.weight": zeros(h, dtype=f32),
             "linear_attn.in_proj_qkv.weight": qkv,
             "linear_attn.in_proj_z.weight": zw,
             "linear_attn.in_proj_a.weight": aw,
             "linear_attn.in_proj_b.weight": bw,
             "linear_attn.conv1d.weight": convw,
             "linear_attn.dt_bias": torch.full((nv,), -110.0, dtype=f32),
-            "linear_attn.A_log": torch.zeros(nv, dtype=f32),
+            "linear_attn.A_log": zeros(nv, dtype=f32),
             "linear_attn.norm.weight": torch.ones(HD, dtype=f32),
             "linear_attn.out_proj.weight": ow,
             "mlp.gate_proj.weight": gate,
@@ -315,7 +315,7 @@ def emit_layers(g: Graph, lay: Layout, tc: dict, first: int, prefix: str,
             "mlp.down_proj.weight": down,
         }
         for k, t in layer.items():
-            check_bf16(p + k, t)
+            check_bf16(p + k, torch.tensor(t.coefficient_values()) if hasattr(t, "coefficient_values") else t)
             out[p + k] = t
     return out
 

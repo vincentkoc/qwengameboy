@@ -2,7 +2,6 @@
 
 import torch
 
-from .circuit import VOCAB, decode_code
 from .vendor.q35.emit import allocate, check_bf16, embedding_rows, emit_layers
 from .vendor.q35.tiny import BASE, pick_layout
 
@@ -11,6 +10,13 @@ def emit(compiled):
     from transformers import Qwen3_5ForCausalLM, Qwen3_5TextConfig
 
     g = compiled.graph
+    vocab = compiled.vocab_size
+
+    def decode_code(t):
+        return [(t // 256 >> i) & 1 for i in range(compiled.family_bits)] + [
+            (t >> i) & 1 for i in range(8)
+        ]
+
     keep = {next(iter(e.terms)) for e in compiled.code}
     alloc = allocate(g, None, keep, g.target.intermediate)
     lay = pick_layout(alloc.n_slots + 1)
@@ -19,7 +25,7 @@ def emit(compiled):
     config = dict(
         BASE,
         hidden_size=lay.hidden,
-        vocab_size=VOCAB,
+        vocab_size=vocab,
         num_hidden_layers=n + 1,
         intermediate_size=g.target.intermediate,
         linear_num_key_heads=g.target.key_heads,
@@ -28,13 +34,13 @@ def emit(compiled):
         tie_word_embeddings=False,
     )
     sd = emit_layers(g, lay, config, 0, "model.", alloc)
-    sd["model.embed_tokens.weight"] = embedding_rows(g, lay, list(range(VOCAB)), lay.hidden)
+    sd["model.embed_tokens.weight"] = embedding_rows(g, lay, list(range(vocab)), lay.hidden)
     norm = torch.full((lay.hidden,), -1.0)
-    head = torch.zeros(VOCAB, lay.hidden)
+    head = torch.zeros(vocab, lay.hidden)
     for i, e in enumerate(compiled.code):
         d = next(iter(e.terms))
         norm[lay.dim(d)] = 1 / lay.scale
-        head[:, lay.dim(d)] = torch.tensor([2 * decode_code(t)[i] - 1 for t in range(VOCAB)])
+        head[:, lay.dim(d)] = torch.tensor([2 * decode_code(t)[i] - 1 for t in range(vocab)])
     sd["model.norm.weight"], sd["lm_head.weight"] = norm, head
     for name, t in sd.items():
         check_bf16(name, t)

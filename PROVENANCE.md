@@ -21,3 +21,9 @@ Other research starting points, no copied code:
 `dbreunig/nesformer` `26b1b053f826154498926892815574580dc45c24`;
 Peanut-GB and pret/pokered remain potential independent validation sources.
 No commercial ROMs/assets or machine-local receipts are distributed.
+
+Local changes to the generic emitter: an optional zero-tensor factory supports
+sparse coordinate emission; its bf16 check inspects explicit coefficients.
+The ordinary dense factory remains the default. The NumPy emitted-tensor
+executor and host peripherals are original implementations; neither embeds an
+upstream CPU. Sparse coordinate checkpoints are distinct from stock HF files.

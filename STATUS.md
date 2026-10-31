@@ -26,3 +26,15 @@ Pokémon, evolution/trade, or pretrained-language integration claims.
 No owner ROM/save supplied in this project; commercial validation awaits data,
 while independent CPU/compiler work continues. No generated checkpoints,
 commercial assets, credentials or local receipts are committed.
+
+## Further implementation in progress
+- Generic NumPy emitted-tensor backend and sparse coefficient emitter reproduce
+  the entire stock M2 trace, with a measured 0.8982-second bounded run. Mid-record
+  recurrent/convolution/phase snapshot replay passes; see baseline report.
+- Five deterministic host-peripheral tests pass: falling-edge timer/reload and
+  DIV glitch, DMA transfer/resume, original background frame formula, 4096-T-cycle
+  two-instance serial byte exchange, joypad falling-edge interrupt.
+- These peripherals are not yet an integrated Game Boy. Renderer uses fixed
+  PPU mode durations and a frame-end VRAM mirror, not a pixel FIFO; DMA CPU bus
+  restrictions and exact intra-instruction I/O timing remain unqualified.
+- Expanded base/CB emitted CPU validation is active; no complete-ISA claim yet.

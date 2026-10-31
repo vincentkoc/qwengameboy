@@ -69,6 +69,8 @@ class Compiled:
     code: list
     state: dict
     latch: list
+    vocab_size: int = VOCAB
+    family_bits: int = 4
 
 
 def compile_spike():
