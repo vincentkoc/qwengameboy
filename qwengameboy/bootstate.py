@@ -63,7 +63,9 @@ def restore_validated(machine, data, path):
         or document["bus"]["clock"] != document["machine"]["host"]["state"]["cycle"]
     ):
         raise ValueError("private validation snapshot provenance/boundary mismatch")
-    bus = PhaseBus(data, "mbc3", dmg_io=True)
+    bus = PhaseBus(
+        data, "mbc3", dmg_io=True, bus_start=machine.compiled.tables.get("bus_start", False)
+    )
     for name in BUS_FIELDS:
         setattr(bus, name, document["bus"][name])
     reference = CPU(bus=bus, **document["cpu"])

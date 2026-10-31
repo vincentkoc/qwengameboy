@@ -136,6 +136,7 @@ def compile_core(
     timed_fetches=False,
     timed_writes=False,
     dmg_io=False,
+    bus_start=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
@@ -145,6 +146,8 @@ def compile_core(
         raise ValueError("timed fetches require compiled read phases")
     if timed_writes and not timed_fetches:
         raise ValueError("timed writes require compiled fetch phases")
+    if bus_start and not timed_writes:
+        raise ValueError("start-of-M bus sampling requires compiled write phases")
     from . import rom as packed_rom
 
     tables = {}
@@ -1029,6 +1032,9 @@ def compile_core(
     if timed_reads:
         first_time = choose(read_times, 8, "read.time")
         second_time = increment(first_time, 4, "read2.time")
+        if bus_start:
+            first_time = increment(first_time, 252, "read.start")
+            second_time = increment(second_time, 252, "read2.start")
         first_time = choose(
             [(g.and_([execute, read_enable], "read.active"), first_time)], 8, "read.when"
         )
@@ -1059,6 +1065,13 @@ def compile_core(
             8,
             "write.second.when",
         )
+        if bus_start:
+            first_when = choose(
+                [(w1, increment(first_when, 252, "write.first.start"))], 8, "write.first.edge"
+            )
+            second_when = choose(
+                [(w2, increment(second_when, 252, "write.second.start"))], 8, "write.second.edge"
+            )
         cases += [
             ([fam[READ2_TIME]], const(WRITE_TIME, family_bits) + first_when),
             ([fam[WRITE_TIME]], const(WRITE2_TIME, family_bits) + second_when),
@@ -1128,6 +1141,7 @@ def compile_core(
             "timed_fetches": timed_fetches,
             "timed_writes": timed_writes,
             "dmg_io": dmg_io,
+            "bus_start": bus_start,
         },
     )
 

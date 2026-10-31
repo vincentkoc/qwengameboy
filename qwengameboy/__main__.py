@@ -37,6 +37,11 @@ def main():
     compile_parser.add_argument(
         "--dmg-io", action="store_true", help="emit DMG unused I/O read masks and open bus"
     )
+    compile_parser.add_argument(
+        "--bus-start",
+        action="store_true",
+        help="sample at M-cycle beginnings; implies all compiled bus phases",
+    )
     run_parser = commands.add_parser("run", help="bounded execution; no ROM downloads")
     run_parser.add_argument("--checkpoint", type=Path, required=True)
     run_parser.add_argument("--rom", type=Path, required=True)
@@ -46,7 +51,9 @@ def main():
     args = parser.parse_args()
     start = time.perf_counter()
     if args.command == "compile":
-        if (args.timed_reads or args.timed_fetches or args.timed_writes) and args.legacy_bus:
+        if (
+            args.timed_reads or args.timed_fetches or args.timed_writes or args.bus_start
+        ) and args.legacy_bus:
             parser.error("timed reads require compiled bus gates")
         if args.output.exists():
             parser.error("output already exists; choose another path")
@@ -56,15 +63,20 @@ def main():
             args.mapper,
             compact_address_gates=True,
             bus_control=not args.legacy_bus,
-            timed_reads=args.timed_reads or args.timed_fetches or args.timed_writes,
-            timed_fetches=args.timed_fetches or args.timed_writes,
-            timed_writes=args.timed_writes,
+            timed_reads=args.timed_reads
+            or args.timed_fetches
+            or args.timed_writes
+            or args.bus_start,
+            timed_fetches=args.timed_fetches or args.timed_writes or args.bus_start,
+            timed_writes=args.timed_writes or args.bus_start,
             dmg_io=args.dmg_io,
+            bus_start=args.bus_start,
         )
         weights = emit(compiled)
         checkpoint.save(weights, args.output)
         report = {
             "backend": "sparse emitted tensors",
+            "bus_sampling": "start-of-M" if args.bus_start else "end-of-M",
             "graph": compiled.graph.stats(),
             **weights.capacity(),
             "checkpoint_bytes": args.output.stat().st_size,

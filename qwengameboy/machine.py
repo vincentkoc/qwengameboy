@@ -297,9 +297,10 @@ class Machine:
             self.prepare_fetches()
         self.inject([Event(self.host.cycle, -3, k.PREPARE, "compiled-read-phase")])
         times = []
+        read_times = (0, 4, 8, 12, 16) if self.compiled.tables.get("bus_start") else (0, 8, 12, 16)
         for family in (k.READ_TIME, k.READ2_TIME):
             output = self.backend.next_token
-            if output // 256 != family or output % 256 not in (0, 8, 12, 16):
+            if output // 256 != family or output % 256 not in read_times:
                 raise RuntimeError("invalid compiled read schedule")
             self.phase_tokens.append((self.host.cycle, output))
             times.append(output % 256)
@@ -308,8 +309,11 @@ class Machine:
             raise RuntimeError("invalid compiled second read schedule")
         writes = []
         if self.compiled.tables.get("timed_writes"):
+            write_times = (0, 8, 12, 16, 20, 24)
+            if self.compiled.tables.get("bus_start"):
+                write_times = (0, 4, 8, 12, 16, 20, 24)
             for family in (k.WRITE_TIME, k.WRITE2_TIME):
-                writes.append(self.phase_output(family, (0, 8, 12, 16, 20, 24)))
+                writes.append(self.phase_output(family, write_times))
             ack = self.backend.next_token
             if ack // 256 not in (k.PHASE_ACK, k.NO_ACK):
                 raise RuntimeError("invalid compiled early IRQ acknowledge")
@@ -368,12 +372,13 @@ class Machine:
         self.inject([Event(self.host.cycle, -3, k.BOUNDARY, "compiled-read-phase")])
         if not self.phase_output(k.FETCH_STATE, (0, 1)):
             return
-        self.read_phase(4, k.FETCH_OPCODE)
+        edge = 0 if self.compiled.tables.get("bus_start") else 4
+        self.read_phase(edge, k.FETCH_OPCODE)
         length = self.phase_output(k.FETCH_LENGTH, range(4))
         if length >= 2:
-            self.read_phase(8, k.FETCH_OPERAND)
+            self.read_phase(edge + 4, k.FETCH_OPERAND)
         if length >= 3:
-            self.read_phase(12, k.FETCH_HIGH)
+            self.read_phase(edge + 8, k.FETCH_HIGH)
 
     def flush_events(self):
         if self.pending_events is None:

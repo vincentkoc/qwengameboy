@@ -9,10 +9,10 @@ from qwengameboy.phase_reference import PhaseBus
 from qwengameboy.sparse_weights import emit
 
 
-def timed_oracle(program, initial=None, memory=None):
+def timed_oracle(program, initial=None, memory=None, bus_start=False):
     reference = oracle(program, initial, memory, dmg_io=True)
     original = reference.bus
-    bus = PhaseBus(original.rom, original.mapper, dmg_io=True)
+    bus = PhaseBus(original.rom, original.mapper, dmg_io=True, bus_start=bus_start)
     bus.__dict__.update(original.__dict__)
     reference.bus = bus
     return reference
@@ -26,9 +26,15 @@ def check(machine, reference):
     reference.bus.finish(fields[k.CYCLES])
 
 
-def test_independent_bus_clock_matches_all_documented_base_cb_paths():
+@pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
+def test_independent_bus_clock_matches_all_documented_base_cb_paths(bus_start):
     c = k.compile_core(
-        bus_control=True, timed_reads=True, timed_fetches=True, timed_writes=True, dmg_io=True
+        bus_control=True,
+        timed_reads=True,
+        timed_fetches=True,
+        timed_writes=True,
+        dmg_io=True,
+        bus_start=bus_start,
     )
     w = emit(c)
     executor = NativeExecutor(w)
@@ -57,16 +63,18 @@ def test_independent_bus_clock_matches_all_documented_base_cb_paths():
                 continue
             program = bytes(64) + bytes([0xCB, opcode] if cb else [opcode, 0x10, 0])
             m = Machine(c, w, program, initial, memory, backend=backend, timing="reads")
-            reference = timed_oracle(program, initial, memory)
+            reference = timed_oracle(program, initial, memory, bus_start)
             for event, _ in m.input_trace:
                 if event.address >= 0:
                     reference.bus.ram[event.address] = event.value
             check(m, reference)
 
 
-def test_phase_checker_rejects_missing_write_phase():
-    reference = timed_oracle(bytes([0x77]), {k.H: 0xC0})
-    reference.bus.begin([(Event(4, -3, k.FETCH_OPCODE, "compiled-read-phase"), ())], 0)
+@pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
+def test_phase_checker_rejects_missing_write_phase(bus_start):
+    reference = timed_oracle(bytes([0x77]), {k.H: 0xC0}, bus_start=bus_start)
+    edge = 0 if bus_start else 4
+    reference.bus.begin([(Event(edge, -3, k.FETCH_OPCODE, "compiled-read-phase"), ())], 0)
     with pytest.raises(AssertionError, match="no matching generated phase"):
         reference.step()
 
@@ -79,8 +87,9 @@ def test_internal_irq_ack_ignores_external_dma_bus_denial():
     assert reference.pc == 0x50 and event.cycles == 20
 
 
-def test_phase_checker_rejects_read_time_even_when_value_is_unchanged():
-    reference = timed_oracle(bytes([0]))
+@pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
+def test_phase_checker_rejects_read_time_even_when_value_is_unchanged(bus_start):
+    reference = timed_oracle(bytes([0]), bus_start=bus_start)
     reference.bus.begin([(Event(8, -3, k.FETCH_OPCODE, "compiled-read-phase"), ())], 0)
     with pytest.raises(AssertionError, match="read phase differs"):
         reference.step()

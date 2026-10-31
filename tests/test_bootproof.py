@@ -98,7 +98,8 @@ def test_pinned_c_checker_samples_ly_before_instruction_clock_advance():
         probe.close()
 
 
-def test_private_checked_snapshot_resumes_model_and_independent_reference(tmp_path):
+@pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
+def test_private_checked_snapshot_resumes_model_and_independent_reference(tmp_path, bus_start):
     import numpy as np
 
     from qwengameboy import core as k
@@ -119,6 +120,7 @@ def test_private_checked_snapshot_resumes_model_and_independent_reference(tmp_pa
         timed_fetches=True,
         timed_writes=True,
         dmg_io=True,
+        bus_start=bus_start,
     )
     weights = emit(c)
     initial, memory = post_firmware()
@@ -138,7 +140,7 @@ def test_private_checked_snapshot_resumes_model_and_independent_reference(tmp_pa
 
     original = machine()
     reference = oracle(data, initial, memory, mapper="mbc3", dmg_io=True)
-    bus = PhaseBus(data, "mbc3", dmg_io=True)
+    bus = PhaseBus(data, "mbc3", dmg_io=True, bus_start=bus_start)
     bus.ram, bus.eram = reference.bus.ram, reference.bus.eram
     reference.bus = bus
     for event, _ in original.input_trace:
@@ -151,6 +153,7 @@ def test_private_checked_snapshot_resumes_model_and_independent_reference(tmp_pa
     advance(original, reference, 3)
     resumed = machine()
     independent = restore_validated(resumed, data, path)
+    assert independent.bus.bus_start is bus_start
     advance(resumed, independent, 3)
     assert independent.state() == reference.state() and independent.a == 42
     assert independent.cycles == reference.cycles

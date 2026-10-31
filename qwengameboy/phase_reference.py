@@ -9,8 +9,9 @@ from .reference import Bus
 
 
 class PhaseBus(Bus):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, bus_start=False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.bus_start = bus_start
         self.clock = 0
         self.pending_idle = 0
         self.inputs = []
@@ -43,6 +44,15 @@ class PhaseBus(Bus):
             event = self.inputs[self.cursor]
             if event.cycle > when:
                 break
+            # A sampled read can end exactly where the next write M-cycle
+            # starts. Preserve the CPU's independent access order at that edge.
+            if (
+                self.bus_start
+                and not before_write
+                and event.cycle == when
+                and event.source == "compiled-write-phase"
+            ):
+                break
             self.cursor += 1
             if event.source == "compiled-write-phase":
                 if not before_write or event.cycle != when:
@@ -62,7 +72,7 @@ class PhaseBus(Bus):
             raise AssertionError("independent CPU write has no matching generated phase")
 
     def advance_access(self, write=False):
-        self.clock += 4 + self.pending_idle
+        self.clock += (0 if self.bus_start else 4) + self.pending_idle
         self.pending_idle = 0
         self.drain(self.clock, before_write=write)
 
@@ -81,6 +91,8 @@ class PhaseBus(Bus):
         self.read_cursor += 1
         value = super().read(address)
         self.phase_accesses.append((self.clock - self.start, "read", address & 65535, value))
+        if self.bus_start:
+            self.clock += 4
         return value
 
     def padding_read(self, address):
@@ -91,6 +103,8 @@ class PhaseBus(Bus):
         super().write(address, value)
         self.phase_accesses.append((self.clock - self.start, "write", address & 65535, value & 255))
         self.drain(self.clock)
+        if self.bus_start:
+            self.clock += 4
 
     def finish(self, cycles):
         target = self.start + cycles

@@ -34,6 +34,25 @@ renderer. Peanut suppresses its LCD startup frame, so its next complete stable
 image is compared; its coarse PPU timing is not used as a timing oracle. The
 fixture asserts the full interval against 154×456 independently.
 
+## Beginning-of-M-cycle proof
+
+`uv run python -m qwengameboy.frameproof --bus-start` selects the optional
+sampling profile. Its 2,985 actual emitted instructions generate 125,076 tokens
+(86,565 CPU + 38,511 phases), with no idle skipping. The independent scalar
+reference now checks the clock of every fetch/read/write as well as CPU results.
+The complete 23,040-pixel frame still matches the pinned C renderer and coordinate
+formula. Its frame SHA-256 remains the value above.
+
+The logged LCD enable write is at T=496, and the completed frame boundary is
+T=70,720: exactly 70,224 LCD T-cycles. The final CPU record ends at T=70,724.
+Setup/execution measured 5.768087 / 142.380198 s; one test passed in 151.85 s
+during functional work, not an isolated performance comparison. CPU trace hash:
+`fd3be7fb9caf70ab74c404384b1b05b6f5c85d007172012f7ffd4d9785a72e92`;
+generated phase trace hash:
+`7dd0b0e03d13a25f66ae56c9d2869b6a5cda257be0536695ebaf1e7d730f4bb4`.
+The profile changes emitted access offsets, while instruction durations and the
+disclosed host PPU remain unchanged. It is not a full-memory gameplay benchmark.
+
 ## Peripheral fidelity increment
 
 Host PPU output is now progressive, rather than a single VRAM render at VBlank:

@@ -70,10 +70,25 @@ BC is `FFD8`, expected `FFD9`. Every CPU and bus phase agrees with the scalar
 oracle, and the emitted interrupt reaches the timer vector and acknowledges IF.
 The timer request arrives during DEC BC after the overflowing TAC write, leaving
 one extra decrement under the current end-of-M-cycle write/IRQ convention.
-The precise bus-edge correction remains unresolved; this is not a qualified
-rapid-toggle pass. A strict expected failure accepts only the dedicated hardware
+This older profile is not a qualified rapid-toggle pass. A strict expected
+failure accepts only the dedicated hardware
 value mismatch; CPU/phase, vector and acknowledgement errors still fail normally.
-No timer or CPU behavior has been changed to force this result to match.
+
+A separately selectable beginning-of-M-cycle coefficient profile corrects this
+case without changing host timer behavior. All opcode, operand, data-read and
+write accesses consistently sample at their M-cycle beginnings. The actual
+321-record rapid-toggle run now produces the hardware BC=`FFD9`, acknowledges
+the timer IRQ and reaches vector 0050 before the fixture's STOP. No memoization
+is used. Every CPU commit and bus phase matches the independent scalar clock.
+This is a general emitted bus-edge profile, not a TAC-specific timer adjustment.
+
+Both profiles retain the TIMA/TMA reload and DIV-trigger observations: seven
+timer cases pass and the older rapid-toggle case remains an expected failure
+(108.62 s during concurrent functional work). DMA start/restart end-boundary
+fixtures pass with both profiles, independently checking CPU access phases;
+the eight boundary cases pass in 59.44 s. DMA source aliases and pending-transfer
+disk replay also pass for each profile. Existing saved checkpoints continue
+using their original sampling convention. See [bus contract](READ_TIMING.md).
 
 ```sh
 uv run pytest -q tests/test_dma_hardware.py tests/test_timer_hardware.py
@@ -86,5 +101,6 @@ No idle skipping or host opcode execution is used.
 Qualification evidence: seven new DMA cases passed; the timer experiment and
 remaining peripheral/write regressions passed together (15 tests, 41.39 s).
 Pending-DMA disk replay, legacy HRAM DMA replay and DMA-before-fetch completion
-passed together (3 tests, 21.96 s). Ruff and whitespace checks pass. The compiler
-circuit and native tensor arithmetic are unchanged by these host corrections.
+passed together (3 tests, 21.96 s). Ruff and whitespace checks pass. The initial
+host corrections leave compiler and native tensor arithmetic unchanged; the
+later optional sampling profile changes coefficients.

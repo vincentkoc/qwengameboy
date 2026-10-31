@@ -9,6 +9,7 @@ from . import core
 from .core_validate import compare, oracle
 from .machine import Machine
 from .native_backend import NativeExecutor
+from .phase_reference import PhaseBus
 from .sparse_weights import emit
 
 
@@ -66,7 +67,8 @@ def expected_frame():
     )
 
 
-def run(timed_bus=False):
+def run(timed_bus=False, bus_start=False):
+    timed_bus = timed_bus or bus_start
     start = time.perf_counter()
     c = core.compile_core(
         core.DEFAULT_PAGES + ((0xFE80, "ram"),),
@@ -74,6 +76,7 @@ def run(timed_bus=False):
         timed_reads=timed_bus,
         timed_fetches=timed_bus,
         timed_writes=timed_bus,
+        bus_start=bus_start,
     )
     weights = emit(c)
     m = Machine(
@@ -81,37 +84,38 @@ def run(timed_bus=False):
     )
     setup = time.perf_counter() - start
     reference = oracle(program())
+    if timed_bus:
+        original = reference.bus
+        bus = PhaseBus(original.rom, bus_start=bus_start)
+        bus.__dict__.update(original.__dict__)
+        reference.bus = bus
     start = time.perf_counter()
     enable_cycle = None
     enable_counts = None
     for _ in range(4000):
-        offset = len(m.input_trace)
+        offset, cycle = len(m.input_trace), m.host.cycle
         reference.bus.control = m.host.bus_flags()
-        m.instruction()
+        fields, _ = m.instruction()
         if timed_bus:
-            # This fixed fixture disables IRQ and reads only immutable ROM.
-            # Deliver phase-time peripheral state before checking its CPU
-            # record, then deliver any internal-cycle tail events below.
-            assert not reference.ime and reference.bus.ram[0xFFFF] == 0
-            when = max(
-                e.cycle
-                for e, _ in m.input_trace[offset:]
-                if e.source in ("compiled-read-phase", "compiled-write-phase")
-            )
-            for event, _ in m.input_trace[offset:]:
-                if event.address >= 0 and event.cycle <= when:
-                    reference.bus.ram[event.address] = event.value
+            reference.bus.begin(m.input_trace[offset:], cycle)
         accesses = len(reference.bus.accesses)
         compare(list(m.commits[-1]), reference)
         assert all(
             kind != "read" or addr < len(program())
             for kind, addr, _ in reference.bus.accesses[accesses:]
         )
-        for event, _ in m.input_trace[offset:]:
-            if event.address >= 0:
-                reference.bus.ram[event.address] = event.value
+        if timed_bus:
+            reference.bus.finish(fields[core.CYCLES])
+        else:
+            for event, _ in m.input_trace[offset:]:
+                if event.address >= 0:
+                    reference.bus.ram[event.address] = event.value
         if enable_cycle is None and m.host.mirror[0xFF40] & 128:
-            enable_cycle = m.host.cycle
+            enable_cycle = next(
+                event.cycle
+                for event, _ in m.input_trace[offset:]
+                if event.address == 0xFF40 and event.value & 128
+            )
             enable_counts = len(m.commits), len(m.phase_tokens)
         if m.host.completed_frames:
             break
@@ -150,11 +154,14 @@ def run(timed_bus=False):
         "bus_profile": "emitted fetch/read/write phases"
         if timed_bus
         else "final-M-cycle host writes",
+        "bus_sampling": "start-of-M" if bus_start else "end-of-M",
     }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timed-bus", action="store_true")
-    _, report = run(parser.parse_args().timed_bus)
+    parser.add_argument("--bus-start", action="store_true")
+    args = parser.parse_args()
+    _, report = run(args.timed_bus, args.bus_start)
     print(json.dumps(report, indent=2))

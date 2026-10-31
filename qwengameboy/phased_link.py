@@ -15,6 +15,8 @@ class PhasedPair:
         for m in (left, right):
             if m.timing != "reads" or not m.compiled.tables.get("timed_writes"):
                 raise ValueError("phased pair requires emitted fetch/read/write profiles")
+            if m.compiled.tables.get("bus_start"):
+                raise ValueError("start-of-M linked scheduling is not yet qualified")
         self.machines = (left, right)
         self.link = Link(left.host, right.host)
         self.failed = False

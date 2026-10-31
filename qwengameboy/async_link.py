@@ -20,6 +20,8 @@ class PhasedLinkedMachines:
         for m in (left, right):
             if m.timing != "reads" or not m.compiled.tables.get("timed_writes"):
                 raise ValueError("asynchronous phased link requires full emitted bus profiles")
+            if m.compiled.tables.get("bus_start"):
+                raise ValueError("start-of-M linked scheduling is not yet qualified")
             if m.pending_events is not None or m.decoder or m.read_elapsed:
                 raise ValueError("attach peers at complete instruction boundaries")
         self.machines = (left, right)

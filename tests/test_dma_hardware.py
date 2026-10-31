@@ -7,6 +7,7 @@ from qwengameboy import core as k
 from qwengameboy.core_validate import compare, oracle
 from qwengameboy.machine import Machine
 from qwengameboy.peripherals import Peripherals
+from qwengameboy.phase_reference import PhaseBus
 from qwengameboy.sparse_weights import emit
 
 
@@ -34,8 +35,8 @@ def test_delayed_start_restart_and_pending_snapshot():
     assert p.dma_index == 160 and p.mirror[0xFE00:0xFEA0] == bytes([0x31]) * 160
 
 
-@pytest.fixture(scope="module")
-def compiled():
+@pytest.fixture(scope="module", params=[False, True], ids=("end-of-M", "start-of-M"))
+def compiled(request):
     c = k.compile_core(
         k.DEFAULT_PAGES
         + tuple((a, "ram") for a in (0xC080, 0xFE80, 0xDE00, 0xDE80, 0xDF00, 0xDF80)),
@@ -44,6 +45,7 @@ def compiled():
         timed_fetches=True,
         timed_writes=True,
         dmg_io=True,
+        bus_start=request.param,
     )
     return c, emit(c)
 
@@ -60,24 +62,26 @@ def test_actual_dma_end_boundary_matches_hardware_observations(
     initial = {k.PCHI: 0xFF, k.PCLO: 0x80, k.H: 0xFE, k.B: 40, k.A: 0xC0}
     m = Machine(c, w, b"", initial=initial, memory=memory, timing="reads")
     reference = oracle(b"", initial, memory, dmg_io=True)
+    bus = PhaseBus(reference.bus.rom, dmg_io=True, bus_start=c.tables["bus_start"])
+    bus.__dict__.update(reference.bus.__dict__)
+    reference.bus = bus
     for event, _ in m.input_trace:
         if event.address >= 0:
             reference.bus.ram[event.address] = event.value
     for _ in range(100):
-        offset = len(m.input_trace)
+        offset, cycle = len(m.input_trace), m.host.cycle
         fields, _ = m.instruction()
-        reference.bus.control = m.bus_control
-        for event, _ in m.input_trace[offset:]:
-            if event.address >= 0:
-                reference.bus.ram[event.address] = event.value
+        bus.begin(m.input_trace[offset:], cycle)
         compare(list(m.commits[-1]), reference)
+        bus.finish(fields[k.CYCLES])
         if fields[k.STATUS] & 8:
             break
     else:
         raise AssertionError("DMA hardware-observation fixture budget exceeded")
     assert fields[k.A] == expected
     reads = [e.cycle for e, _ in m.input_trace if e.address == -3 and e.value == k.SAMPLE]
-    assert reads == [(12 + (40 if restart else 0)) + 644 + (4 if extra_nop else 0)]
+    edge = -4 if c.tables["bus_start"] else 0
+    assert reads == [(12 + (40 if restart else 0)) + 644 + (4 if extra_nop else 0) + edge]
 
 
 @pytest.mark.parametrize("page", [0xFE, 0xFF])
@@ -114,7 +118,8 @@ def test_actual_pending_dma_disk_snapshot(compiled, tmp_path):
         timing="reads",
     )
     m.instruction()
-    assert m.host.dma_pending_source == 0xC000 and m.host.dma_start_cycle == 20
+    assert m.host.dma_pending_source == 0xC000
+    assert m.host.dma_start_cycle == (16 if c.tables["bus_start"] else 20)
     path = tmp_path / "pending-dma.safetensors"
     checkpoint.save_snapshot(m.snapshot(), path)
     assert m.run()[k.A] == 255

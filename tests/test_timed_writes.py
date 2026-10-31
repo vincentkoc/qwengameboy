@@ -146,7 +146,8 @@ def test_dma_start_delay_allows_second_write_and_snapshot_does_not_restart(compi
     assert m.host.mirror[0xFE00:0xFEA0] == bytes((i * 37) & 255 for i in range(160))
 
 
-def test_stock_hf_actual_write_load_and_early_irq_ack():
+@pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
+def test_stock_hf_actual_write_load_and_early_irq_ack(bus_start):
     import torch
     from test_timed_reads import static_record
 
@@ -161,6 +162,7 @@ def test_stock_hf_actual_write_load_and_early_irq_ack():
         timed_fetches=True,
         timed_writes=True,
         dmg_io=True,
+        bus_start=bus_start,
     )
     model, _ = dense(c)
 

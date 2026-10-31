@@ -33,7 +33,9 @@ def run(weights, instructions=128, repeat=2, wait="halt", periodic=False):
             m = Machine(c, weights, data, {core.IF: 0}, timing="reads")
             setup = time.perf_counter() - start
             ref = oracle(data, {core.IF: 0}, mapper="mbc3", dmg_io=True)
-            bus = PhaseBus(data, "mbc3", dmg_io=True)
+            bus = PhaseBus(
+                data, "mbc3", dmg_io=True, bus_start=m.compiled.tables.get("bus_start", False)
+            )
             bus.__dict__.update(ref.bus.__dict__)
             ref.bus = bus
             for e, _ in m.input_trace:

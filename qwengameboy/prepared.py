@@ -55,7 +55,9 @@ def create(compiled, weights, data, source):
     machine.host.last_frame = source["pixels"]
     reference = oracle(data, initial, mapper="mbc3", dmg_io=True)
     old = reference.bus
-    bus = PhaseBus(data, "mbc3", dmg_io=True)
+    bus = PhaseBus(
+        data, "mbc3", dmg_io=True, bus_start=machine.compiled.tables.get("bus_start", False)
+    )
     bus.ram[:] = machine.host.mirror
     bus.eram[:] = state["eram"]
     bus.bank, bus.ram_bank, bus.ram_enabled = old.bank, old.ram_bank, old.ram_enabled

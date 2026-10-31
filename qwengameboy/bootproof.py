@@ -78,7 +78,9 @@ def new_reference(machine, data):
     initial, memory = post_firmware()
     reference = oracle(data, initial, memory, mapper="mbc3", dmg_io=True)
     old = reference.bus
-    bus = PhaseBus(data, "mbc3", dmg_io=True)
+    bus = PhaseBus(
+        data, "mbc3", dmg_io=True, bus_start=machine.compiled.tables.get("bus_start", False)
+    )
     bus.ram, bus.eram = old.ram, old.eram
     reference.bus = bus
     for event, _ in machine.input_trace:

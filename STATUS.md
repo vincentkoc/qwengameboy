@@ -868,3 +868,42 @@ The separate uninterrupted boot still uses its frozen earlier kernel and has
 passed 19,000 total checked records with zero complete frames. Its next budget
 completion will permit isolated timing of the new kernel before continuation.
 The verified visible Charmeleon export is unchanged.
+
+
+## Consistent beginning-of-M-cycle bus sampling
+An optional emitted coefficient profile now samples all fetches, data reads and
+writes at their M-cycle beginnings. CPU durations, boundary IRQ selection and
+host timer/DMA code are unchanged. `compile --bus-start` enables all bus phases;
+old checkpoints retain their end-of-M convention and saved coefficient identity.
+The independent scalar bus checks the corresponding access clock, including
+internal idle cycles and final tails. Validation restores derive the mode from
+the bound checkpoint rather than from unchecked scalar snapshot fields.
+
+Actual emitted rapid-toggle execution now matches hardware BC=`FFD9` in 321
+records, reaching the timer vector and generating early ACK. The old profile's
+`FFD8` remains an explicitly restricted expected failure. TIMA/TMA reload and
+DIV-trigger expectations pass with both profiles: 7 passed / 1 expected failure
+in 108.62 s. The new profile also matches stock HF store/load/IRQ execution;
+all 501 legal base/CB paths and two negative phase controls pass (3, 70.43 s).
+DMA source aliases and pending disk replay pass for both profiles, and all eight
+fresh/restart end-boundary cases pass (59.44 s). The initial DMA rerun exposed
+an empty-ROM test harness error before inference; using the original padded
+reference ROM corrects it. No hardware expected value was changed.
+
+The start-of-M homebrew proof passes all 23,040 independent C/formula pixels and
+every CPU/bus phase (1, 151.85 s). Its LCD write is T=496, complete frame T=70,720,
+and interval exactly 70,224 T; 2,985 records / 125,076 generated tokens, no reuse.
+Private checked-snapshot replay also passes with the new profile (1, 11.16 s).
+These are scoped observations, not general silicon or commercial compatibility.
+The older full-frame profile also passes the strengthened independent access
+checker (1, 277.37 s); timing variation is not a profile speed comparison.
+Linked scheduling currently rejects the new sampling profile explicitly;
+adapting and qualifying both linked routes is the next bus integration gate.
+
+The separate uninterrupted cartridge run has completed its next 16,384 checked
+instructions: 24,638 total / 213,672 T, LCD off, zero completed frames. The CPU
+and bus-phase hashes and full resumable model state are retained privately.
+Execution used the earlier RMS kernel; its 2,055.602702 s execution and
+29.720639 s saving overlap functional work and are not an isolated benchmark.
+The sparse-residual kernel's controlled comparison is next, before continuation.
+The meaningful verified compiled Charmeleon export remains unchanged.

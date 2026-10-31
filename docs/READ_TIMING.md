@@ -122,3 +122,37 @@ profile. Silicon T-phase sampling, complete PPU FIFO/collisions, STOP oscillator
 I/O read masks and general linked scheduling remain unqualified.
 The DMA mid-record side-effect replay passed separately in 14.14 s, retaining
 the in-flight DMA byte index rather than restarting the transfer.
+
+## Optional beginning-of-M-cycle sampling
+
+`bus_start=True` / CLI `compile --bus-start` selects a separate coefficient
+profile with all three bus protocols enabled. Opcode/operand fetches sample at
+offsets 0/4/8. Active data reads and writes sample four T-cycles earlier than
+the end-of-M profile; absent accesses still emit zero. For example `LD A,(HL)`
+reads at 4 and `LDH (a8),A` writes at 8. Instruction durations and boundary IRQ
+selection are unchanged. The host follows generated offsets; it does not decode
+opcodes or calculate CPU results. Timer and DMA implementations are unchanged.
+
+The independent scalar bus samples before advancing each access's four-cycle
+duration and retains internal idle cycles. It checks every generated access
+against that independent clock and drains the final instruction tail. Production
+validation drivers derive the profile from checkpoint metadata. Existing
+checkpoints without the flag retain end-of-M sampling; snapshots bind their
+original coefficients and cannot silently migrate between profiles.
+
+The new profile matches stock HF for emitted store/load and early IRQ service,
+all 501 legal base/CB paths, and negative controls for absent writes and wrongly
+timed reads. Selected TIMA/TMA reload, DIV-trigger, DMA end/restart/alias and
+pending-transfer disk replay fixtures also pass. In particular the rapid-toggle
+experiment now produces hardware BC=`FFD9`; the older profile's strict expected
+failure remains BC=`FFD8`. These observations qualify selected access edges,
+not all silicon T-phases or general hardware compatibility.
+The two link schedulers currently reject this new profile explicitly; their
+qualified end-of-M routes remain available. Linked start-of-M access scheduling
+is a separate next gate.
+
+```sh
+uv run python -m qwengameboy compile --bus-start --dmg-io \
+  --rom-size 0x100000 --mapper mbc3 --output checkpoints/dmg-start.safetensors
+uv run python -m qwengameboy.frameproof --bus-start
+```
