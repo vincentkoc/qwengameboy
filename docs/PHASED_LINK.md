@@ -220,3 +220,27 @@ edges. Received sequences are 69/CC and 96/11, with matching C byte results,
 SC/IRQ flags and WRAM markers. The whole linked-reference suite passes eleven
 cases in 50.64 s. Consecutive-byte coverage does not remove the timing and
 commercial compatibility limits above.
+
+## Reference-only prepared peers
+
+`ReferenceLink.from_prepared(left_probe, right_probe)` borrows two already
+executed, isolated C contexts. Attaching changes neither CPU registers nor
+cartridge/party memory. The owners must remain open until the cable closes;
+closing the cable disconnects callbacks without destroying those owners.
+Driver clocks begin at zero relative to attachment. These are reference clocks,
+not evidence of shared silicon divider phase or compiled execution.
+
+Ports must be idle by default. Explicit `allow_external_wait=True` also admits
+waiting external-clock ports, without asserting their prior bit phase. Running
+internal clocks always reject. This supports disclosed preparation inspection
+without silently resetting a live serial transfer. Ordinary button masks enter
+the existing reference JOYP behavior, and read-only pixels/frame counts permit
+separate observation. No preparation state is installed by this cable API.
+
+Thirteen tests pass in 45.06 s. Original homebrew checks that attachment preserves
+both complete exported states, RIGHT causes only its receiving guest to write a
+marker, both frame observations retain the expected stripes, and cable closure
+preserves the original owners. Invalid/shared/closed/active ports reject before
+mutation. Existing one/two-byte actual compiled exchanges retain their separate
+scalar and C-byte comparisons. This adapter remains a byte oracle with explicit
+single-master/no-overlap limits; it does not establish an authentic game trade.

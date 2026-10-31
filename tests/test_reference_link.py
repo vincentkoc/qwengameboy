@@ -169,3 +169,108 @@ def test_reference_rejects_unwakeable_halt_without_spinning():
         assert pair.instructions == before
     finally:
         pair.close()
+
+
+def test_prepared_contexts_keep_guest_state_and_accept_ordinary_buttons():
+    from test_reference_play import original_cartridge
+
+    from qwengameboy.player import Action
+    from qwengameboy.reference_play import ReferencePlay
+
+    data = bytearray(original_cartridge())
+    data[36:39] = bytes([0xC3, 0x80, 0])
+    # Original guest polls direction keys and writes a marker on RIGHT.
+    data[0x80:0x93] = bytes(
+        [
+            0x3E,
+            0x20,
+            0xE0,
+            0,
+            0xF0,
+            0,
+            0xE6,
+            1,
+            0x20,
+            0xF6,
+            0x3E,
+            42,
+            0xEA,
+            1,
+            0xC0,
+            0x18,
+            0xFE,
+            0,
+            0,
+        ]
+    )
+    plays = [ReferencePlay(bytes(data), None, None) for _ in range(2)]
+    pair = None
+    try:
+        for play in plays:
+            play.apply(Action.parse('{"buttons":[],"frames":3}'))
+        before = [p.probe.initial_state() for p in plays]
+        pair = ReferenceLink.from_prepared(*(p.probe for p in plays))
+        assert [p.probe.initial_state() for p in plays] == before
+        assert pair.clocks == pair.instructions == pair.frames == [0, 0]
+        pair.buttons(0, 1)
+        pair.buttons(1, 0)
+        for n in range(30000):
+            pair.step()
+            if n % 64 == 0 and min(pair.frames) >= 1:
+                break
+        else:
+            raise AssertionError("prepared reference frame budget exhausted")
+        assert [pair.memory(i)[0xC001] for i in range(2)] == [42, 0]
+        assert pair.pixels(0) == pair.pixels(1) == plays[0].pixels
+        assert pair.stats()["exchanges"] == 0
+        for args in ((True, 1), (2, 1), (0, 256), (0, True)):
+            with pytest.raises(ValueError):
+                pair.buttons(*args)
+        pair.close()
+        for play in plays:
+            assert play.probe.context
+            play.probe.step()  # Closing the borrowed cable does not destroy owners.
+        for call in (lambda: pair.buttons(0, 0), lambda: pair.pixels(0)):
+            with pytest.raises(RuntimeError, match="closed"):
+                call()
+    finally:
+        if pair:
+            pair.close()
+        for play in plays:
+            play.close()
+
+
+def test_prepared_connection_rejects_shared_closed_or_active_probes():
+    from qwengameboy.bootproof import post_firmware
+    from qwengameboy.cartridge_oracle import CartridgeOracle
+
+    probes = [CartridgeOracle(cartridge(0x96, 0x80), post_firmware()[1]) for _ in range(2)]
+    try:
+        with pytest.raises(ValueError, match="isolated"):
+            ReferenceLink.from_prepared(probes[0], probes[0])
+        for _ in range(6):
+            probes[0].step()
+        assert probes[0].initial_state()["memory"][0xFF02] & 128
+        before = [p.initial_state() for p in probes]
+        with pytest.raises(ValueError, match="idle serial"):
+            ReferenceLink.from_prepared(*probes)
+        assert [p.initial_state() for p in probes] == before
+        waiting = ReferenceLink.from_prepared(*probes, allow_external_wait=True)
+        waiting.close()
+        assert [p.initial_state() for p in probes] == before
+        for value in (1, "yes", None):
+            with pytest.raises(ValueError, match="explicit boolean"):
+                ReferenceLink.from_prepared(*probes, allow_external_wait=value)
+        # An already running internal clock is never admitted by this option.
+        probes[0].close()
+        probes[0] = CartridgeOracle(cartridge(0x96, 0x81), post_firmware()[1])
+        for _ in range(6):
+            probes[0].step()
+        with pytest.raises(ValueError, match="idle serial"):
+            ReferenceLink.from_prepared(*probes, allow_external_wait=True)
+        probes[1].close()
+        with pytest.raises(ValueError, match="open"):
+            ReferenceLink.from_prepared(*probes)
+    finally:
+        for probe in probes:
+            probe.close()

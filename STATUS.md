@@ -1320,3 +1320,28 @@ its LCD enable; differing clocks and the uninformative image do not establish
 a meaningful boot-image gate. Continuation toward later frames is active.
 Ordinary-input reference play has reached level-16 Kadabra by normal evolution;
 its private recipe/start advances preparation only, with no compiled trade claim.
+
+The separate C byte oracle can now borrow legitimately prepared, isolated
+reference contexts without installing CPU or party state. Ordinary controller
+input and read-only frames are supported. Thirteen tests pass in 45.06 s,
+including unchanged actual compiled one/two-byte exchanges and new original
+prepared-guest/controller/frame/ownership checks. Idle ports are the default;
+waiting external ports require explicit admission and do not establish prior
+bit phase. Active internal clocks reject. Both owners remain open after cable
+closure. Full details and byte-oracle limits are in `docs/PHASED_LINK.md`.
+Two copies of the genuine ordinary-input Kadabra preparation are being replayed
+privately for transport investigation; this is reference-only preparation.
+
+The prepared compiled button script completes its latest budget at 368,640
+checked records / 1,675,400 T / 24 host frames. Totals: 12,967,387 generated
+tokens, 890,690 explicit inputs, 3,147,483 actual forwards, 289,476 reused idle
+records. Setup is 8.696492 s, execution 3,338.897164 s, saves 304.781518 s.
+CPU trace is
+`78d0095551ac82a6a21af79642d5238b859032847ce1700f65c6077cef1cab66`;
+phase trace is
+`5973c9257f165ae7fbf6b74cd63ea13c9ea70e328a2f095393cbf510bce51bb5`.
+The fourth declared action remains pending toward frame 32; the complete plan
+still spans 464 frames. Continuation preserves the original end-of-M coefficients
+and controller, using the qualified support-cache/rewind runtime. An incorrect
+start-of-M launch is rejected by model-hash admission before execution or save;
+the original snapshot and report remain intact. No complete-turn claim follows.

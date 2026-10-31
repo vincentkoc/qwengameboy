@@ -58,3 +58,18 @@ void reference_link_disconnect(void){
     for(int i=0;i<2;i++)gb_init_serial(&cable->probe[i]->gb,NULL,NULL);
     free(cable);cable=NULL;
 }
+
+/* Ordinary controller input and read-only frame observation for separately
+   prepared contexts. No CPU, party or cartridge-memory state is installed. */
+void reference_link_buttons(void *context,uint8_t buttons){
+    struct gb_s *g=&((struct cartridge_probe *)context)->gb;
+    uint8_t old=__gb_read(g,0xFF00)&15;
+    g->direct.joypad=(uint8_t)~(((buttons&15)<<4)|(buttons>>4));
+    if(old&~__gb_read(g,0xFF00)&15)g->hram_io[IO_IF]|=CONTROL_INTR;
+}
+int reference_link_step_frame(void *context,uint32_t *out,int *frame){
+    struct gb_s *g=&((struct cartridge_probe *)context)->gb;
+    g->gb_frame=false;
+    int error=reference_link_step(context,out);
+    *frame=!!g->gb_frame;return error;
+}
