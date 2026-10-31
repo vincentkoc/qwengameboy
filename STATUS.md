@@ -2068,3 +2068,23 @@ reference states in four runs each, but are rejected: key-supported sigmoid
 CPU pairs are mixed (14.494198→14.759723 s; 17.180151→15.132600 s), while
 selected-column normalized-value caching regresses both pairs
 (17.334910→17.688253 s; 15.278737→18.033489 s). No candidate code is adopted.
+
+
+Independent reload-write qualification now reuses the pinned hardware-derived
+TIMA/TMA bodies in valid cartridges. TMA passes all CPU/access/register/clock
+checks across 171 records / 972 T and all six timer fields at 162 synchronized
+boundaries, including two overflows and two sampled reload windows. Its final
+hardware result is FE/7F/7F/FE.
+
+TIMA completes 161 CPU/access/register/clock checks / 884 T and obtains
+FE/80/7F/7F, matching hardware. Five visible timer fields agree at 152 boundaries;
+IF differs only at exactly 37 boundaries (records 84–120, T=488–664): host 0,
+pinned SameBoy 4. The retained oracle does not cancel its pending IF request
+when TIMA is written during overflow. The host keeps documented cancellation
+behavior. A guarded expected failure is declared after all other checks and
+the precise IF pattern; no broad exception or production change is introduced.
+
+The final selection, including four unchanged hardware-observation regressions,
+reports five passes / one expected failure in 29.14 s. SAMEBOY_REFERENCE.md
+records source behavior, counts, timings, trace hashes and sampling limits.
+Active commercial controllers and their peripheral profiles are unchanged.

@@ -209,3 +209,148 @@ def test_actual_start_m_timer_reload_irq_registers_match_sameboy(sources, tmp_pa
         )
     finally:
         independent.close()
+
+
+@pytest.mark.parametrize(
+    "register,nops,expected",
+    [
+        (5, (27, 28, 29, 30), (0xFE, 0x80, 0x7F, 0x7F)),
+        (6, (28, 29, 30, 31), (0xFE, 0x7F, 0x7F, 0xFE)),
+    ],
+    ids=("TIMA-write", "TMA-write"),
+)
+def test_actual_reload_window_writes_match_independent_boundaries(
+    sources,  # noqa: F811
+    register,
+    nops,
+    expected,
+):
+    import time
+
+    from test_timer_hardware import reload_write_body
+
+    from qwengameboy import core as k
+    from qwengameboy.bootproof import post_firmware
+    from qwengameboy.core_validate import compare, oracle
+    from qwengameboy.machine import Machine
+    from qwengameboy.phase_reference import PhaseBus
+    from qwengameboy.sparse_weights import emit
+    from qwengameboy.trace_hash import cpu_trace, phase_trace
+
+    data = bytearray(32768)
+    data[0x100:0x103] = b"\xc3\x50\x01"
+    data[0x134:0x13F] = b"QGBRELOADCK"
+    code = b"\xaf\xe0\x40" + reload_write_body(register, nops)
+    terminal = 0x150 + len(code)
+    data[0x150 : terminal + 2] = code + b"\x18\xfe"
+    data[0x14D] = -sum(data[0x134:0x14D]) - 25 & 255
+    data = bytes(data)
+    start = time.perf_counter()
+    compiled = k.compile_core(
+        rom_size=len(data),
+        compact_address_gates=True,
+        bus_control=True,
+        timed_reads=True,
+        timed_fetches=True,
+        timed_writes=True,
+        dmg_io=True,
+        bus_start=True,
+    )
+    initial, memory = post_firmware()
+    machine = Machine(compiled, emit(compiled), data, initial, memory, timing="reads")
+    reference = oracle(data, initial, memory, dmg_io=True)
+    old = reference.bus
+    reference.bus = PhaseBus(data, dmg_io=True, bus_start=True)
+    reference.bus.__dict__.update(old.__dict__)
+    for event, _ in machine.input_trace:
+        if event.address >= 0:
+            reference.bus.ram[event.address] = event.value
+    setup = time.perf_counter() - start
+    independent = SameBoyReference(data, sources)
+    synchronized = False
+    samples = visible_overflows = reload_samples = 0
+    irq_differences = []
+    start = time.perf_counter()
+    try:
+        for _ in range(240):
+            offset, now = len(machine.input_trace), machine.host.cycle
+            fields, _ = machine.instruction()
+            reference.bus.begin(machine.input_trace[offset:], now)
+            compare(list(machine.commits[-1]), reference)
+            reference.bus.finish(fields[k.CYCLES])
+            independent.step()
+            state = independent.cpu_state()
+            actual = {
+                name: fields[hi] * 256 + fields[lo]
+                for name, hi, lo in (
+                    ("af", k.A, k.F),
+                    ("bc", k.B, k.C),
+                    ("de", k.D, k.E),
+                    ("hl", k.H, k.L),
+                    ("sp", k.SPHI, k.SPLO),
+                    ("pc", k.PCHI, k.PCLO),
+                )
+            }
+            assert actual == {key: state[key] for key in actual}
+            assert independent.stats()["clock_8mhz"] == machine.host.cycle * 2
+            assert not state["ime"] and not state["halted"] and not state["stopped"]
+            synchronized |= bool(
+                fields[k.CONTROL] & 1 and fields[k.MLO] + fields[k.MHI] * 256 == 0xFF04
+            )
+            if synchronized:
+                samples += 1
+                timer = dict(
+                    divider=machine.host.divider,
+                    tima=machine.host.mirror[0xFF05],
+                    tma=machine.host.mirror[0xFF06],
+                    tac=machine.host.mirror[0xFF07] & 7,
+                    **{
+                        "if": machine.host.mirror[0xFF0F] & 31,
+                        "ie": machine.host.mirror[0xFFFF] & 31,
+                    },
+                )
+                expected_timer = {key: state[key] for key in timer}
+                if timer != expected_timer:
+                    assert {key: value for key, value in timer.items() if key != "if"} == {
+                        key: value for key, value in expected_timer.items() if key != "if"
+                    }
+                    irq_differences.append(
+                        (len(machine.commits), machine.host.cycle, timer["if"], state["if"])
+                    )
+                visible_overflows += bool(machine.host.reload_delay and state["tima"] == 0)
+                reload_samples += bool(machine.host.cycle < machine.host.reload_until)
+            if actual["pc"] == terminal:
+                break
+        else:
+            raise AssertionError("independent timer reload-window budget exceeded")
+        assert tuple(fields[r] for r in (k.C, k.D, k.E, k.L)) == expected
+        assert (samples, visible_overflows, reload_samples) == (
+            (152, 1, 0) if register == 5 else (162, 2, 2)
+        )
+        print(
+            {
+                "reload_register": register,
+                "setup_seconds": setup,
+                "execution_seconds": time.perf_counter() - start,
+                "checked_records": len(machine.commits),
+                "t_cycles": machine.host.cycle,
+                "timer_boundaries": samples,
+                "visible_overflows": visible_overflows,
+                "reload_window_samples": reload_samples,
+                "observed_cd_el": expected,
+                "cpu_sha256": cpu_trace(machine.commits)[0],
+                "phase_sha256": phase_trace(machine.phase_tokens),
+                "irq_differences": irq_differences,
+            }
+        )
+        if register == 5:
+            # This pinned oracle's TIMA write changes the register but retains
+            # GB_TIMA_RELOADING, so it still requests IF.2 after cancellation.
+            # Preserve the documented host cancellation and characterize only
+            # this exact IF discrepancy; every other observation stays strict.
+            cycles = [488, 500, 504, 508, 520, 532, 544, 548, *range(552, 665, 4)]
+            assert irq_differences == [(84 + i, cycle, 0, 4) for i, cycle in enumerate(cycles)]
+            pytest.xfail("pinned SameBoy retains IF.2 after a cancelled TIMA reload")
+        assert irq_differences == []
+    finally:
+        independent.close()

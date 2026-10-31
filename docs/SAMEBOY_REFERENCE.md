@@ -208,3 +208,39 @@ The strengthened selection reports two passes and one expected failure in
 11.45 s. The earlier version that omitted timer samples is excluded from this
 timer proof. No compiled coefficients, production peripheral rule, active
 commercial clock or controller is changed by this test adapter increment.
+
+## Reload-window writes and the oracle's IF limit
+
+The pinned hardware-derived TIMA/TMA bodies are shared with two additional
+valid 32 KiB cartridges. Their guests reset DIV/IF and disable the LCD before
+the timed body; actual start-of-M weights execute every instruction. All CPU
+registers, mode flags and cumulative clocks match SameBoy at every boundary.
+
+The TMA case passes all six visible timer fields at 162 synchronized boundaries:
+171 CPU records / 972 T, with two visible overflows and two sampled reload
+windows. C/D/E/L is FE/7F/7F/FE. Setup/execution: 1.938518 / 1.265057 s.
+CPU/phase SHA-256:
+`dee9c9c1178bfd9cac04fd6f80599ef415c0578157079a024b4afee6f7472c87` /
+`1b738554b8721404ba30a23940a0b8960391708c3f57c43a353b08a07c2771e8`.
+
+The TIMA case completes all 161 CPU records / 884 T and the hardware-derived
+FE/80/7F/7F result. Five visible timer fields match at all 152 synchronized
+boundaries. IF alone differs on exactly records 84–120, T=488–664: host IF=0,
+SameBoy IF=4. The retained pin's TIMA write updates the register without clearing
+`GB_TIMA_RELOADING`; its subsequent state advance still requests IF.2.
+The host retains [documented cancellation behavior](https://gbdev.io/pandocs/Timer_Obscure_Behaviour.html#timer-overflow-behavior):
+a TIMA write in the overflow window prevents reload and the timer interrupt.
+Production timing is not changed to match this oracle discrepancy.
+
+The TIMA test declares an expected failure only after checking the complete
+CPU/access run, hardware result, all other timer fields, exact clocks and the
+precise 37-boundary IF pattern. Earlier/different errors fail normally. No
+boundary samples fall inside its reload window; that coverage is supplied by
+the separate TMA case. TIMA setup/execution: 2.952052 / 1.168557 s.
+CPU/phase SHA-256:
+`3729a87f109e4e55b9c5cb69bc2e388777bdcb7f6e16a451c9d04a13547a15e6` /
+`90400fbb5a5262d274d797cbf19fe8b05294de6295af4830bead281482b69a5d`.
+
+The two independent cases and four unchanged hardware-observation regressions
+report five passes and one guarded expected failure in 29.14 s. This qualifies
+the stated sampled boundaries; sub-T write edges remain outside the claim.

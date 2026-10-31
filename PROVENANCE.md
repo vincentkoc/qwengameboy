@@ -145,3 +145,8 @@ homebrew comparisons. No upstream CPU/timer implementation is copied or
 modified. These observations remain independent test results and never feed
 emitted CPU execution. The known HALT dispatch sampling gap and the distinct
 initial-condition adapters are documented in `docs/SAMEBOY_REFERENCE.md`.
+
+The existing MIT-attributed TIMA/TMA reload-write bodies are also reused in
+valid original cartridges for full independent CPU/timer boundary comparisons.
+The pinned SameBoy TIMA-cancellation IF discrepancy is characterized explicitly;
+neither upstream source nor production timer behavior is modified to hide it.
