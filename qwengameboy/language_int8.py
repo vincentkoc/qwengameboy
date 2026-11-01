@@ -59,11 +59,14 @@ class Int8Linear(nn.Module):
         return output.to(dtype).reshape(*shape[:-1], self.out_features)
 
 
-def quantize(language):
+def quantize(language, *, scope="all"):
     """Replace learned layer projections only; return the explicit module manifest."""
+    if scope not in ("all", "mlp"):
+        raise ValueError("int8 scope must be all or mlp")
     manifest = []
     for name, module in list(language.named_modules()):
-        if isinstance(module, nn.Linear) and name.startswith("model.layers."):
+        if (isinstance(module, nn.Linear) and name.startswith("model.layers.")
+                and (scope == "all" or ".mlp." in name)):
             parent, _, leaf = name.rpartition(".")
             language.get_submodule(parent).add_module(leaf, Int8Linear.from_linear(module))
             manifest.append(name)

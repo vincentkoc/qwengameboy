@@ -49,3 +49,11 @@ def test_replay_proof_requires_explicit_closed_guest_before_access(tmp_path):
     with pytest.raises(ValueError, match="explicit closed-loop guest"):
         run("missing-language", "missing-cpu", tmp_path / "unused", numeric_replay=True)
     assert not (tmp_path / "unused").exists()
+
+
+@pytest.mark.parametrize("enabled,scope", [(False, "mlp"), (True, "attention")])
+def test_quantization_scope_rejects_before_file_access(tmp_path, enabled, scope):
+    with pytest.raises(ValueError, match="int8 scope"):
+        run("missing-language", "missing-cpu", tmp_path / "unused",
+            language_int8=enabled, language_int8_scope=scope)
+    assert not (tmp_path / "unused").exists()

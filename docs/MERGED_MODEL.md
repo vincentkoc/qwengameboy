@@ -220,6 +220,12 @@ attention and recurrent state retain their original representation. The emitted
 CPU bank is outside this conversion. This is lossy learned inference; it cannot
 promise identical language logits or accelerate the CPU's instruction circuit.
 
+The optional `--language-int8-scope mlp` narrows conversion to the feed-forward
+gate/up/down projections. Attention and recurrent learned projections retain
+bf16. The default `all` scope preserves the earlier all-projection candidate.
+Both scopes leave exact emitted CPU blocks untouched; neither promises identical
+language logits. Selecting a scope without `--language-int8` rejects before I/O.
+
 The safe combined bundle records projection names, int8 tensors and scales.
 Its loader constructs only those declared projection shapes. No packed Python
 objects, pickle, third-party quantized checkpoints or retraining are involved.
@@ -581,3 +587,46 @@ counts, protocol disclosure and a private-data allowlist. GUI visual QA remains
 unqualified. The demo replays recorded evidence without inference or downloads.
 It adds no commercial title, post-evolution, autonomous strategy or trade proof.
 The one-hour task lease is released; no commercial assets left the local host.
+
+## Qualified pretrained MLP-only int8 option
+
+The narrower `--language-int8 --language-int8-scope mlp` candidate passes the
+actual original closed homebrew workload with phase feedback and owned literal
+replay. It quantizes 72 feed-forward projections; attention/recurrent projections,
+embeddings, output head, norms and state retain bf16. Both strict RIGHT/1 actions
+match the bf16 workload's exact responses and token prefixes. All 17,632 CPU
+retirements/access schedules pass independently, all 23,040 final pixels match
+pinned C/formula, and safe disk rewind/fresh combined loading continue both banks
+exactly. All 28 greedy choices agree with pinned unchanged stock Qwen on the same
+prefixes, but maximum absolute logit error is **1.765625**. This is lossy language
+inference, not bit-identical stock logits or general action-quality evidence.
+
+The actual combined file is 1,688,155,480 bytes, versus the otherwise identical
+bf16 packet bundle's 1,951,599,576 bytes: 13.50% smaller. Exact CPU coefficient
+payload remains 446,026,320 bytes, with all 5,291 CPU tensors byte-equal to the
+bf16 bundle. All 250 protected learned tensors also compare byte for byte.
+The declared learned parameters plus buffers total 1,241,331,584
+bytes. The native CPU's execution copies and state are additional memory;
+file/payload reduction is not a measured RSS improvement or CPU speedup.
+
+The actual bundle, safe continuation, image and report remain private.
+Bundle SHA-256:
+`2e66bcfa4598553c6543fc6b232da014de6d99fc8ac2b0efd613f8dd5c51ddf7`;
+report SHA-256:
+`67e4ceff7ad4611334ebe38e3fc370f0588dee41665dc3c2551a33405ddda7cb`.
+CPU trace, frame, observations and complete language token segments equal the
+bf16 packet proof above. Runtime source hashes match the implementation files.
+The bf16-only offline exporter intentionally does not admit this lossy report.
+
+Sixteen integer-product, scope-rejection and token/vector/phase combined-state
+cases pass in 38.30 s. Two pre-I/O invalid-policy cases pass in 7.61 s; Ruff
+passes. The run is local CPU-only under the preserved cartridge jobs, without
+new downloads or paid compute. Its [separate timings](PERFORMANCE.md) do not
+provide a matched language or frame speed comparison. Bf16 stays the default;
+the earlier rejected all-projection W8A8 result remains rejected.
+
+```sh
+python -m qwengameboy.mergedproof --language PINNED_QWEN_DIR \
+  --cpu FULL_MEMORY_PHASE_PACKET_WEIGHTS --work PRIVATE_INT8_DIR \
+  --closed-loop --numeric-replay --language-int8 --language-int8-scope mlp
+```

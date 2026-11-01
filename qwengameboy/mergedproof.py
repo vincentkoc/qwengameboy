@@ -95,9 +95,14 @@ def run(
     threads=4,
     *,
     language_int8=False,
+    language_int8_scope="all",
     numeric_replay=False,
     closed_loop=False,
 ):
+    if language_int8_scope not in ("all", "mlp") or (
+        not language_int8 and language_int8_scope != "all"
+    ):
+        raise ValueError("int8 scope requires --language-int8 and must be all or mlp")
     if numeric_replay and not closed_loop:
         raise ValueError("numeric replay proof requires the explicit closed-loop guest")
     setup_start, setup_cpu_start = time.perf_counter(), time.process_time()
@@ -126,7 +131,9 @@ def run(
     model, source_load = measured(lambda: MergedQwenSM83.from_sources(language_path, weights))
     quantization_time = None
     if language_int8:
-        _, quantization_time = measured(model.quantize_language_int8)
+        _, quantization_time = measured(
+            lambda: model.quantize_language_int8(scope=language_int8_scope)
+        )
     model.provenance = {
         "model": MODEL,
         "revision": REVISION,
@@ -377,6 +384,7 @@ def run(
         if language_int8
         else "unchanged bf16 learned projections",
         "language_int8_modules": model.language_quantization,
+        "language_int8_scope": language_int8_scope if language_int8 else None,
         "storage": {
             "combined_file_bytes": bundle.stat().st_size,
             "learned_parameter_bytes": sum(
@@ -475,6 +483,7 @@ if __name__ == "__main__":
     parser.add_argument("--work", required=True)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--language-int8", action="store_true")
+    parser.add_argument("--language-int8-scope", choices=("all", "mlp"), default="all")
     parser.add_argument("--closed-loop", action="store_true")
     parser.add_argument("--numeric-replay", action="store_true")
     args = parser.parse_args()
@@ -486,6 +495,7 @@ if __name__ == "__main__":
                 args.work,
                 args.threads,
                 language_int8=args.language_int8,
+                language_int8_scope=args.language_int8_scope,
                 numeric_replay=args.numeric_replay,
                 closed_loop=args.closed_loop,
             ),

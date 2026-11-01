@@ -161,12 +161,12 @@ class MergedQwenSM83(nn.Module):
             "move or quantize only the language bank; exact CPU buffers stay unchanged"
         )
 
-    def quantize_language_int8(self):
+    def quantize_language_int8(self, *, scope="all"):
         if self.language_ids or self.language_cache is not None or self.language_quantization:
             raise ValueError("int8 conversion requires a fresh unquantized language state")
         from .language_int8 import quantize
 
-        self.language_quantization = quantize(self.language)
+        self.language_quantization = quantize(self.language, scope=scope)
         self.bundle_hash = None
 
     @classmethod

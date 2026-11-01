@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from qwengameboy.language_int8 import Int8Linear
+from qwengameboy.language_int8 import Int8Linear, quantize
 
 
 @pytest.mark.parametrize("bias", [False, True])
@@ -24,3 +24,11 @@ def test_int8_projection_uses_exact_integer_products_and_declared_scales(bias, o
     assert torch.equal(actual, expected.to(x.dtype).reshape(2, 3, output_size))
     assert (actual - linear(x)).float().abs().max() < 0.04
     assert quantized.qweight.dtype == torch.int8
+
+
+@pytest.mark.parametrize("scope", ["attention", "", None, False])
+def test_unknown_scope_rejects_before_conversion(scope):
+    layer = torch.nn.Linear(128, 1)
+    with pytest.raises(ValueError, match="scope"):
+        quantize(layer, scope=scope)
+    assert isinstance(layer, torch.nn.Linear)

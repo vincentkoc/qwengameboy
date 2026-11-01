@@ -21,6 +21,8 @@ their ratios are not compounded. A subsequent isolated actual-pretrained merged
 pair uses 7.81% less mean frame process CPU with phase packets and the same owned
 literal replay in both variants. This is two guided homebrew frames per variant,
 not commercial game FPS; all CPU, pixel and stock-language checks pass.
+An optional MLP-only int8 learned bank also passes those two actions and exact
+CPU/pixel/continuation checks. Language logits are lossy; bf16 remains the default.
 
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
@@ -3647,3 +3649,24 @@ original local battle and paired controllers continue their saved action plans;
 uninterrupted cartridge boot also continues. No old commercial state is migrated
 to the packet protocol. Meaningful post-evolution pixels and the remaining
 continuous battle/boot/trade gates still require their own checked execution.
+
+## Qualified selective learned quantization
+
+MLP-only W8A8 now passes the actual two-frame pretrained homebrew proof:
+72 learned feed-forward projections, valid RIGHT/1 responses with the same
+prefixes/actions as bf16, 17,632 independently checked CPU/access records,
+23,040 independent C/formula pixels, and exact disk/fresh-loader continuation.
+All 28 greedy choices match stock Qwen; logits are lossy, maximum error 1.765625.
+The combined file is 1,688,155,480 bytes, 13.50% below the bf16 packet bundle.
+All 5,291 CPU coefficient tensors are byte-identical to bf16 and unquantized.
+Bf16 remains default; the older all-projection rejection remains unchanged.
+
+Sixteen integer/combined token-vector-phase/scope tests pass in 38.30 s; two
+early invalid-policy guards pass in 7.61 s. Actual proof source hashes and
+bf16 workload/trace equality pass. The actual bundle, continuation, image and
+report are retained privately. Report SHA-256:
+`67e4ceff7ad4611334ebe38e3fc370f0588dee41665dc3c2551a33405ddda7cb`.
+This local contended functional run provides no matched speed or RSS claim;
+[MERGED_MODEL.md](docs/MERGED_MODEL.md) and
+[PERFORMANCE.md](docs/PERFORMANCE.md) record exact setup/generation/frame costs.
+The strict bf16 offline exporter does not relabel this lossy result.

@@ -2243,3 +2243,44 @@ python -m qwengameboy.phase_compare --field PRIVATE_FIELD/proof.json \
   --packet-image PRIVATE_PACKET/compiled-homebrew.png \
   --contention 'describe observed host sharing' --report PRIVATE_COMPARISON.json
 ```
+
+## Functional pretrained MLP-only int8 run
+
+This CPU-only Darwin arm64 run qualifies 72 MLP W8A8 projections against the
+pinned bf16 baseline's actions/token prefixes, keeping exact phase-packet CPU
+weights and owned replay unchanged. All CPU/pixel/continuation checks pass;
+28/28 stock greedy choices agree with maximum logit error 1.765625.
+It overlaps the three preserved commercial jobs on the 18-logical-CPU host,
+with four Torch threads. It is not a matched timing comparison with the isolated
+Linux bf16 pair, nor a language/CPU/game-FPS speedup claim.
+
+| Measured cost | First action/frame | Second action/frame |
+|---|---:|---:|
+| Decision wall / process CPU (s) | 105.861139 / 290.785567 | 112.258321 / 291.457813 |
+| Prefill wall / process CPU (s) | 70.193378 / 245.089323 | 70.240142 / 243.304014 |
+| First token wall (s) | 70.193755 | 70.240420 |
+| Decode wall / process CPU (s) | 35.636378 / 45.664485 | 42.017352 / 48.152973 |
+| Bridge wall (s) | 0.006049459 | 0.000077625 |
+| Frame wall / process CPU (s) | 74.063279 / 73.212124 | 75.371969 / 71.870021 |
+| CPU instructions / logical calls | 8,843 / 78,297 | 8,778 / 77,631 |
+| Physical forwards / literal reuses | 43,961 / 34,336 | 43,123 / 34,508 |
+
+Both decisions have the same 582/485 input and 13 generated tokens as bf16.
+Setup is 15.835052 s wall / 14.229233 s process CPU, excluding imports and cached
+CPU compilation. Individual wall costs: checkpoint load 1.063747 s, native
+compile/load 1.177821 s, official source verification 1.006843 s, learned load
+3.018119 s, quantization 0.322252 s, combined save/hash 1.974951 s, combined
+load/hash 5.233766 s, machine initialization 1.281807 s, tokenizer 0.302259 s,
+guest preparation 0.040836 s. Parent CPU excludes the native compiler child.
+Replay attachment costs 0.000032458 s wall. After timing, safe snapshot save
+takes 0.576225 s and fresh combined load 5.102026 s. Independent CPU replay
+takes 0.176846 s wall. Peak RSS after timed frames is 5,523,554,304 bytes;
+final 11,064,885,248 bytes includes fresh-loader and independent stock checking.
+No matched residency reduction is established.
+
+The 1,688,155,480-byte combined file is 13.50% smaller than its otherwise
+identical bf16 packet bundle. Learned tensor payload is 1,241,331,584 bytes;
+all 5,291 CPU coefficient tensors remain byte-equal, totaling 446,026,320 bytes.
+The exact CPU's payload/state is not quantized. See
+[MERGED_MODEL.md](MERGED_MODEL.md) for retained hashes and limits. The passing
+two-decision fixture does not establish broad quantized gameplay quality.
