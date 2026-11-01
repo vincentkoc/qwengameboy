@@ -31,11 +31,13 @@ The latter requires a CPU checkpoint emitted with `feedback=True`; the proof
 runner selects its adapter from the combined file's declaration. Both actual
 pretrained acceptances pass. Vector feedback uses emitted generated embeddings
 and a custom scheduler, not ordinary `model.generate()` for CPU phases.
-The exporter admits the passing pinned bf16 fixture, decodes the actual PNG,
+The exporter admits the passing pinned bf16 fixture and the explicitly qualified
+MLP-only int8 variant described below. It decodes the actual PNG,
 checks image/pixel hashes and the original homebrew formula, and checks the
 report's CPU, stock-logit, continuation, action and count assertions. A rejected
 int8 decision, different image, missing frame or failed check cannot be displayed
-as this passing proof. The retained report is evidence, not a signed attestation;
+as this passing proof. Lossy reports require their separate typed manifest and
+stock-comparison label. The retained report is evidence, not a signed attestation;
 export does not rerun its independent models.
 
 The HTML embeds only selected evidence and the original homebrew PNG. It omits
@@ -146,3 +148,26 @@ T-cycles, 122,892 generated tokens excluding guest initialization.
 Both independent C-renderer branch checks passed in 3.01 s. Only RIGHT was
 executed in this pretrained full-frame run; no-press is a C-renderer comparison
 case. This is separate from the earlier LCD-off controller ABI smoke.
+
+## Explicit lossy MLP-only replay
+
+The exporter also admits the qualified 72-projection MLP-only W8A8 run at source
+`c2de3c9`. It requires the exact module manifest/scope, phase-packet closed guest,
+17,632 checked retirements, 28/28 matching stock greedy choices and the declared
+lossy same-prefix comparison. Nonfinite errors, attention/all-projection manifests,
+inconsistent bf16 labels, partial language checks or incorrect pixels reject.
+The page displays the actual maximum logit error, 1.765625, in both its static
+precision note and rendered check text. It claims no stock-logit byte equality.
+
+The same command above exports the retained quantized report and actual PNG;
+reproduction flags include `--language-int8 --language-int8-scope mlp`.
+The source-bound private HTML is 10,243 bytes, SHA-256
+`ff79574f71040fd66bb88c423a99743456cf27760906e50204909b88f3f93961`.
+Actual Node navigation checks all four stages, the final physical/replayed
+counts, 28/28 greedy agreement, lossy error/precision labels and private-data
+omission. GUI visual QA remains unverified. This is recorded original-homebrew
+evidence, without inference, commercial assets or a comparative timing claim.
+
+All 65 exporter/matched-comparison tests pass in 3.60 s; Ruff passes.
+The existing actual bf16 field/packet pair still admits unchanged at 7.80589%
+lower mean frame CPU; the lossy replay adds no new speed measurement.

@@ -19,7 +19,8 @@ def pair(report):
     report["peak_rss_bytes"] = 1
     for decision, tokens in zip(report["decisions"], (582, 485), strict=True):
         decision.update(input_tokens=tokens, new_tokens=13)
-    for key in ("language_token_segments", "language_projection_precision", "torch_version",
+    report["language_projection_precision"] = "unchanged bf16 learned projections"
+    for key in ("language_token_segments", "torch_version",
                 "transformers_version", "platform", "cpu_affinity_count", "cpu_capability",
                 "cpu_representation", "cpu_memory_pages", "cpu_vocab", "peripherals"):
         report[key] = "same-" + key

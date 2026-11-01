@@ -270,6 +270,77 @@ def closed_report(report, replay=True):
         )
 
 
+def mlp_report(report):
+    """Synthetic admission fixture; no pretrained inference is performed here."""
+    from qwengameboy.merged_demo import PHASE_BOUNDARY
+
+    closed_report(report)
+    report.update(
+        cpu_phase_feedback=True, phase_feedback_boundary=PHASE_BOUNDARY,
+        language_int8_scope="mlp",
+        language_projection_precision="symmetric per-row W8 / per-token A8 / int32 products",
+        language_int8_modules=[
+            f"model.layers.{layer}.mlp.{projection}_proj"
+            for layer in range(24) for projection in ("gate", "up", "down")
+        ],
+    )
+    report["independent_check"]["instructions"] = 17632
+    report["independent_check"]["language"].update(
+        stock_call_count=28, greedy_matches=28, max_absolute_logit_error=1.765625,
+        comparison="lossy int8 against pinned unquantized stock on the same token prefix",
+    )
+    for frame, n in zip(report["executions"], (8843, 8778), strict=True):
+        frame.update(instructions=n, cpu_forward_tokens=6*n,
+                     physical_cpu_forwards=6*n-30, replayed_cpu_forwards=30)
+
+
+def test_mlp_only_evidence_declares_loss_and_reproduction_scope(retained):
+    report, image = retained
+    mlp_report(report)
+    result = evidence(report, image)
+    assert result["lossy"] and result["max_logit_error"] == 1.765625
+    page = render(report, image, "a"*40, "d"*64)
+    assert "--language-int8 --language-int8-scope mlp" in page
+    assert "bf16 with 72 MLP-only W8A8 projections" in page
+    assert "language logits are lossy (maximum absolute error 1.765625)" in page
+
+
+def test_unmarked_bf16_cannot_declare_a_lossy_scope(retained):
+    report, image = retained
+    report["language_int8_scope"] = "mlp"
+    with pytest.raises(ValueError, match="bf16 evidence"):
+        evidence(report, image)
+
+
+@pytest.mark.parametrize("corruption", [
+    "attention", "duplicate", "scope", "legacy", "comparison", "greedy", "nan", "negative", "counts",
+])
+def test_unqualified_lossy_evidence_rejected(retained, corruption):
+    report, image = retained
+    mlp_report(report)
+    language = report["independent_check"]["language"]
+    if corruption == "attention":
+        report["language_int8_modules"][0] = "model.layers.0.self_attn.q_proj"
+    elif corruption == "duplicate":
+        report["language_int8_modules"][0] = report["language_int8_modules"][1]
+    elif corruption == "scope":
+        report["language_int8_scope"] = "all"
+    elif corruption == "legacy":
+        report["format"] = "qwengameboy.merged-proof.v2"
+    elif corruption == "comparison":
+        language["comparison"] = "all logits bit-identical to unchanged official stock pretrained Qwen"
+    elif corruption == "greedy":
+        language["greedy_matches"] = 27
+    elif corruption == "nan":
+        language["max_absolute_logit_error"] = float("nan")
+    elif corruption == "negative":
+        language["max_absolute_logit_error"] = -1
+    else:
+        language.update(stock_call_count=27, greedy_matches=27)
+    with pytest.raises(ValueError):
+        evidence(report, image)
+
+
 def test_emitted_phase_packet_export_declares_exact_ack_boundary(retained):
     from qwengameboy.merged_demo import PHASE_BOUNDARY
 
@@ -383,10 +454,12 @@ def test_incomplete_or_mislabeled_replay_cannot_be_exported(retained, corruption
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="optional local JS runtime")
-@pytest.mark.parametrize("mode", ["legacy", "physical", "replayed"])
+@pytest.mark.parametrize("mode", ["legacy", "physical", "replayed", "mlp"])
 def test_actual_export_script_navigates_both_decisions_and_frames(retained, mode):
     report, image = retained
-    if mode != "legacy":
+    if mode == "mlp":
+        mlp_report(report)
+    elif mode != "legacy":
         closed_report(report, mode == "replayed")
     page = render(report, image, "a" * 40, "d" * 64)
     script = page.split("<script>", 1)[1].split("</script>", 1)[0]
@@ -415,6 +488,14 @@ assert.match(get('checks').textContent,/16 CPU retirements/);
 assert.match(get('hardware').textContent,/2 observed logical CPUs, 1 Torch threads/);
 """
     harness = harness.replace("EXPECTED_ROWS", "5" if mode == "legacy" else "6")
+    if mode == "mlp":
+        harness = harness.replace("/16 CPU retirements/", "/17,632 CPU retirements/")
+        harness += """
+assert.match(get('checks').textContent,/28\\/28 greedy choices/);
+assert.match(get('checks').textContent,/lossy.*1.765625/);
+assert.doesNotMatch(get('checks').textContent,/bit for bit/);
+assert.match(get('hardware').textContent,/72 MLP-only W8A8/);
+"""
     subprocess.run(
         ["node", "-e", harness], input=script, text=True, check=True, capture_output=True
     )

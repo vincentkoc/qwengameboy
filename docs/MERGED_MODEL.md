@@ -616,7 +616,8 @@ report SHA-256:
 `67e4ceff7ad4611334ebe38e3fc370f0588dee41665dc3c2551a33405ddda7cb`.
 CPU trace, frame, observations and complete language token segments equal the
 bf16 packet proof above. Runtime source hashes match the implementation files.
-The bf16-only offline exporter intentionally does not admit this lossy report.
+The offline exporter admits it through a separate explicit lossy-evidence guard;
+it never presents these logits as bit-identical to stock.
 
 Sixteen integer-product, scope-rejection and token/vector/phase combined-state
 cases pass in 38.30 s. Two pre-I/O invalid-policy cases pass in 7.61 s; Ruff

@@ -108,7 +108,7 @@ def verify_sources(report, commit):
 
 
 def evidence(report, encoded):
-    """Admit only the passing bf16 two-turn fixture and its retained pixels."""
+    """Admit checked bf16 or explicitly qualified lossy MLP-only evidence."""
     vector = vector_protocol(report)
     closed = report["format"] == "qwengameboy.merged-proof.v3"
     replay = report.get("numeric_replay")
@@ -137,8 +137,27 @@ def evidence(report, encoded):
         "language_sha256": WEIGHTS_SHA256,
         "language_license": "Apache-2.0",
     }
-    if report.get("provenance") != expected_provenance or report.get("language_int8_modules") != []:
-        raise ValueError("this demo requires the checked pinned bf16 source")
+    if report.get("provenance") != expected_provenance:
+        raise ValueError("this demo requires the checked pinned source")
+    modules = report.get("language_int8_modules")
+    lossy = modules != []
+    expected_mlp = [
+        f"model.layers.{layer}.mlp.{projection}_proj"
+        for layer in range(24) for projection in ("gate", "up", "down")
+    ]
+    if lossy and (
+        modules != expected_mlp or not closed or not report.get("cpu_phase_feedback")
+        or report.get("language_int8_scope") != "mlp"
+        or report.get("language_projection_precision")
+        != "symmetric per-row W8 / per-token A8 / int32 products"
+    ):
+        raise ValueError("only the explicitly qualified MLP-only int8 protocol is admitted")
+    if not lossy and (
+        report.get("language_int8_scope") is not None
+        or report.get("language_projection_precision", "unchanged bf16 learned projections")
+        != "unchanged bf16 learned projections"
+    ):
+        raise ValueError("bf16 evidence cannot declare lossy learned projections")
     if report["language_device"] != "cpu" or report["language_dtype"] != "torch.bfloat16":
         raise ValueError("this replay describes CPU-only bf16 inference")
     for name in ("torch_threads", "logical_cpu_count"):
@@ -155,15 +174,21 @@ def evidence(report, encoded):
         raise ValueError("retained image, pixel hash and homebrew formula must agree")
     check = report["independent_check"]
     language = check["language"]
+    error = language["max_absolute_logit_error"]
+    comparison = (
+        "lossy int8 against pinned unquantized stock on the same token prefix" if lossy
+        else "all logits bit-identical to unchanged official stock pretrained Qwen"
+    )
     if (
         check["cpu"] != "every retirement and read/write phase independently replayed"
         or check["frame"] != "23040 pixels match independent pinned C and coordinate formula"
-        or language["max_absolute_logit_error"] != 0
+        or type(error) not in (int, float) or not math.isfinite(error) or error < 0
+        or (not lossy and error != 0)
         or type(language["stock_call_count"]) is not int
         or language["stock_call_count"] <= 0
         or language["greedy_matches"] != language["stock_call_count"]
-        or language["comparison"]
-        != "all logits bit-identical to unchanged official stock pretrained Qwen"
+        or language["comparison"] != comparison
+        or (lossy and (language["stock_call_count"] != 28 or check["instructions"] != 17632))
         or report["continuation"]
         != "safe disk snapshot and fresh combined loader: exact language logits, all CPU numeric bits and host state"
     ):
@@ -235,6 +260,9 @@ def evidence(report, encoded):
         "turns": turns,
         "checked": check["instructions"],
         "stock_calls": language["stock_call_count"],
+        "lossy": lossy,
+        "max_logit_error": error,
+        "language_precision": "bf16 with 72 MLP-only W8A8 projections" if lossy else "bf16 learned layers",
         "threads": report["torch_threads"],
         "cpus": report["logical_cpu_count"],
         "replay": replay is not None,
@@ -269,11 +297,19 @@ def render(report, encoded, source_commit, report_sha256):
         if data["closed_loop"]
         else ""
     )
+    if data["lossy"]:
+        flags += " --language-int8 --language-int8-scope mlp"
+    language_note = (
+        "MLP-only W8A8 learned projections; language logits are lossy "
+        f"(maximum absolute error {data['max_logit_error']}). Exact CPU weights are unquantized."
+        if data["lossy"] else "Unchanged bf16 learned projections; exact CPU weights and state."
+    )
     return (
         TEMPLATE.replace("__PAYLOAD__", payload)
         .replace("__IMAGE__", image)
         .replace("__HASHES__", hashes)
         .replace("__PROOF_FLAGS__", flags)
+        .replace("__LANGUAGE_NOTE__", html.escape(language_note))
     )
 
 
@@ -296,6 +332,7 @@ details{margin:24px 0}#blank{min-height:330px;display:grid;place-content:center;
 </style>
 <p class="tag">Original homebrew · one loadable combined model · retained evidence</p>
 <h1>Qwen chooses. Compiled SM83 executes.</h1>
+<p class="tag">__LANGUAGE_NOTE__</p>
 <p class="muted">Offline replay of a verified run. This page performs no inference. Steps are navigated manually; playback speed says nothing about execution speed.</p>
 <main><section class="panel"><figure><div id="blank">No completed frame yet</div>
 <img id="screen" hidden alt="Actual checked compiled homebrew output: an 8 by 8 striped sprite at x=8 on a white screen" src="data:image/png;base64,__IMAGE__">
@@ -340,8 +377,9 @@ function update(){
  for(const [label,value] of rows){const row=document.createElement('tr');for(const [tag,text] of [['th',label],['td',value]]){const cell=document.createElement(tag);cell.textContent=text;row.append(cell)}body.append(row)}
  document.getElementById('previous').disabled=index===0;document.getElementById('next').disabled=index===steps.length-1;
 }
-document.getElementById('checks').textContent=`${proof.checked.toLocaleString()} CPU retirements and bus phases independently replayed; 23,040 pixels match pinned C and the original formula; ${proof.stock_calls} retained language logit vectors match unchanged stock pretrained Qwen bit for bit. Both state banks resume exactly after disk and fresh-loader continuation.`;
-document.getElementById('hardware').textContent=`Recorded CPU-only workload: ${proof.cpus} observed logical CPUs, ${proof.threads} Torch threads, bf16 learned layers and exact CPU state. This page does not measure the machine viewing it.`;
+const languageCheck=proof.lossy ? `${proof.stock_calls}/${proof.stock_calls} greedy choices agree with stock Qwen; language logits are lossy (maximum absolute error ${proof.max_logit_error}).` : `${proof.stock_calls} retained language logit vectors match unchanged stock pretrained Qwen bit for bit.`;
+document.getElementById('checks').textContent=`${proof.checked.toLocaleString()} CPU retirements and bus phases independently replayed; 23,040 pixels match pinned C and the original formula; ${languageCheck} Both state banks resume exactly after disk and fresh-loader continuation.`;
+document.getElementById('hardware').textContent=`Recorded CPU-only workload: ${proof.cpus} observed logical CPUs, ${proof.threads} Torch threads, ${proof.language_precision} and exact CPU state. This page does not measure the machine viewing it.`;
 document.getElementById('protocol').textContent=`CPU feedback: ${proof.protocol}. The custom scheduler is part of this runtime; ordinary model.generate() is not used for these CPU phases.`+(proof.closed_loop ? ` The guest ends in a closed NOP/JR loop. ${proof.replay ? 'Qualified literal numeric writes replay inside the CPU port; every logical call still enters its owning model.' : 'All CPU forwards execute physically.'}` : '');
 document.getElementById('previous').onclick=()=>{index--;update()};document.getElementById('next').onclick=()=>{index++;update()};update();
 </script></html>

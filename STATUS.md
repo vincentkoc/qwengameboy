@@ -3699,3 +3699,27 @@ is 2.463031/2.611616 s. Physical forwards are 6,774 each, with 105,300/105,294
 literal reuses and 17,550/17,549 atomic records. These small-circuit functional
 costs are not full-memory benchmarks or game FPS. No old commercial state is
 migrated. [Delivery contract and evidence](docs/PHASED_LINK.md).
+
+## Lossy-aware offline evidence export
+
+The exporter now admits the separately qualified MLP-only W8A8 report with an
+explicit manifest/scope and lossy stock-comparison guard. Static and rendered
+labels disclose the actual 1.765625 maximum logit error and 28/28 greedy agreement.
+Unmarked/inconsistent precision, all-projection/attention manifests, nonfinite
+errors and incomplete checks reject. Existing bf16 reports retain exact-logit
+labels. The actual matched bf16 comparison still admits with unchanged metrics.
+
+All 65 exporter/comparison cases pass in 3.60 s, including executed Node
+navigation for both precision modes. The actual retained quantized HTML also
+passes all four stages, final counters, loss/precision text and private-data
+checks. Its 10,243 bytes have SHA-256
+`ff79574f71040fd66bb88c423a99743456cf27760906e50204909b88f3f93961`.
+GUI visual QA remains unverified. The replay performs no inference and carries
+only original homebrew pixels. [Reproduction and limits](docs/DEMO.md).
+
+The uninterrupted boot naturally completes a further 4,194,304-record budget
+at 8,157,770 checked retirements, T=36,039,112 and frame 496. Setup and checked
+execution are 29.386291/6,993.738818 s; saves and progress accounting are outside
+that execution counter. The exact saved state continues toward frame 512 with
+the same token weights and saved DMG LCD/STAT profiles. Full battle and paired
+trade retain their pending controllers. No title/full-turn/trade result follows.
