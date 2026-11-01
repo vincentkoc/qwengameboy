@@ -4322,3 +4322,15 @@ protocol guards. The initial combined CPU/lineage selection passes 65 cases
 in 262.25 s; the merged/verifier selection passes 51 in 35.58 s. Ruff passes.
 This prepares explicit future adoption without changing any live controller
 or claiming a new commercial/merged execution result.
+
+The immutable full-memory commercial frame776 state now passes protocol
+projection at `ece8b52`, retaining 12,635,286 checked records, position472,335,004
+and T=55,654,668 without CPU execution. Its original four-tap ledger and all
+77,894,247 phase-prefix entries remain attributed to their original models.
+Both immutable input banks and the existing derived packet bank pass full
+config/coefficient checks. Two additional pending target-controller disk
+continuation cases pass in 18.36 s, bringing checked protocol coverage to36
+plus four tiny-Qwen runtime cases. The original long jobs remain intact.
+A bounded actual frozen-pretrained MLP-int8 packet continuation now checks this
+source separately; conversion alone establishes no new commercial execution
+or pixel gate. [Exact hashes and boundary](docs/PACKET_STATE.md#immutable-private-cartridge-projection).

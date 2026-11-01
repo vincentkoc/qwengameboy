@@ -127,3 +127,34 @@ Existing boot/merged-lineage regressions pass (43 passed, one skipped), as do
 Existing continuous jobs keep their loaded protocols. Conversion alone does
 not establish commercial future execution, a new merged pretrained gate or
 an isolated speedup.
+
+## Immutable private cartridge projection
+
+The full-memory CLI now converts the already compiled opening frame776 state
+without executing either CPU. The source has 12,635,286 checked records,
+position472,335,004 and T=55,654,668. Its earlier 12,604,800-record four-tap
+prefix remains in the unchanged nested coefficient ledger; the remaining
+30,486 records belong to the one-tap field-token CPU. The protocol ledger
+retains all 77,894,247 old phase tokens and their prefix hash. Both existing
+coefficient banks/configs and immutable source files pass exact admission.
+
+The private source state SHA-256 is
+`b6743cc2e76ab5091cd5739d395cdab4a27ae8eb9c7f84025925ff59149b9109`;
+the projected state is
+`2f2c31988f26b3e330081320fb8789db22cc8179d63bc5c35253eab748ffa35e`.
+The report is
+`a7542e76e925bf5da6d39056bf78c2cd943dee9fe674a6da306d27f5f3b1ea6e`,
+executed at `ece8b529cbd4c94f3f14f0655b3eb2f47c59b877`. The unchanged
+existing packet bank has SHA-256
+`e10d66e72da5ae9211c7d58b1f81aa2eb518b6a104c28b4943fdb6b059615eef`.
+
+Two further actual packet-CPU cases start a new target-bound action controller,
+save it while pending and restore/continue it without repeating the button
+edge. Both bus profiles pass in 18.36 s. This raises checked protocol coverage
+to 36 cases, alongside four tiny random-Qwen runtime cases. Existing
+source-bound action controllers remain ineligible for conversion.
+
+Conversion is preparation only. A separate bounded actual frozen-pretrained
+MLP-int8 packet continuation is running with independent CPU/access checking
+and pinned SameBoy PPU comparison. No new title, uninterrupted boot, battle,
+trade, pixel or performance claim follows from this state conversion.

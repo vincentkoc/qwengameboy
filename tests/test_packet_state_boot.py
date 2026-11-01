@@ -210,3 +210,24 @@ def test_merged_bad_protocol_ledger_rejects_before_machine_restore(merged_packet
     monkeypatch.setattr(model.machine, "restore", forbidden)
     with pytest.raises(ValueError, match="lineage"):
         model.restore(saved)
+
+
+def test_new_target_bound_pending_controller_survives_protocol_restore(projected, tmp_path):
+    from qwengameboy.action_script import ActionScript
+
+    path = tmp_path / "target-controller.safetensors"
+    checkpoint.save_snapshot(projected[3], path)
+    target = make(projected)
+    reference = restore_validated(target, projected[4], path)
+    script = ActionScript(target, [{"buttons": ["RIGHT"], "frames": 1}])
+    validate(target, projected[4], 2, reference=reference, controller=script)
+    save_validated(target, reference, projected[4], path, controller=script)
+    fresh = make(projected)
+    ref, saved_script = restore_validated(fresh, projected[4], path, include_controller=True)
+    restored = ActionScript.restore(fresh, saved_script)
+    assert restored.run.instructions == 2 and restored.run.action.mask == 1
+    before = len(fresh.input_trace)
+    validate(fresh, projected[4], 1, reference=ref, controller=restored)
+    assert restored.run.instructions == 3
+    assert all(event.source != "joypad" for event, _ in fresh.input_trace[before:])
+    assert fresh.protocol_lineage == projected[3]["protocol_lineage"]
