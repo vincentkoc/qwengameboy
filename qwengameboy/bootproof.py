@@ -12,7 +12,7 @@ from . import checkpoint
 from . import core as k
 from .bootstate import private_path, restore_validated, save_validated
 from .core_validate import compare, oracle
-from .machine import Machine
+from .native_runtime import native_machine, native_tape
 from .phase_reference import PhaseBus
 from .sparse_weights import emit
 from .trace_hash import cpu_trace, phase_trace
@@ -109,6 +109,8 @@ def validate(
     controller=None,
     frame_capture=None,
 ):
+    if machine.vector_feedback and (idle_cache or loop_cache):
+        raise ValueError("vector feedback requires literal forward tape, not legacy idle/loop reuse")
     if forward_tape is not None:
         from .forward_tape import ForwardTape
 
@@ -211,6 +213,7 @@ def validate(
     trace_digest, cpu_tokens = cpu_trace(machine.commits)
     phase_digest = phase_trace(machine.phase_tokens)
     report = {
+        "cpu_feedback": machine.vector_feedback,
         "execution_seconds": execution_seconds,
         "resumed_from_instructions": prefix,
         "new_instructions": len(machine.commits) - prefix,
@@ -461,6 +464,9 @@ def main():
             for name in (
                 "bootproof.py",
                 "machine.py",
+                "native_runtime.py",
+                "feedback.py",
+                "feedback_tape.py",
                 "history.py",
                 "packed_history.py",
                 "trace_hash.py",
@@ -504,7 +510,7 @@ def main():
             "proof requires matching MBC3 capacity, full emitted bus phases and DMG I/O"
         )
     initial, memory = post_firmware()
-    machine = Machine(c, weights, data, initial, memory, timing="reads")
+    machine = native_machine(c, weights, data, initial, memory)
     machine.host.divider = 0xAB00
     controller = None
     if args.resume and (args.actions or args.continue_actions):
@@ -546,9 +552,7 @@ def main():
         machine.enable_halt_io()
     tape = None
     if args.forward_tape or args.atomic_records:
-        from .forward_tape import ForwardTape
-
-        tape = ForwardTape(machine, atomic=args.atomic_records)
+        tape = native_tape(machine, atomic=args.atomic_records)
     setup = time.perf_counter() - start
     if frame_capture is not None:
         from .frame_capture import file_digest

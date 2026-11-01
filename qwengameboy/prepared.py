@@ -10,7 +10,7 @@ from . import checkpoint, core
 from .bootproof import validate, verified_input
 from .bootstate import private_path
 from .core_validate import oracle
-from .machine import Machine
+from .native_runtime import native_machine
 from .phase_reference import PhaseBus
 
 
@@ -43,7 +43,7 @@ def create(compiled, weights, data, source):
         raise ValueError(
             "prepared start requires released buttons and a complete shade input image"
         )
-    machine = Machine(
+    machine = native_machine(
         compiled,
         weights,
         data,

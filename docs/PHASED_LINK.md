@@ -390,3 +390,18 @@ replay/coalescing regression cases pass in 47.98 s. Ruff passes.
 These are original homebrew/API qualifications, without a linked speed or
 commercial trade result. The private commercial jobs retain their existing
 token models, saved state and input scripts.
+
+The private `bootproof`, `prepared` and `linked_proof` runners now select native
+token/vector executors directly from their supplied emitted checkpoint. They
+retain the same private asset and independent-checking contracts. Reports label
+`cpu_feedback`; boot/linked launch provenance also binds `native_runtime.py`,
+`feedback.py` and `feedback_tape.py`. `--forward-tape` / `--atomic-records`
+select the matching literal tape. Vector legacy idle/loop policies and HALT IO
+coalescing remain unsupported. Existing token snapshots are not converted.
+
+Real process-boundary homebrew boot/paired resumes pass for both protocols,
+including physical requalification after safe disk loading. The admitted
+reference-prepared VBlank loader also passes actual vector execution and disk
+continuation. Together with explicit-backend/nonphased misuse guards, this
+selection passes ten cases in 156.45 s. These are API/CLI qualifications, not a
+new commercial boot or trade result.

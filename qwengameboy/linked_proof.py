@@ -15,7 +15,7 @@ from .bootproof import new_reference, post_firmware, verified_input
 from .bootstate import private_path
 from .linked_actions import LinkedActionScript, parse_actions
 from .linked_validation import LinkedValidation
-from .machine import Machine
+from .native_runtime import native_machine
 from .prepared import create
 from .reference_play import write_private
 from .trace_hash import cpu_trace, phase_trace
@@ -44,6 +44,7 @@ def summary(driver):
         phase_digest = phase_trace(m.phase_tokens)
         peers.append(
             {
+                "cpu_feedback": m.vector_feedback,
                 "checked_records": checked,
                 "generated_records": len(m.commits),
                 "checked_trace_sha256": trace_digest,
@@ -155,6 +156,9 @@ def main():
                 "linked_actions.py",
                 "async_link.py",
                 "machine.py",
+                "native_runtime.py",
+                "feedback.py",
+                "feedback_tape.py",
                 "history.py",
                 "packed_history.py",
                 "trace_hash.py",
@@ -170,7 +174,7 @@ def main():
     compiled = checkpoint.descriptor(weights)
     if args.resume:
         initial, memory = post_firmware()
-        machines = [Machine(compiled, weights, d, initial, memory, timing="reads") for d in data]
+        machines = [native_machine(compiled, weights, d, initial, memory) for d in data]
         references = [new_reference(m, d) for m, d in zip(machines, data)]
     else:
         pairs = [

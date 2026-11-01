@@ -10,6 +10,13 @@ remain distinct. The host supplies disclosed PPU, DMA, timer, controller and
 serial events, all logged as explicit inputs. No commercial assets, generated
 checkpoints, credentials or private receipts are committed.
 
+Frozen pretrained Qwen text layers and emitted CPU buffers also run inside one
+loadable custom routed model, with distinct preserved state banks. Two actual
+learned actions, returned observations, stock-logit equality, independent CPU/
+pixel checks and fresh-loader continuation pass, including owned vector replay.
+The matched standalone full-memory frame measurement reduces mean process CPU
+by 22.93% across two contended pairs. It is not a merged or game-FPS result.
+
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
 implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
@@ -3559,3 +3566,21 @@ vector and independent buses, including real replay and complete numeric-bit
 equality. Six default-token replay/coalescing regressions pass in 47.98 s.
 Ruff and diff checks pass. No commercial trade or linked performance result is
 claimed; the original commercial token jobs continue without migration.
+
+## Explicit protocol selection in private runners
+
+`native_runtime` selects the native token or vector machine/tape from emitted
+checkpoint metadata. The private boot, prepared-start and linked runners use
+this shared selection and report `cpu_feedback`; launch provenance binds the
+selector and vector sources. Backend overrides and nonphased construction
+reject. Vector legacy idle/loop reuse and HALT IO coalescing remain rejected.
+Existing token checkpoints and active jobs retain their original protocol.
+
+Ten cases pass in 156.45 s: real process-boundary boot and paired resume for
+both protocols, actual literal requalification, safe CPU/reference continuation,
+declared prepared-state disk replay and early misuse guards. All cartridge
+bytes in these cases are original homebrew. No commercial state is migrated,
+and these tests add no speed or completed trade claim.
+
+Six paired-vector timer/serial/atomic cases also pass in 32.44 s after the
+shared tape selector is wired into the scheduler. Ruff and diff checks pass.
