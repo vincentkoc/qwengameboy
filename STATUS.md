@@ -4052,3 +4052,27 @@ normal restoration admits schema21 in both continuations. The immutable source
 hash is rechecked. Private report SHA-256 is recorded in the progress receipt;
 the converted state stays private. This is no new pixel, frame or speed claim,
 and does not migrate any live run.
+
+## Opt-in parallel paired CPU commits
+
+The paired driver can dispatch two isolated native tensor commits concurrently
+at a shared clock. Bus phases, peripheral ticks, cable edges and completion
+delivery remain on the owning thread. Per-CPU arithmetic, coefficients and
+the safe snapshot format are unchanged; serial dispatch remains the default.
+Native profiling overlap rejects before mutation. Errors/interruption settle
+both workers before failed state is exposed; healthy restore permits recovery.
+
+The same frozen full-memory program checks 16,384 new records per variant.
+Canonical traces/inputs/host/positions and all numeric bits agree, with identical
+152,411 physical forwards and 468,494 replayed forwards. Local wall time falls
+118.260107→84.642359 s (28.426955%); process CPU rises
+116.357608→127.865082 s (9.889748%). Setup and independent checking are separate.
+This one contended sequential pair establishes no isolated variance, game FPS
+or trade. All live controllers keep their original loaded runtime.
+
+Forty-four distinct parallel cases pass across scoped runs, plus six fresh-
+process serial/parallel resume cases and five existing serial/native cases.
+Coverage includes both bus profiles, token/packet and four/one-tap CPUs,
+asymmetric phases, real cable bytes, timer wake, IRQ stack, partial safe disk
+state and worker failure/interrupt cleanup. Ruff and diff checks pass.
+[Measurements and boundaries](docs/PERFORMANCE.md#paired-native-profiling-and-commit-dispatch).

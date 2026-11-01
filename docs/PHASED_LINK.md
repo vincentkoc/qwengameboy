@@ -452,3 +452,25 @@ There are 17,550/17,549 literal atomic records, 105,300/105,294 reused forwards,
 and 6,774 physical forwards each. Pending delivery remains in the saved host
 contract. These are functional homebrew checks, not a full-memory performance
 comparison, hardware-fidelity extension, cartridge migration or trade proof.
+
+## Opt-in parallel commit arithmetic
+
+`linked_proof --parallel-cpu` uses two isolated native tensor executors. When
+both peers reach a generated-record commit at the same shared clock, two
+workers consume those records concurrently. Fetch/read/write phases, peripheral
+ticks, cable edges and completion delivery remain on the scheduler's owning
+thread. Arithmetic order within each CPU is unchanged. Serial dispatch remains
+the default; this does not provide a host opcode interpreter.
+
+`ParallelCommitMachines` is also a context manager. Close it after use, including
+exceptions. A worker failure or interruption waits for both workers to settle
+before exposing a failed scheduler; continuation requires a healthy restore.
+Process-global native diagnostic profiling and parallel execution exclude one
+another before mutation. Distinct native executors are required; merged model
+ports are not admitted through this API.
+
+The safe snapshot format is unchanged. Serial and parallel fresh loaders can
+continue one another's checked CPU/cable state. The report discloses dispatch
+and session-only parallel commit batches; thread state is never serialized.
+This option does not change coefficient identity, controller bindings or the
+host schema admitted during ordinary restoration.

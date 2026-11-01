@@ -3,8 +3,10 @@
 import ctypes as c
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from threading import RLock
 
 import numpy as np
 
@@ -124,6 +126,23 @@ class Model(c.Structure):
 
 _library = None
 _scratch = None
+_execution_mode = RLock()
+_parallel_regions = 0
+
+
+@contextmanager
+def parallel_numeric_region():
+    """Exclude the native library's process-global diagnostic counters."""
+    global _parallel_regions
+    with _execution_mode:
+        if library().qgb_profile_enabled():
+            raise ValueError("parallel tensor execution requires native profiling disabled")
+        _parallel_regions += 1
+    try:
+        yield
+    finally:
+        with _execution_mode:
+            _parallel_regions -= 1
 
 
 def library():
@@ -148,6 +167,8 @@ def library():
             capture_output=True,
         )
         _library = c.CDLL(str(target))
+        _library.qgb_profile_enabled.argtypes = []
+        _library.qgb_profile_enabled.restype = c.c_int
         _library.qgb_forward.argtypes = [c.POINTER(Model), c.c_int]
         _library.qgb_forward.restype = c.c_int
         _library.qgb_forward_input.argtypes = [c.POINTER(Model), c.c_int, P, P]
@@ -543,14 +564,20 @@ class NativeExecutor(Executor):
         self.state_dirty = self.support_dirty = False
 
     def profile_start(self):
-        for m in [self.head] + [m for l in self.layers for m in l["maps"].values()]:
-            m.native_cache[3].fill(0)
-        self.lib.qgb_profile(1)
+        with _execution_mode:
+            if _parallel_regions:
+                raise ValueError("native profiling cannot overlap parallel tensor execution")
+            for m in [self.head] + [m for l in self.layers for m in l["maps"].values()]:
+                m.native_cache[3].fill(0)
+            self.lib.qgb_profile(1)
 
     def profile_stop(self):
         totals = (c.c_uint64 * 9)()
-        self.lib.qgb_profile_totals(totals)
-        self.lib.qgb_profile(0)
+        with _execution_mode:
+            if _parallel_regions:
+                raise ValueError("native profiling cannot overlap parallel tensor execution")
+            self.lib.qgb_profile_totals(totals)
+            self.lib.qgb_profile(0)
         matrices = []
         for name, m in [("head", self.head)] + [
             (f"{i}.{n}", m) for i, l in enumerate(self.layers) for n, m in l["maps"].items()

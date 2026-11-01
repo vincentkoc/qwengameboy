@@ -2505,3 +2505,59 @@ navigation verifies all four stages, explicit replay/precision disclosures and
 a private-data allowlist in both exports. GUI visual QA remains unqualified.
 The task-owned lease is released and its exact status verifies `released`;
 no commercial assets were transferred.
+
+## Paired native profiling and commit dispatch
+
+A frozen private full-memory paired wait checks 16,384 new CPU/access records
+per coefficient variant from the same state and fixed held buttons. Its
+controller is not executed or migrated. Canonical histories, inputs, phase
+tokens, host, positions and all shared newest-history/recurrent bits agree
+through T=11,182,524. Both variants perform 152,411 physical forwards.
+
+| Profiled coefficient variant | Setup wall s | Steady wall s | Process CPU s | Native forward wall s | Convolution s |
+|---|---:|---:|---:|---:|---:|
+| Four taps | 15.915633 | 155.235065 | 150.178955 | 150.631401 | 33.820460 |
+| One tap | 25.665677 | 127.584104 | 122.689819 | 123.066635 | 12.724629 |
+
+Native diagnostic counters and Python cProfile are enabled, with three existing
+commercial continuations active. These are stage attributions, not an isolated
+speed or game-FPS comparison. Native inference dominates both intervals; a
+separate exact-record tail screen supplies no evidence to widen the existing
+period bound. Neither screen changes a live run.
+
+The opt-in parallel dispatcher therefore targets isolated native commit
+arithmetic while retaining owning-thread bus/clock/cable handling. It changes
+no arithmetic within a CPU or snapshot format. Global native profiling rejects
+overlap before mutation. Worker errors and interruptions settle both workers
+before the scheduler exposes failure. Serial remains the default.
+
+A subsequent unprofiled serial/parallel pair resumes the identical frozen
+four-tap full-memory source, with its controller held inactive in both runs.
+All 16,384 new records/access schedules per variant are independently checked
+after execution timing. All canonical histories, inputs, phase tokens, host,
+positions, next tokens and full numeric-state bits agree. Both execute 152,411
+physical forwards, replay 468,494 forwards, and end at T=11,182,524. Parallel
+dispatch uses 1,861 simultaneous commit batches, with identical tape counters.
+
+| Dispatch | Machine/restore setup wall s | Execution wall s | Process CPU s | Independent CPU/access checking s |
+|---|---:|---:|---:|---:|
+| Serial | 14.213585 | 118.260107 | 116.357608 | 0.114098 |
+| Parallel commits | 12.470753 | 84.642359 | 127.865082 | 0.116676 |
+
+Wall time falls 28.426955%; process CPU increases 9.889748%. This Darwin arm64
+screen preserves the three active commercial jobs. It is one sequential pair,
+with no isolated variance, commercial FPS or trade claim. Completion metadata
+collection and worker shutdown are inside timing; source/weight loading,
+machine setup, independent checking and final exact-state comparisons are
+outside. Input loading takes 14.450468 s; cumulative process peak RSS across
+both variants is 9,971,580,928 bytes. The private report binds source state and
+all working runtime hashes. Its SHA-256 is
+`6c76219c75dd3932fa81da4880ea789bdec34b68979d077ac892818bb072729f`.
+
+Qualification covers 44 distinct parallel cases across scoped runs: both bus
+profiles, token/phase-packet and four/one-tap circuits, asymmetric records,
+pending safe disk restoration, actual cable bytes, timer wake and IRQ stack
+schedules, profiling exclusion, isolated executors and worker error/interrupt
+cleanup. Six fresh-process cases switch serial/parallel in both directions
+across token/field-vector/phase-packet protocols. Five existing serial/native
+regressions also pass. Coefficients and live controllers remain unchanged.

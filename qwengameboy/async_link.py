@@ -192,15 +192,7 @@ class PhasedLinkedMachines:
             now = self.machines[0].host.cycle
             if self.machines[1].host.cycle != now:
                 raise RuntimeError("asynchronous link clocks diverged")
-            completed = []
-            for i, state in enumerate(self.states):
-                # Do not start another instruction after reporting this peer's
-                # end; the caller may inspect or snapshot that exact boundary.
-                while not state["finished"] and state["due"] == now:
-                    result = self.transition(i)
-                    if result is not None:
-                        completed.append(result)
-                        break
+            completed = self.at_clock(now)
             if completed:
                 return completed
             active = [s["due"] for s in self.states if not s["finished"]]
@@ -210,6 +202,18 @@ class PhasedLinkedMachines:
             if when <= now:
                 raise RuntimeError("asynchronous scheduler made no progress")
             self.link.tick(when - now)
+
+    def at_clock(self, now):
+        completed = []
+        for i, state in enumerate(self.states):
+            # Do not start another instruction after reporting this peer's
+            # end; the caller may inspect or snapshot that exact boundary.
+            while not state["finished"] and state["due"] == now:
+                result = self.transition(i)
+                if result is not None:
+                    completed.append(result)
+                    break
+        return completed
 
     def set_buttons(self, peer, mask):
         """Ordinary input at the shared clock, including inside a peer record."""

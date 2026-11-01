@@ -77,6 +77,10 @@ def summary(driver):
         "cable_edges": driver.scheduler.link.edges,
         "validation": "every completed CPU record and independent bus access; unfinished records retained",
         "execution": "actual emitted weights; host PPU and bit cable disclosed",
+        "cpu_dispatch": "parallel isolated commit arithmetic; owning-thread clock/cable"
+        if hasattr(driver.scheduler, "parallel_commits")
+        else "serial",
+        "session_parallel_commit_batches": getattr(driver.scheduler, "parallel_commits", 0),
         "commercial_frame_or_trade_gate": "not established by a bounded prefix",
     }
 
@@ -92,6 +96,11 @@ def main():
     p.add_argument("--resume", type=Path)
     p.add_argument("--actions", type=Path)
     p.add_argument("--continue-actions", action="store_true")
+    p.add_argument(
+        "--parallel-cpu",
+        action="store_true",
+        help="opt-in two-worker isolated tensor commit dispatch; clock/cable remain serial",
+    )
     p.add_argument(
         "--packed-histories", action="store_true", help="lossless chunked CPU/phase trace storage"
     )
@@ -155,6 +164,7 @@ def main():
                 "linked_validation.py",
                 "linked_actions.py",
                 "async_link.py",
+                "parallel_link.py",
                 "machine.py",
                 "peripherals.py",
                 "native_runtime.py",
@@ -183,7 +193,12 @@ def main():
             for d, path in zip(data, (args.left_start, args.right_start))
         ]
         machines, references = map(list, zip(*pairs))
-    driver = LinkedValidation(PhasedLinkedMachines(*machines), references)
+    scheduler_class = PhasedLinkedMachines
+    if args.parallel_cpu:
+        from .parallel_link import ParallelCommitMachines
+
+        scheduler_class = ParallelCommitMachines
+    driver = LinkedValidation(scheduler_class(*machines), references)
     if args.resume:
         driver.restore(saved)
     if args.packed_histories:
@@ -208,27 +223,31 @@ def main():
     prefix, start_cycle = driver.checked.copy(), machines[0].host.cycle
     start, saves, last_saved = time.perf_counter(), 0.0, None
     stop_reason = "record_budget"
-    while sum(driver.checked) - sum(prefix) < args.records:
-        if controller is not None and not controller.before_step():
-            stop_reason = "action_script_complete"
-            break
-        completed = driver.step()
-        if controller is not None:
-            controller.checked_step()
-        if not completed:
-            stop_reason = "both_guests_stopped"
-            break
-        count = sum(driver.checked) - sum(prefix)
-        if args.save_every and count // args.save_every != (last_saved or 0) // args.save_every:
-            saving = time.perf_counter()
-            save_private(driver, args.save_state, controller)
-            saves += time.perf_counter() - saving
-            last_saved = count
-        if count % 128 < 2:
-            print(
-                json.dumps({"new_checked_records": count, "t_cycles": machines[0].host.cycle}),
-                flush=True,
-            )
+    try:
+        while sum(driver.checked) - sum(prefix) < args.records:
+            if controller is not None and not controller.before_step():
+                stop_reason = "action_script_complete"
+                break
+            completed = driver.step()
+            if controller is not None:
+                controller.checked_step()
+            if not completed:
+                stop_reason = "both_guests_stopped"
+                break
+            count = sum(driver.checked) - sum(prefix)
+            if args.save_every and count // args.save_every != (last_saved or 0) // args.save_every:
+                saving = time.perf_counter()
+                save_private(driver, args.save_state, controller)
+                saves += time.perf_counter() - saving
+                last_saved = count
+            if count % 128 < 2:
+                print(
+                    json.dumps({"new_checked_records": count, "t_cycles": machines[0].host.cycle}),
+                    flush=True,
+                )
+    finally:
+        if args.parallel_cpu:
+            driver.scheduler.close()
     execution = time.perf_counter() - start - saves
     if last_saved != sum(driver.checked) - sum(prefix):
         saving = time.perf_counter()

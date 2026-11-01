@@ -114,9 +114,10 @@ def test_private_boot_cli_restores_the_explicit_protocol(compiled, tmp_path):
     assert first["instructions"] == 64 and first["cpu_feedback"] is vector
     assert first["session_forward_tape"]["reused_forwards"] > 0
     assert "native_runtime.py" in first["runtime_source_sha256"]
-    assert first["runtime_source_sha256"]["peripherals.py"] == hashlib.sha256(
-        Path(peripherals.__file__).read_bytes()
-    ).hexdigest()
+    assert (
+        first["runtime_source_sha256"]["peripherals.py"]
+        == hashlib.sha256(Path(peripherals.__file__).read_bytes()).hexdigest()
+    )
     cli("bootproof", [*common, "--instructions", 32, "--resume", state])
     resumed = json.loads(report.read_text())
     assert resumed["cpu_feedback"] is vector and resumed["instructions"] == 96
@@ -126,7 +127,8 @@ def test_private_boot_cli_restores_the_explicit_protocol(compiled, tmp_path):
     assert saved["machine"]["version"] == 5 and saved["machine"]["halt_io"]["active"]
 
 
-def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path):
+@pytest.mark.parametrize("parallel", [False, True], ids=["serial", "parallel"])
+def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path, parallel):
     c, weights, weights_path, vector = compiled
     data, manifest = inputs(tmp_path)
     initial, memory = post_firmware()
@@ -156,16 +158,25 @@ def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path):
         "--coalesce-halt-io",
     ]
     for budget, total in [(64, 64), (32, 96)]:
-        cli("linked_proof", [*common, "--records", budget])
+        # Enter through either dispatcher, then resume its safe state through
+        # the other in a fresh process. Dispatch is not part of saved physics.
+        use_parallel = parallel if total == 64 else not parallel
+        cli(
+            "linked_proof",
+            [*common, "--records", budget, *(["--parallel-cpu"] if use_parallel else [])],
+        )
         result = json.loads(report.read_text())
+        assert (result["cpu_dispatch"] != "serial") is use_parallel
+        assert (result["session_parallel_commit_batches"] > 0) is use_parallel
         assert all(p["cpu_feedback"] is vector for p in result["peers"])
         assert sum(p["checked_records"] for p in result["peers"]) == total
         assert all(p["session_forward_tape"]["reused_forwards"] > 0 for p in result["peers"])
         assert all(p["halt_io_delivery"]["active"] for p in result["peers"])
         assert "native_runtime.py" in result["runtime_source_sha256"]
-        assert result["runtime_source_sha256"]["peripherals.py"] == hashlib.sha256(
-            Path(peripherals.__file__).read_bytes()
-        ).hexdigest()
+        assert (
+            result["runtime_source_sha256"]["peripherals.py"]
+            == hashlib.sha256(Path(peripherals.__file__).read_bytes()).hexdigest()
+        )
 
 
 @pytest.mark.parametrize(

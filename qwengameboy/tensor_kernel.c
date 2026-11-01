@@ -86,6 +86,7 @@ static uint64_t now_ns(void) {
     return (uint64_t)t.tv_sec*1000000000ULL+t.tv_nsec;
 }
 void qgb_profile(int enabled) { profiling=enabled; forward_ns=forward_calls=norm_ns=conv_ns=gdn_ns=conv_calls=conv_hits=norm_reductions=norm_hits=0; }
+int qgb_profile_enabled(void) { return profiling; }
 void qgb_profile_totals(uint64_t *out) { out[0]=forward_calls;out[1]=forward_ns;out[2]=norm_ns;out[3]=conv_ns;out[4]=gdn_ns;out[5]=conv_calls;out[6]=conv_hits;out[7]=norm_reductions;out[8]=norm_hits; }
 
 static float bf(float x) {
