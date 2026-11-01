@@ -605,6 +605,20 @@ class Machine:
         )
         self.commits, self.phase_tokens = commits, phases
 
+    def enable_packed_events(self):
+        """Losslessly store host/input histories; no event or model state changes."""
+        from .packed_events import PackedEvents
+
+        inputs = self.input_trace
+        events = self.host.events
+        if type(inputs) is not PackedEvents:
+            inputs = PackedEvents(inputs)
+        if type(events) is not PackedEvents:
+            events = PackedEvents(events, paired=False)
+        if not inputs.paired or events.paired:
+            raise ValueError("packed input/host event modes differ from their contracts")
+        self.input_trace, self.host.events = inputs, events
+
     def restore(self, snapshot):
         if snapshot["version"] not in (4, 5):
             raise ValueError("incompatible machine snapshot")

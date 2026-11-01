@@ -2,6 +2,7 @@
 
 import copy
 
+from .packed_events import PackedEvents
 from .packed_history import PackedHistory
 from .peripherals import Event
 
@@ -20,7 +21,7 @@ def immutable(value):
 
 
 def copy_history(value):
-    if type(value) is PackedHistory:
+    if type(value) in (PackedHistory, PackedEvents):
         return value.copy()
     if type(value) is not list:
         return copy.deepcopy(value)
@@ -29,3 +30,7 @@ def copy_history(value):
     for entry in value:
         result.append(entry if immutable(entry) else copy.deepcopy(entry, memo))
     return result
+
+
+def event_token_count(value):
+    return value.token_count if type(value) is PackedEvents else sum(len(t) for _, t in value)

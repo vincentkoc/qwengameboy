@@ -223,6 +223,7 @@ def main():
         "safe_file.py",
         "trace_hash.py",
         "packed_history.py",
+        "packed_events.py",
         "history.py",
         "core.py",
         "sparse_weights.py",

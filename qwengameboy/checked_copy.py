@@ -3,6 +3,7 @@
 import copy
 
 from .history import immutable
+from .packed_events import PackedEvents
 from .packed_history import PackedHistory
 
 
@@ -23,7 +24,7 @@ def replace_cpu(document, replacements):
         for value in values:
             if id(value) in memo:
                 continue
-            if type(value) is PackedHistory:
+            if type(value) in (PackedHistory, PackedEvents):
                 memo[id(value)] = value.copy()
             elif type(value) is list:
                 memo[id(value)] = []

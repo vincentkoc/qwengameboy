@@ -12,6 +12,7 @@ from . import checkpoint
 from . import core as k
 from .bootstate import private_path, restore_validated, save_validated
 from .core_validate import compare, oracle
+from .history import event_token_count
 from .native_runtime import native_machine, native_tape
 from .phase_reference import PhaseBus
 from .sparse_weights import emit
@@ -226,7 +227,7 @@ def validate(
         "cpu_record_tokens": cpu_tokens,
         "bus_phase_tokens": len(machine.phase_tokens),
         "generated_tokens": cpu_tokens + len(machine.phase_tokens),
-        "input_tokens": sum(len(t) for _, t in machine.input_trace),
+        "input_tokens": event_token_count(machine.input_trace),
         "t_cycles": machine.host.cycle,
         "pc": reference.pc,
         "trace_sha256": trace_digest,
@@ -349,6 +350,9 @@ def main():
     )
     parser.add_argument(
         "--packed-histories", action="store_true", help="lossless chunked CPU/phase trace storage"
+    )
+    parser.add_argument(
+        "--packed-events", action="store_true", help="lossless chunked host/input event storage"
     )
     parser.add_argument(
         "--save-every", type=int, default=0, help="checked instructions per private snapshot"
@@ -491,6 +495,7 @@ def main():
                 "feedback_tape.py",
                 "history.py",
                 "packed_history.py",
+                "packed_events.py",
                 "trace_hash.py",
                 "checkpoint.py",
                 "bootstate.py",
@@ -578,6 +583,8 @@ def main():
             frame_capture.provenance["inactive_lcd_configuration"] = declaration
     if args.packed_histories:
         machine.enable_packed_histories()
+    if args.packed_events:
+        machine.enable_packed_events()
     if actions is not None:
         from .action_script import ActionScript
 

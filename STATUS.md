@@ -4547,3 +4547,36 @@ four-tap battle process and both original cable workers remain active. The
 uninterrupted packet boot reaches a further413,312 checked records, frame1141/
 T=82,159,640. These are ongoing CPU/access-checked continuations, with final
 battle/title pixels and completed-script gates still pending.
+
+## Lossless peripheral and input-history storage
+
+Opt-in `--packed-events` now keeps every exact input/token and host event in
+bounded compressed chunks; `--packed-histories` remains independent. CPU
+coefficients and execution are unchanged. Copies retain independent containers,
+reads cannot mutate stored rows, speculative suffix rollback crosses chunk
+boundaries exactly, and safe numeric v6 files preserve the representation while
+readers continue to admit v1–v5 files under their original contracts.
+
+The same immutable9,608,066-record full-memory source contains24,296,097 input
+and626,215 host events. Reversed-order copy-only wall times are19.586460/
+20.867891 s for lists and0.000146/0.000138 s packed. Conversion costs47.433550
+input plus0.877726 host wall seconds upfront. Appending65,536 real-history rows
+costs0.127628/0.127223 s packed versus0.000975/0.000944 s as lists; this is a
+storage/copy tradeoff, without an inference/FPS claim. All values, container
+types and tokens agree; source and six candidate source hashes remain unchanged.
+[Complete setup/storage costs and limits](docs/PERFORMANCE.md#lossless-event-histories).
+
+Storage, snapshot, pending-peer continuation and actual full-frame independent
+C replay/export checks pass54 cases in217.20 s. Five copy/alias checks pass in
+0.31 s, including one new packed-history alias case. CLI help, Ruff and diff
+checks pass. A separate4,096-record-per-variant full-memory physical CPU proof
+and eight-record fresh-loader tail are running; no commercial result is claimed
+before their checks finish.
+
+The qualified packet battle continues through253,056 new CPU/access-checked
+records to frame744/T=52,191,308. Uninterrupted packet boot reaches500,544 new
+checked records/frame1153/T=83,011,232. All original jobs remain preserved.
+The bounded parallel cable worker is nearing its existing record limit; its
+latest state will be migrated only after clean completion, retaining all58
+controller actions and checked history. Completed battle/title/trade pixel
+and game-state gates remain pending.

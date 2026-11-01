@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from qwengameboy.checked_copy import replace_cpu
+from qwengameboy.packed_events import PackedEvents
 from qwengameboy.packed_history import PackedHistory
 from qwengameboy.peripherals import Event
 
@@ -74,3 +75,20 @@ def test_replacement_does_not_visit_discarded_cpu_arrays():
     target = {"replacement": np.array([1], np.float32)}
     actual = replace_cpu({"machine": m}, {id(m["cpu"]): target})
     assert actual["machine"]["cpu"] is target
+
+
+def test_packed_event_copy_keeps_aliases_and_independent_append_only_containers():
+    m = machine()
+    inputs = PackedEvents(m["inputs"])
+    events = PackedEvents(m["host"]["state"]["events"], paired=False)
+    m["inputs"], m["host"]["state"]["events"] = inputs, events
+    document = {"machine": m, "same_inputs": inputs, "same_events": events}
+    result = replace_cpu(document, {id(m["cpu"]): {}})
+    clone = result["machine"]
+    assert result["same_inputs"] is clone["inputs"]
+    assert result["same_events"] is clone["host"]["state"]["events"]
+    assert clone["inputs"] == inputs and clone["inputs"] is not inputs
+    assert clone["host"]["state"]["events"] == events
+    clone["inputs"].append((Event(8, 1, 2, "new"), (7, 8)))
+    del clone["host"]["state"]["events"][:]
+    assert len(inputs) == len(events) == 1

@@ -13,6 +13,7 @@ from . import checkpoint
 from .async_link import PhasedLinkedMachines
 from .bootproof import new_reference, post_firmware, verified_input
 from .bootstate import private_path
+from .history import event_token_count
 from .linked_actions import LinkedActionScript, parse_actions
 from .linked_validation import LinkedValidation
 from .native_runtime import native_machine
@@ -51,7 +52,7 @@ def summary(driver):
                 "phase_prefix_sha256": phase_digest,
                 "phase_prefix_scope": "includes any retained unfinished record",
                 "generated_tokens": sum(len(r) for r in m.commits) + len(m.phase_tokens),
-                "input_tokens": sum(len(t) for _, t in m.input_trace),
+                "input_tokens": event_token_count(m.input_trace),
                 "actual_forward_tokens": m.backend.position - m.memoized_forwards,
                 "memoized_records": m.memoized_instructions,
                 "memoized_forward_tokens": m.memoized_forwards,
@@ -105,6 +106,9 @@ def main():
     )
     p.add_argument(
         "--packed-histories", action="store_true", help="lossless chunked CPU/phase trace storage"
+    )
+    p.add_argument(
+        "--packed-events", action="store_true", help="lossless chunked host/input event storage"
     )
     p.add_argument(
         "--forward-tape", action="store_true", help="opt-in proved per-token numeric replay"
@@ -191,6 +195,7 @@ def main():
                 "feedback_tape.py",
                 "history.py",
                 "packed_history.py",
+                "packed_events.py",
                 "trace_hash.py",
                 "checkpoint.py",
                 "halt_io.py",
@@ -224,6 +229,9 @@ def main():
     if args.packed_histories:
         for m in machines:
             m.enable_packed_histories()
+    if args.packed_events:
+        for m in machines:
+            m.enable_packed_events()
     controller = (
         LinkedActionScript.restore(driver, saved["controller"])
         if args.continue_actions

@@ -18,7 +18,10 @@ from qwengameboy.reference_play import ReferencePlay, png
 from qwengameboy.sparse_weights import emit
 
 
-def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp_path):
+@pytest.mark.parametrize("packed_events", [False, True])
+def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(
+    tmp_path, packed_events
+):
     data = bytearray(original_cartridge())
     # The reference guest writes its marker and draws stripes through ordinary
     # instructions before its declared RAM initial condition is exported.
@@ -48,6 +51,8 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
         dmg_io=True,
     )
     m, ref = create(c, emit(c), data, source)
+    if packed_events:
+        m.enable_packed_events()
     checked_path = tmp_path / "checked.safetensors"
     capture = FrameCapture(tmp_path / "frames")
     result = validate(

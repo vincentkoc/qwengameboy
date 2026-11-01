@@ -2827,3 +2827,67 @@ byte-equivalence check of the complete projected document, not an execution
 benchmark or a measured full-conversion speedup. No CPU executes during it.
 Its private report SHA-256 is
 `7bb472f750928cc41a561ad45e0492ca74342585eee509ddc665093629da03c7`.
+
+## Lossless event histories
+
+`bootproof` and `linked_proof` accept opt-in `--packed-events` independently of
+`--packed-histories`. Input event/token pairs and the disclosed host's raw event
+history use append-only compressed chunks of4,096 rows, a bounded decoded cache
+and an uncompressed tail. Every event field, source, token, order and original
+pair/token list-versus-tuple distinction survives. Reads return values; changing
+a returned list cannot mutate retained history. Suffix truncation supports the
+host's existing speculative-tick rollback.
+
+This changes storage, without executing either CPU, inferring events, omitting
+rows or changing generated coefficients. Conversion requires an upfront pass
+over the old history; normal execution appends every new event. Snapshot and
+projection copies share immutable compressed bytes while retaining independent
+containers. The exact accumulated input-token count avoids decoding the entire
+history merely to report that count.
+
+Numeric snapshot v6 records this opt-in representation explicitly. Readers
+retain v1–v5 support and preserve their admitted list/tuple/packed-integer
+representations. New event tags reject under older format declarations.
+Chunk admission validates compression boundaries, source indices, signed integer
+payloads, counts and container flags, with a64 MiB decoded chunk bound. Model,
+host, reference and action-controller continuation contracts remain separate.
+
+A private storage-only ABBA comparison uses the same immutable full-memory
+9,608,066-record snapshot, SHA-256
+`08218f1b023e9e184bf5e7d8200e92b880234cdf29192b948068457cdb03c4e3`.
+It retains24,296,097 input events/24,863,309 tokens and626,215 host events.
+Every row, event field, container distinction and token agrees outside timing;
+source and all six candidate implementation hashes remain unchanged.
+
+| History-container copy order | Wall s | Process CPU s |
+|---|---:|---:|
+| list | 19.586460 | 19.374320 |
+| packed | 0.000146 | 0.000137 |
+| packed | 0.000138 | 0.000131 |
+| list | 20.867891 | 20.240459 |
+
+One-time input conversion takes47.433550 wall/44.641720 CPU s; host-event
+conversion takes0.877726/0.836383 s. Fixed65,536-row real-history suffix
+append costs0.000975/0.000944 wall s as lists and0.127628/0.127223 s packed.
+Packing adds validation/compression work to each append; the copy savings do
+not make append operations faster. Complete compressed chunk payloads occupy
+79,756,520 input bytes and3,391,950 host-event bytes, plus bounded tails.
+
+The two-history safe file is83,663,752 bytes; save/load takes0.239894/28.050847
+wall s with full validation. This file excludes the CPU, other host fields and
+controller, so it is not compared with whole-snapshot load time. Whole-process
+peak RSS is9,798,352,896 bytes with both representations retained for checking;
+this measures neither steady-state residency nor a resident-memory reduction.
+The local Darwin arm64 runs are contended functional/storage measurements,
+without isolated variance, inference speedup or game FPS claims. Framework
+imports/loading, conversion, copy, append, equality and safe serialization are
+separate. Private benchmark report SHA-256:
+`d95821a4e00439463205626fb3b4019dd47aca457ca79f20a80d3aab822b6d4c`.
+The receipt identifies the uncommitted candidate bytes against base`dc1559a`;
+that base commit itself does not contain the implementation.
+
+Storage/snapshot/pending-peer/full-frame C replay/export checks:54 passed in
+217.20 s. Five copy/alias cases pass in0.31 s, including the new packed-history
+alias check. CLI help, Ruff formatting/lint and whitespace checks pass.
+A separate full-memory actual-forward/fresh-loader comparison remains pending;
+these storage measurements alone establish no new commercial gameplay gate.
