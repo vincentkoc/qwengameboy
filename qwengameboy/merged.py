@@ -1,0 +1,333 @@
+"""A routed Qwen/SM83 model with one parameter bundle and isolated state banks.
+
+This is a custom heterogeneous runtime, not a stock-HF widened checkpoint.
+Language tokens enter frozen Qwen layers; reserved CPU tokens enter exact emitted
+layers. Skipping the inactive bank is an explicit identity gate. The Game Boy
+host ABI owns peripherals, never instruction semantics.
+"""
+
+import hashlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import torch
+from safetensors import safe_open
+from safetensors.torch import save_file
+from torch import nn
+from transformers import Qwen3_5ForCausalLM, Qwen3_5TextConfig
+from transformers.cache_utils import DynamicCache
+
+from . import checkpoint
+from .machine import Machine
+from .native_backend import NativeExecutor
+from .player import Action, ActionRun, observe
+from .sparse_weights import Coordinates, TensorCircuit
+
+FORMAT = "qwengameboy.merged-routed.v1"
+
+
+class ExactBlocks(nn.Module):
+    """Registered numeric circuit parameters, never executable IR or opcodes."""
+
+    def __init__(self, circuit):
+        super().__init__()
+        self.spec = {
+            "config": circuit.config,
+            "machine": circuit.machine,
+            "chip_layers": circuit.chip_layers,
+            "weights": {},
+        }
+        for i, (name, weight) in enumerate(circuit.weights.items()):
+            key = f"w{i}"
+            if isinstance(weight, Coordinates):
+                self.spec["weights"][name] = [key, list(weight.shape)]
+                for suffix, array in zip(("rows", "cols", "values"), weight.arrays()):
+                    self.register_buffer(key + "_" + suffix, torch.from_numpy(array))
+            else:
+                self.spec["weights"][name] = [key, None]
+                self.register_buffer(key, weight.detach())
+
+    def materialize(self):
+        weights = {}
+        for name, (key, shape) in self.spec["weights"].items():
+            if shape is None:
+                weights[name] = getattr(self, key)
+            else:
+                matrix = Coordinates(*shape)
+                arrays = [getattr(self, key + "_" + s).numpy() for s in ("rows", "cols", "values")]
+                matrix.data = {(int(r), int(c)): float(v) for r, c, v in zip(*arrays)}
+                weights[name] = matrix
+        return TensorCircuit(
+            weights,
+            self.spec["config"],
+            SimpleNamespace(hidden=self.spec["config"]["hidden_size"]),
+            self.spec["chip_layers"],
+            self.spec["machine"],
+        )
+
+
+class CircuitPort:
+    """Host ABI adapter. Every ordinary CPU forward enters the combined model."""
+
+    def __init__(self, model):
+        object.__setattr__(self, "owner", model)
+
+    def __getattr__(self, name):
+        return getattr(self.owner.executor, name)
+
+    def __setattr__(self, name, value):
+        setattr(self.owner.executor, name, value)
+
+    def forward(self, token):
+        return self.owner(token + self.owner.cpu_offset, stream="cpu") - self.owner.cpu_offset
+
+
+def _pack(value):
+    """Tensor bits survive the safe snapshot encoder, including bf16 caches."""
+    if isinstance(value, torch.Tensor):
+        value = value.detach().cpu().contiguous()
+        return {
+            "tensor_dtype": str(value.dtype).removeprefix("torch."),
+            "shape": list(value.shape),
+            "bits": value.reshape(-1).view(torch.uint8).numpy().copy(),
+        }
+    if isinstance(value, torch.dtype):
+        return {"dtype": str(value).removeprefix("torch.")}
+    if isinstance(value, torch.device):
+        return {"device": str(value)}
+    if isinstance(value, dict):
+        return {k: _pack(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_pack(v) for v in value]
+    if value is None or type(value) in (str, int, float, bool):
+        return value
+    raise TypeError(f"unsupported language cache field: {type(value).__name__}")
+
+
+def _unpack(value, device):
+    if isinstance(value, dict):
+        if "tensor_dtype" in value:
+            return (
+                torch.from_numpy(value["bits"].copy())
+                .view(getattr(torch, value["tensor_dtype"]))
+                .reshape(value["shape"])
+                .to(device)
+            )
+        if set(value) == {"dtype"}:
+            return getattr(torch, value["dtype"])
+        if set(value) == {"device"}:
+            return torch.device(device)
+        return {k: _unpack(v, device) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_unpack(v, device) for v in value]
+    return value
+
+
+class MergedQwenSM83(nn.Module):
+    """One frozen model, disjoint vocabularies, exact independently clocked banks."""
+
+    def __init__(self, language, circuit, *, provenance=None):
+        super().__init__()
+        self.language = language.eval().requires_grad_(False)
+        self.circuit_blocks = ExactBlocks(circuit)
+        self.cpu_offset = language.config.vocab_size
+        self.cpu_vocab = circuit.config["vocab_size"]
+        self.provenance = provenance or {}
+        self.executor = NativeExecutor(circuit)
+        self.language_cache = None
+        self.language_ids = []
+        self.machine = None
+        self.pending = None
+        self.last_response = None
+        self.bundle_hash = None
+
+    @classmethod
+    def from_sources(cls, language_path, circuit, *, dtype=torch.bfloat16):
+        """Load only frozen text layers from the supplied local official checkpoint."""
+        path = Path(language_path)
+        config = json.loads((path / "config.json").read_text())["text_config"]
+        with torch.device("meta"):
+            language = Qwen3_5ForCausalLM(Qwen3_5TextConfig(**config))
+        sd = {}
+        for shard in sorted(path.glob("*.safetensors")):
+            with safe_open(shard, framework="pt") as source:
+                for key in source.keys():  # noqa: SIM118 - safe_open is not iterable
+                    prefix = "model.language_model."
+                    if key.startswith(prefix):
+                        sd["model." + key[len(prefix) :]] = source.get_tensor(key).to(dtype)
+        sd["lm_head.weight"] = sd["model.embed_tokens.weight"]
+        language.load_state_dict(sd, strict=True, assign=True)
+        language.tie_weights()
+        from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextRotaryEmbedding
+
+        language.model.rotary_emb = Qwen3_5TextRotaryEmbedding(language.config)
+        return cls(language, circuit)
+
+    @torch.inference_mode()
+    def forward(self, input_ids, *, stream="language"):
+        if stream == "cpu":
+            if type(input_ids) is not int or not self.cpu_offset <= input_ids < (
+                self.cpu_offset + self.cpu_vocab
+            ):
+                raise ValueError("CPU stream requires one reserved CPU token")
+            return self.cpu_offset + self.executor.forward(input_ids - self.cpu_offset)
+        if stream != "language":
+            raise ValueError("unknown model stream")
+        ids = torch.as_tensor(input_ids, dtype=torch.long, device=self.language.device).reshape(
+            1, -1
+        )
+        if ids.numel() == 0 or ids.min() < 0 or ids.max() >= self.cpu_offset:
+            raise ValueError("reserved CPU tokens cannot enter the language cache")
+        output = self.language(
+            ids, past_key_values=self.language_cache, use_cache=True, logits_to_keep=1
+        )
+        self.language_cache = output.past_key_values
+        self.language_ids.extend(ids[0].tolist())
+        return output.logits[0, -1]
+
+    def attach(self, program, **options):
+        if self.machine is not None:
+            raise ValueError("a machine is already attached")
+        circuit = self.circuit_blocks.materialize()
+        self.machine = Machine(
+            checkpoint.descriptor(circuit),
+            circuit,
+            program,
+            backend=lambda _: CircuitPort(self),
+            **options,
+        )
+        return self.machine
+
+    def generate(self, input_ids, *, eos, max_new_tokens=64):
+        """Greedy language continuation; CPU state does not advance here."""
+        logits = self(input_ids)
+        output = []
+        for _ in range(max_new_tokens):
+            token = int(logits.argmax())
+            output.append(token)
+            logits = self([token])  # Cache includes the last token, including EOS.
+            if token in eos:
+                return output
+        raise RuntimeError("language action token budget exhausted")
+
+    def decide(self, tokenizer, messages, *, max_new_tokens=64):
+        if self.machine is None or self.pending is not None:
+            raise ValueError("language decision requires an attached idle machine")
+        prompt = tokenizer.apply_chat_template(
+            messages, tokenize=True, add_generation_prompt=True, enable_thinking=False
+        )
+        if prompt[: len(self.language_ids)] != self.language_ids:
+            raise ValueError("chat continuation must extend the preserved language prefix")
+        eos = {tokenizer.convert_tokens_to_ids("<|im_end|>"), tokenizer.eos_token_id}
+        output = self.generate(
+            prompt[len(self.language_ids) :], eos=eos, max_new_tokens=max_new_tokens
+        )
+        self.last_response = tokenizer.decode(output, skip_special_tokens=True)
+        action = Action.parse(self.last_response)
+        self.pending = ActionRun(self.machine, action)
+        return action
+
+    def advance(self, instruction_budget):
+        if self.pending is None:
+            raise ValueError("no internally generated action pending")
+        if not self.pending.advance(instruction_budget):
+            return None
+        self.pending = None
+        return observe(self.machine)
+
+    def save(self, path):
+        """One safe weight file contains both frozen learned and exact CPU tensors."""
+        sd = {
+            k: v.detach().cpu().contiguous()
+            for k, v in self.state_dict().items()
+            if k != "language.lm_head.weight"
+        }
+        save_file(
+            sd,
+            str(path),
+            metadata={
+                "format": FORMAT,
+                "language_config": self.language.config.to_json_string(),
+                "cpu_spec": json.dumps(self.circuit_blocks.spec),
+                "provenance": json.dumps(self.provenance),
+            },
+        )
+        with open(path, "rb") as source:
+            self.bundle_hash = hashlib.file_digest(source, "sha256").hexdigest()
+
+    @classmethod
+    def load(cls, path):
+        with safe_open(path, framework="pt") as source:
+            meta = source.metadata()
+            if meta.get("format") != FORMAT:
+                raise ValueError("unsupported combined model format")
+            config = Qwen3_5TextConfig(**json.loads(meta["language_config"]))
+            with torch.device("meta"):
+                language = Qwen3_5ForCausalLM(config)
+            sd = {
+                k.removeprefix("language."): source.get_tensor(k)
+                for k in source.keys()  # noqa: SIM118 - safe_open is not iterable
+                if k.startswith("language.")
+            }
+            sd["lm_head.weight"] = sd["model.embed_tokens.weight"]
+            language.load_state_dict(sd, strict=True, assign=True)
+            language.tie_weights()
+            from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextRotaryEmbedding
+
+            language.model.rotary_emb = Qwen3_5TextRotaryEmbedding(config)
+            blocks = ExactBlocks.__new__(ExactBlocks)
+            nn.Module.__init__(blocks)
+            blocks.spec = json.loads(meta["cpu_spec"])
+            for key in source.keys():  # noqa: SIM118 - safe_open is not iterable
+                if key.startswith("circuit_blocks."):
+                    blocks.register_buffer(key[len("circuit_blocks.") :], source.get_tensor(key))
+            model = cls(language, blocks.materialize(), provenance=json.loads(meta["provenance"]))
+        with open(path, "rb") as source:
+            model.bundle_hash = hashlib.file_digest(source, "sha256").hexdigest()
+        return model
+
+    def snapshot(self):
+        if self.bundle_hash is None or self.machine is None:
+            raise ValueError("save/load the combined model before checkpointing")
+        cache = (
+            None
+            if self.language_cache is None
+            else [
+                {"class": type(layer).__name__, "fields": _pack(vars(layer))}
+                for layer in self.language_cache.layers
+            ]
+        )
+        return {
+            "format": FORMAT,
+            "bundle_hash": self.bundle_hash,
+            "machine": self.machine.snapshot(),
+            "language_cache": cache,
+            "language_ids": self.language_ids.copy(),
+            "last_response": self.last_response,
+            "pending": None if self.pending is None else self.pending.snapshot(),
+        }
+
+    def restore(self, snapshot):
+        if snapshot["format"] != FORMAT or snapshot["bundle_hash"] != self.bundle_hash:
+            raise ValueError("combined model checkpoint identity mismatch")
+        if self.machine is None:
+            raise ValueError("attach the same original program before restore")
+        cache = None
+        if snapshot["language_cache"] is not None:
+            cache = DynamicCache(config=self.language.config)
+            if len(cache.layers) != len(snapshot["language_cache"]):
+                raise ValueError("language cache layer count mismatch")
+            for layer, saved in zip(cache.layers, snapshot["language_cache"]):
+                if type(layer).__name__ != saved["class"]:
+                    raise ValueError("language cache layer type mismatch")
+                layer.__dict__.update(_unpack(saved["fields"], self.language.device))
+        self.machine.restore(snapshot["machine"])
+        self.language_cache = cache
+        self.language_ids = snapshot["language_ids"].copy()
+        self.last_response = snapshot["last_response"]
+        self.pending = (
+            None
+            if snapshot["pending"] is None
+            else ActionRun.restore(self.machine, snapshot["pending"])
+        )

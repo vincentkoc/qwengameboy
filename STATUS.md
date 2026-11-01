@@ -2690,3 +2690,33 @@ This closes the diagnosed stale-attribute cases. It does not qualify VRAM-source
 DMA conflicts, every OAM scan-bus latch interaction, OAM corruption or the full
 hardware FIFO. Commercial jobs continue their own selected profiles; their
 frames are not reclassified by homebrew evidence.
+
+## Merged-model priority: routed parameter bundle
+
+The owner has prioritized merged pretrained integration before remaining PPU,
+commercial boot, animation and trade gates. Bounded task-needed Crabbox use and
+quantized learned weights are authorized; exact CPU coefficients/state remain
+unchanged. Existing commercial jobs and private evidence are preserved.
+
+`merged.py` now implements one registered model with frozen Qwen text layers,
+registered emitted CPU coefficients, a joint disjoint token namespace and one
+routed forward entry. The peripheral ABI enters that model for CPU forwards;
+this does not invoke the existing separate external player. One safetensors
+weight file contains both banks. Runtime snapshots bind to its hash and retain
+both caches and pending action state. This is a custom heterogeneous runtime,
+not a stock-HF dense merged checkpoint. See `docs/MERGED_MODEL.md`.
+
+Two local tests pass in 11.82 s: matched tiny stock-HF prefill/continuation logits
+are bit-identical, actual CPU retirements match the scalar reference, both
+inactive banks preserve numeric state, and safe disk/fresh-loader continuation
+is exact. The fixture language weights are untrained; pretrained action to
+completed frame to continued language is the next gate, not an achieved claim.
+
+Crabbox doctor/auth/capacity checks pass. One task-owned small AWS c7a.2xlarge
+lease has eight observed CPUs and no observed GPU, a one-hour TTL and 20-minute
+idle expiry. The inspected initial sync is 194 code/test files, 1,891,473 bytes;
+commercial assets remain local. Public pinned Apache-2.0 language weights are
+transferred separately. Broker usage currently reports this sole instance type
+at USD 0.12 estimated / USD 3 reserved; those are observed broker figures, not
+an independent provider invoice. Task-owned capacity will be released after
+proof and measurements. Credentials and account policy are unchanged.
