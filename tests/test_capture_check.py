@@ -97,6 +97,14 @@ def test_capture_requires_every_observed_c_frame_and_exact_pixels(ledger):
     different.observe(1, pixels[0])
     assert different.result()["different_capture_indices"] == [1]
     assert not different.result()["pixel_match"]
+    diagnostic = different.result()["different_frames"][0]
+    assert diagnostic["capture_index"] == 1
+    assert diagnostic["different_pixels"] == 23040 * 3 // 4
+    assert diagnostic["first_differences_xy_emitted_reference"][0] == [0, 0, 0, 1]
+    assert len(diagnostic["first_differences_xy_emitted_reference"]) == 8
+    bad_shape = CaptureCheck(manifest, saved, checked)
+    with pytest.raises(ValueError, match="dimensions"):
+        bad_shape.observe(0, b"")
 
 
 @pytest.mark.parametrize(

@@ -106,7 +106,7 @@ class CaptureCheck:
             or first + len(frames) > len(host["frame_hashes"])
         ):
             raise ValueError("checked capture manifest/snapshot/trace provenance mismatch")
-        self.pixels, self.expected, self.observed = [], {}, {}
+        self.pixels, self.expected, self.observed, self.differences = [], {}, {}, {}
         previous_records, previous_position, previous_cycle = start, -1, d["start_cycle"]
         for i, entry in enumerate(frames):
             if not isinstance(entry, dict):
@@ -148,7 +148,22 @@ class CaptureCheck:
         if index in self.expected:
             if index in self.observed:
                 raise ValueError("capture C frame observed more than once")
+            if len(pixels) != 23040:
+                raise ValueError("capture C frame has unexpected pixel dimensions")
             self.observed[index] = hashlib.sha256(pixels).hexdigest()
+            if self.observed[index] != self.expected[index]:
+                emitted = self.pixels[index - self.document["first_capture_index"]]
+                count, first = 0, []
+                for at, (a, b) in enumerate(zip(emitted, pixels, strict=True)):
+                    if a != b:
+                        count += 1
+                        if len(first) < 8:
+                            first.append([at % 160, at // 160, a, b])
+                self.differences[index] = {
+                    "capture_index": index,
+                    "different_pixels": count,
+                    "first_differences_xy_emitted_reference": first,
+                }
 
     def result(self):
         missing = sorted(self.expected.keys() - self.observed.keys())
@@ -161,5 +176,6 @@ class CaptureCheck:
             "pixel_match": not missing and not different,
             "missing_capture_indices": missing,
             "different_capture_indices": different,
+            "different_frames": [self.differences[i] for i in different],
             "scope": "each recorded new host VBlank image versus independently replayed C pixels; source image excluded",
         }

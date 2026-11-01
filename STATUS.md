@@ -2297,3 +2297,31 @@ an otherwise identical reference instance. Seven independent callback, serial,
 frame/button and rapid-toggle cases pass in 5.71 s (seven slower/unrelated cases
 deselected). Production PPU behavior is unchanged; startup output/timing remains
 a distinct qualification gate.
+
+The original evolution continuation now saves 570,088 checked records /
+2,728,476 T / 32 completed frames, without a later reference-preparation jump
+or additional buttons. The latest budget adds 279,874 records; separate setup,
+execution and save costs are 6.206721 / 745.569540 / 12.349241 s. Complete CPU/
+phase hashes are `69e538e004b5aae3651123bc18e1f55101575d6d41b5dab6e759b375368ad594`
+and `a765c61552eb3f26bfe3c22d4fd76c40ea137a9b752d77c7fac97e57655a3f05`.
+All 23,040 final pixels, five state bytes and both 176→178 species transitions
+match pinned C replay. Final pixel hash:
+`8de4cde15d1bdeb96b5a5fbd1b3837f97eb1e2a2a161f115eddc8426b0b0bc5f`.
+The meaningful post-evolution overworld PNG and adjacent provenance are exported
+privately and visually checked. This replaces the separate prepared portrait
+as the latest export; it is still a prepared start, not uninterrupted boot.
+
+Every one of the 18 new captures is CPU/access checked, but independent C
+comparison fails 15 intermediate displays (absolute indices 16–30). Indices
+16–22 differ at 33 pixels, index 23 at 20, and indices 24–30 at 10; final index
+31 and the first two recorded frames agree. The diagnostic report retains
+bounded coordinates and shade values. No offset search, reference-pixel
+substitution, verified commercial GIF or full-animation claim is made. The
+cause of these transient differences remains unqualified.
+
+Final PNG metadata now carries intermediate capture results and explicitly
+discloses failures while retaining its separate final-frame proof. Twenty-six
+ledger/codec/admission and actual emitted capture/C/PNG/GIF regressions pass in
+64.06 s (one unchanged scripted case deselected), including exact failure
+counts, rejected malformed C images and final-only provenance. Commercial boot,
+full-turn battle and the linked Kadabra controller remain active.

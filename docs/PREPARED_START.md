@@ -76,6 +76,14 @@ retirement records. It never supplies pixels to execution. Missing or different
 C frames fail the comparison. This offline ledger is not a cryptographic
 execution attestation.
 
+For each differing capture the report retains the differing-pixel count and
+the first eight coordinates with emitted/C shade values. These diagnostics do
+not change alignment or supply reference pixels to execution. A final PNG may
+still qualify when its own full display and state checks pass; its adjacent
+metadata carries the intermediate capture comparison and explicitly limits
+the proof to that final frame. A verified review GIF requires every included
+capture to agree.
+
 Captured frames use their original VBlank ordinals in the independent replay;
 there is no pixel search or inferred offset. The first LCD-on startup frame
 after a power cycle cannot qualify because the C renderer suppresses that

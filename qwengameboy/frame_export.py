@@ -184,6 +184,7 @@ def prepare_frame(
             "recipe_rom_sha256": source["recipe"]["rom_sha256"],
             "scope": "declared reference-prepared initial condition; source image excluded from new-frame proof",
         },
+        "capture_comparison": comparison.get("captured_frames"),
         "proof_status": {
             "status": "verified compiled prepared frame",
             "report": str(report_path),
@@ -215,6 +216,13 @@ def prepare_frame(
                 "C LCD-off ticks separately observed; first-on startup and early-I/O equivalence excluded"
             ]
             if power_alignment
+            else []
+        )
+        + (
+            [
+                "some intermediate captured frames differ from C; this export qualifies the final frame only"
+            ]
+            if comparison.get("captured_frames", {}).get("pixel_match") is False
             else []
         ),
     }

@@ -147,6 +147,7 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
     assert document["proof_status"]["new_frame_pixels_matched"] == 23040
     assert document["proof_status"]["complete_new_frame_intervals"] == 2
     assert document["visual_status"] == "nonuniform"
+    assert document["capture_comparison"] == valid["captured_frames"]
     if shutil.which("ffmpeg"):
         clip_path = image_path.with_suffix(".gif")
         clip_args = (
@@ -171,6 +172,11 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
         with pytest.raises(ValueError, match="every captured frame"):
             export_clip(*clip_args, commit="test-export")
         assert clip_path.read_bytes() == clip_bytes
+        forged["captured_frames"]["pixel_match"] = False
+        comparison_path.write_text(json.dumps(forged))
+        final_only = export_frame(*args, commit="test-final-only")
+        assert final_only["capture_comparison"] == forged["captured_frames"]
+        assert any("final frame only" in limit for limit in final_only["limits"])
         comparison_path.write_text(json.dumps(valid))
     expected_image = image_path.read_bytes()
     report_path.write_text(json.dumps(dict(result, succeeded=True, trace_sha256="invalid")))
