@@ -191,6 +191,14 @@ int qgb_sameboy_ppu_position(void *context,uint16_t *out){
     out[4]=p->gb.io_registers[GB_IO_STAT]&3;
     out[5]=p->gb.io_registers[GB_IO_LY];return 0;
 }
+int qgb_sameboy_ppu_signals(void *context,uint8_t *out){
+    struct qgb_sameboy *p=context;if(!p->ppu_frames)return -1;
+    out[0]=p->gb.io_registers[GB_IO_LY];out[1]=p->gb.io_registers[GB_IO_STAT];
+    out[2]=p->gb.io_registers[GB_IO_IF];out[3]=p->gb.lyc_interrupt_line;
+    out[4]=p->gb.stat_interrupt_line;out[5]=p->gb.oam_read_blocked;
+    out[6]=p->gb.oam_write_blocked;out[7]=p->gb.vram_read_blocked;
+    out[8]=p->gb.vram_write_blocked;return 0;
+}
 
 /* Legitimate battery-backed cartridge input, only before any guest execution.
    The game still loads and validates its own save through ordinary code. */

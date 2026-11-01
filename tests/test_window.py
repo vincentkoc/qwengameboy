@@ -164,7 +164,7 @@ def test_disabled_window_snapshot_requires_exact_shift_and_legacy_admission():
     while p.ppu_x < 4:
         p.tick(1)
     good = p.snapshot()
-    assert good["version"] == 13 and good["state"]["window_bg_shift"] == 1
+    assert good["version"] == 14 and good["state"]["window_bg_shift"] == 1
     for value in (True, -1, 2, 1.0, None):
         bad = copy.deepcopy(good)
         bad["state"]["window_bg_shift"] = value

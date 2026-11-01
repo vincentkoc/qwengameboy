@@ -41,7 +41,7 @@ not a hardware-completeness or commercial-compatibility claim.
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
   mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
-  peripherals 13. Serial-idle
+  peripherals 14. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
@@ -2440,3 +2440,33 @@ CPU-preparation and scalar CPU/access proofs remain distinct. Original older
 renderer mismatches remain recorded. Seven original constant-color palette
 edge samples reproduce a two-pixel scanout phase gap; the remaining gate is
 timing fidelity, not missing assets. Full-animation/verified-clip stays open.
+
+## Opt-in LCD power and scanline clocks
+
+`Machine(..., timing="reads", lcd_timing="dmg")` now admits a separate reset-entry
+clock profile with generated write phases. Existing snapshots retain legacy
+clocks. The first LCD-on line has no object search and starts in mode 0; its
+frame wraps at enable+70,222 T. Following frame intervals are 70,224 T. LY
+readback, mode changes, LYC comparison, OAM IRQ pulses and VBlank entry use
+separate edges. Startup output blanking remains the independent `lcd_startup`
+option; no palette-specific delay or guest opcode logic was added.
+
+Eight original peripheral cases compare LY, STAT, IF and both IRQ latches at
+every T-cycle through two frame intervals (140,449 samples each) to CPU-disabled
+pinned SameBoy. Four moving palette edges match all 23,040 pixels. Transition
+latch replay, admission and the explicit split-bus gap complete 24 passing
+cases in 17.75 s. Eighteen unchanged legacy host cases pass in 4.04 s.
+Two actual compiled cases also match both complete independent PPU images:
+35,513 / 35,512 scalar-checked records, 143,696 / 143,692 T, 199 generated writes
+each; this initial selection passes in 35.68 s. Exact disk continuation is
+checked with all numeric state, host state, input history and CPU/phase hashes
+equal after 64 further retirements; the final two cases pass in 39.11 s.
+
+Peripheral schema 14 retains the selected clock profile, first-line state and
+HBlank IRQ edge. Earlier snapshots migrate only with legacy defaults; absent or
+incompatible new latches reject before mutation. This qualifies the stated
+clock cases, not a complete fetch FIFO, DMA/PPU interaction, STAT-write transient
+or OAM-corruption model. The existing BUS ABI still couples read/write access
+to public mode; a retained independent sample shows VRAM reads blocked while
+writes remain open before mode 3. Commercial runs keep their original profiles;
+no evolution frame or clip is reclassified by this new homebrew evidence.

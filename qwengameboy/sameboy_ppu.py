@@ -157,3 +157,22 @@ class SameBoyPPUTrace:
 
     def close(self):
         self._probe.close()
+
+    def signals(self):
+        """Read-only DMG oracle IRQ and bus gates, never a machine input."""
+        self._probe.check_open()
+        values = (c.c_uint8 * 9)()
+        if self._probe.lib.qgb_sameboy_ppu_signals(self._probe.context, values):
+            raise RuntimeError("independent PPU signal observation failed")
+        names = (
+            "ly",
+            "stat",
+            "if",
+            "lyc_line",
+            "stat_line",
+            "oam_read_blocked",
+            "oam_write_blocked",
+            "vram_read_blocked",
+            "vram_write_blocked",
+        )
+        return dict(zip(names, values))

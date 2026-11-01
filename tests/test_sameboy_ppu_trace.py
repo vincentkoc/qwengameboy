@@ -9,10 +9,12 @@ from test_palette_priority import cartridge, expected_frame
 from test_sameboy_reference import sources  # noqa: F401
 
 from qwengameboy import core
-from qwengameboy.bootproof import post_firmware, validate
+from qwengameboy.bootproof import new_reference, post_firmware, validate
+from qwengameboy.bootstate import restore_validated
 from qwengameboy.capture_check import decode_capture_png
 from qwengameboy.forward_tape import ForwardTape
 from qwengameboy.frame_capture import FrameCapture
+from qwengameboy.idle_cache import same_state
 from qwengameboy.machine import Machine
 from qwengameboy.sameboy_ppu import SameBoyPPUTrace, generated_writes, prepared_power_epoch
 from qwengameboy.sameboy_reference import SameBoyReference
@@ -131,7 +133,8 @@ def test_declared_memory_seed_drives_independent_dma_and_ppu_without_cpu(sources
 
 
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
-def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus_start):  # noqa: F811
+@pytest.mark.parametrize("lcd_timing", ["legacy", "dmg"])
+def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus_start, lcd_timing):  # noqa: F811
     data, expected = cartridge(0), expected_frame(0)
     compiled = core.compile_core(
         core.DEFAULT_PAGES + ((0xFE80, "ram"),),
@@ -145,10 +148,19 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus
         bus_start=bus_start,
     )
     initial, memory = post_firmware()
+    weights = emit(compiled)
     machine = Machine(
-        compiled, emit(compiled), data, initial, memory, timing="reads", lcd_startup="dmg"
+        compiled,
+        weights,
+        data,
+        initial,
+        memory,
+        timing="reads",
+        lcd_startup="dmg",
+        lcd_timing=lcd_timing,
     )
     machine.enable_halt_io()
+    reference = new_reference(machine, data)
     tape = ForwardTape(machine, atomic=True)
     capture = FrameCapture(tmp_path / "frames", limit=2)
     try:
@@ -156,6 +168,7 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus
             machine,
             data,
             40000,
+            reference=reference,
             stop_at_frame=2,
             forward_tape=tape,
             save_path=tmp_path / "checked.safetensors",
@@ -191,6 +204,7 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus
             json.dumps(
                 {
                     "bus_start": bus_start,
+                    "lcd_timing": lcd_timing,
                     **proof,
                     "instructions": result["instructions"],
                     "callbacks": [{k: v for k, v in f.items() if k != "pixels"} for f in callbacks],
@@ -200,3 +214,21 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus
         )
     finally:
         checker.close()
+    if lcd_timing == "dmg":
+        restored = Machine(compiled, weights, data, initial, memory, timing="reads")
+        restored_reference = restore_validated(restored, data, tmp_path / "checked.safetensors")
+        assert restored.host.lcd_timing == "dmg"
+        assert same_state(machine.backend.snapshot(), restored.backend)
+        assert restored.host.snapshot() == machine.host.snapshot()
+        reports = []
+        for owner, ref in ((machine, reference), (restored, restored_reference)):
+            tape = ForwardTape(owner, atomic=True)
+            try:
+                reports.append(validate(owner, data, 64, reference=ref, forward_tape=tape))
+            finally:
+                tape.detach()
+        assert same_state(machine.backend.snapshot(), restored.backend)
+        assert restored.host.snapshot() == machine.host.snapshot()
+        assert list(restored.input_trace) == list(machine.input_trace)
+        for name in ("trace_sha256", "phase_trace_sha256", "instructions", "t_cycles"):
+            assert reports[0][name] == reports[1][name]

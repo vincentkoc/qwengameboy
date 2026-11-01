@@ -29,6 +29,7 @@ class Machine:
         serial_timing="fixed",
         dma_timing="legacy",
         lcd_startup="legacy",
+        lcd_timing="legacy",
     ):
         if timing not in ("boundary", "mcycle", "reads"):
             raise ValueError("invalid bus timing")
@@ -66,6 +67,16 @@ class Machine:
         ):
             raise ValueError("DMG LCD startup requires a reset entry with emitted write phases")
         self.bus_control = 0
+        if lcd_timing not in ("legacy", "dmg") or (
+            lcd_timing == "dmg"
+            and (
+                host_start is not None
+                or ram_image is not None
+                or timing != "reads"
+                or not compiled.tables.get("timed_writes")
+            )
+        ):
+            raise ValueError("DMG LCD timing requires a reset entry with emitted write phases")
         self.compiled = compiled
         start = bool(compiled.tables.get("bus_start"))
         self.fetch_edge = 0 if start else 4
@@ -81,6 +92,7 @@ class Machine:
             serial_timing=serial_timing,
             dma_timing=dma_timing,
             lcd_startup=lcd_startup,
+            lcd_timing=lcd_timing,
         )
         self.input_trace = []
         self.commits = []

@@ -54,7 +54,7 @@ def test_legacy_inactive_admission_and_ambiguous_active_rejection():
     saved = p.snapshot()
     saved["version"] = 6
     p.restore(saved)
-    assert p.snapshot()["version"] == 13
+    assert p.snapshot()["version"] == 14
     p = started()
     before = p.snapshot()
     saved = p.snapshot()

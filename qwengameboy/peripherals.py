@@ -65,6 +65,9 @@ class Peripherals:
     dmg_io: bool = False
     lcd_startup: str = "legacy"
     startup_blank: bool = False
+    lcd_timing: str = "legacy"
+    lcd_first_line: bool = False
+    ppu_hblank_at: int = 0
 
     def __post_init__(self):
         if self.serial_timing not in ("fixed", "divider"):
@@ -75,6 +78,15 @@ class Peripherals:
             raise ValueError("invalid LCD startup profile")
         if type(self.startup_blank) is not bool or self.startup_blank:
             raise ValueError("LCD startup pending state requires a validated snapshot")
+        if self.lcd_timing not in ("legacy", "dmg"):
+            raise ValueError("invalid LCD timing profile")
+        if (
+            type(self.lcd_first_line) is not bool
+            or self.lcd_first_line
+            or type(self.ppu_hblank_at) is not int
+            or self.ppu_hblank_at
+        ):
+            raise ValueError("LCD timing latches require a validated snapshot")
 
     @staticmethod
     def unused_io(address):
@@ -193,6 +205,8 @@ class Peripherals:
                 self.emit(0xFF44, 0, "ppu")
             if was_on != bool(value & 128):
                 self.startup_blank = bool(value & 128) and self.lcd_startup == "dmg"
+                self.lcd_first_line = bool(value & 128) and self.lcd_timing == "dmg"
+                self.ppu_hblank_at = 0
                 if value & 128:
                     self.window_y_triggered = self.ly == self.mirror[0xFF4A]
                 self.update_stat()
@@ -242,9 +256,57 @@ class Peripherals:
     def update_stat(self):
         on = bool(self.mirror[0xFF40] & 128)
         mode = 1 if self.ly >= 144 else 2 if self.lcd_dot < 80 else 3 if self.ppu_x < 160 else 0
+        irq_mode = mode
+        if self.lcd_timing == "dmg":
+            dot = self.lcd_dot
+            if self.ly == 153:
+                mode = 0 if dot == 457 else 1
+                irq_mode = 1
+            elif self.ly >= 144:
+                mode = 0 if self.ly == 144 and dot < 3 else 1
+                irq_mode = mode
+            else:
+                start = int(self.ly != 0)
+                mode = (
+                    0
+                    if dot < start or self.lcd_first_line and dot < 80
+                    else 2
+                    if dot < 80 + start
+                    else 3
+                    if self.ppu_x < 160
+                    else 0
+                )
+                # OAM IRQ precedes mode-2 readback and is only a pulse.
+                irq_mode = (
+                    2
+                    if self.ly and dot == 0
+                    else -1
+                    if mode == 2 or self.lcd_first_line and dot < 80
+                    else 3
+                    if mode == 0 and self.cycle < self.ppu_hblank_at
+                    else mode
+                )
         if not on:
             mode = 0
+        if self.lcd_timing == "dmg" and (not on or self.lcd_first_line and self.lcd_dot < 2):
+            # LCD-off writes do not evaluate LY=LYC. Enable evaluates it at T=2.
+            self.emit(0xFF41, (self.mirror[0xFF41] & 0x7C) | 0x80, "ppu")
+            self.stat_line = False
+            return
         comparison = self.mirror[0xFF44]
+        if (
+            on
+            and self.lcd_timing == "dmg"
+            and (
+                0 < self.ly < 144
+                and self.lcd_dot == 0
+                or self.ly == 143
+                and self.lcd_dot >= 453
+                or 144 <= self.ly < 153
+                and (self.lcd_dot < 2 or self.lcd_dot >= 454)
+            )
+        ):
+            comparison = None
         if on and self.ly == 153:
             # DMG-B: LY readback changes before the comparator switches to 0.
             # Unavailable comparisons clear STAT.2 but retain the IRQ latch.
@@ -256,9 +318,9 @@ class Peripherals:
         self.emit(0xFF41, stat, "ppu")
         enables = 0x78 if self.cycle < self.stat_write_until else stat & 0x78
         line = on and bool(
-            (mode == 0 and enables & 8)
-            or (mode == 1 and enables & 16)
-            or (mode == 2 and enables & 32)
+            (irq_mode == 0 and enables & 8)
+            or (irq_mode == 1 and enables & 16)
+            or (irq_mode == 2 and enables & 32)
             or (self.lyc_line and enables & 64)
         )
         if line and not self.stat_line:
@@ -445,9 +507,11 @@ class Peripherals:
     def tick_ppu(self):
         self.lcd_dot += 1
         m = self.mirror
+        precise = self.lcd_timing == "dmg"
+        dot = self.lcd_dot - int(precise and 0 < self.ly < 144)
         if self.ly < 144:
-            if self.lcd_dot <= 80 and self.lcd_dot % 2 == 0:
-                i = self.lcd_dot // 2 - 1
+            if 0 < dot <= 80 and dot % 2 == 0 and not self.lcd_first_line:
+                i = dot // 2 - 1
                 obj = tuple(m[0xFE00 + 4 * i : 0xFE04 + 4 * i])
                 if (
                     self.dma_index == 160
@@ -455,7 +519,7 @@ class Peripherals:
                     and 0 <= self.ly - (obj[0] - 16) < (16 if m[0xFF40] & 4 else 8)
                 ):
                     self.line_sprites.append((i, obj))
-            if self.lcd_dot == 80:
+            if dot == 80:
                 self.ppu_x = 0
                 self.line_scx_fine = m[0xFF43] & 7
                 self.ppu_stall = 12 + self.line_scx_fine
@@ -464,7 +528,7 @@ class Peripherals:
                 self.window_started = False
                 self.window_bg_shift = 0
                 self.update_stat()
-            elif self.lcd_dot > 80 and self.ppu_x < 160:
+            elif dot > 80 and self.ppu_x < 160:
                 if self.ppu_stall:
                     self.ppu_stall -= 1
                 else:
@@ -522,6 +586,8 @@ class Peripherals:
                         )
                         self.ppu_x += 1
                         if self.ppu_x == 160:
+                            if precise:
+                                self.ppu_hblank_at = self.cycle + 1
                             if self.window_started:
                                 self.window_line += 1
                             self.update_stat()
@@ -530,23 +596,38 @@ class Peripherals:
             self.update_stat()
         elif self.ly == 153 and self.lcd_dot in (6, 10):
             self.update_stat()
-        if self.lcd_dot == 456:
+        if precise and self.ly == 144 and self.lcd_dot == 3:
+            if not self.stat_line and m[0xFF41] & 32:
+                self.interrupt(1, "ppu")
+            self.capture_vblank()
+        line_length = (
+            (
+                453
+                if self.lcd_first_line
+                else 455
+                if self.ly in (0, 143)
+                else 458
+                if self.ly == 153
+                else 456
+            )
+            if precise
+            else 456
+        )
+        if self.lcd_dot == line_length:
             self.lcd_dot = 0
             self.ly = (self.ly + 1) % 154
+            self.lcd_first_line = False
             self.emit(0xFF44, self.ly, "ppu")
             self.line_sprites = []
             self.ppu_x = 0
             if self.ly == 144:
                 self.window_y_triggered = False
                 self.window_bg_shift = 0
-                self.interrupt(0, "ppu-vblank")
-                # DMG PPU work/interrupts continue during the first on-frame,
-                # while LCD output stays blank. This changes presentation only.
-                self.last_frame = (
-                    bytes(160 * 144) if self.startup_blank else bytes(self.frame_pixels)
-                )
-                self.startup_blank = False
-                self.frame_hashes.append(hashlib.sha256(self.last_frame).hexdigest())
+                if precise:
+                    if not self.stat_line and m[0xFF41] & 32:
+                        self.interrupt(1, "ppu")
+                else:
+                    self.capture_vblank()
             elif self.ly == 0:
                 self.completed_frames += 1
                 self.frame_cycles.append(self.cycle)
@@ -554,7 +635,17 @@ class Peripherals:
                 self.frame_pixels = bytearray(160 * 144)
             if self.ly < 144 and self.ly == m[0xFF4A]:
                 self.window_y_triggered = True
+            if precise and self.ly == 0 and not self.stat_line and m[0xFF41] & 32:
+                self.interrupt(1, "ppu")
             self.update_stat()
+        if precise:
+            self.update_stat()
+
+    def capture_vblank(self):
+        self.interrupt(0, "ppu-vblank")
+        self.last_frame = bytes(160 * 144) if self.startup_blank else bytes(self.frame_pixels)
+        self.startup_blank = False
+        self.frame_hashes.append(hashlib.sha256(self.last_frame).hexdigest())
 
     def render(self):
         """Static diagnostic view, distinct from the progressively captured frame."""
@@ -567,7 +658,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 13, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 14, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -590,11 +681,49 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        if snapshot["version"] >= 14:
+            if state.get("lcd_timing") not in ("legacy", "dmg"):
+                raise ValueError("invalid LCD timing profile")
+            if type(state.get("lcd_first_line")) is not bool:
+                raise ValueError("invalid LCD timing first-line latch")
+            hblank = state.get("ppu_hblank_at")
+            if type(hblank) is not int or not 0 <= hblank <= state["cycle"] + 1:
+                raise ValueError("invalid LCD timing HBlank latch")
+            if state["lcd_first_line"] and (
+                state["lcd_timing"] != "dmg"
+                or not state["mirror"][0xFF40] & 128
+                or state["ly"] != 0
+                or not 0 <= state["lcd_dot"] < 453
+            ):
+                raise ValueError("invalid LCD timing first-line epoch")
+            if state["lcd_timing"] == "legacy" and hblank:
+                raise ValueError("legacy LCD timing cannot carry an HBlank latch")
+            if state["lcd_timing"] == "dmg":
+                ly, dot = state["ly"], state["lcd_dot"]
+                if type(ly) is not int or not 0 <= ly < 154 or type(dot) is not int:
+                    raise ValueError("invalid LCD timing position")
+                length = (
+                    453
+                    if state["lcd_first_line"]
+                    else 455
+                    if ly in (0, 143)
+                    else 458
+                    if ly == 153
+                    else 456
+                )
+                if not 0 <= dot < length:
+                    raise ValueError("invalid LCD timing dot")
+        elif (
+            state.get("lcd_timing", "legacy") != "legacy"
+            or state.get("lcd_first_line", False) is not False
+            or state.get("ppu_hblank_at", 0) != 0
+        ):
+            raise ValueError("legacy snapshot cannot carry LCD timing latches")
         if snapshot["version"] >= 13:
             if state.get("lcd_startup") not in ("legacy", "dmg"):
                 raise ValueError("invalid LCD startup profile")
@@ -603,7 +732,12 @@ class Peripherals:
             if state["startup_blank"] and (
                 state["lcd_startup"] != "dmg"
                 or not state["mirror"][0xFF40] & 128
-                or not 0 <= state["ly"] < 144
+                or not (
+                    0 <= state["ly"] < 144
+                    or state.get("lcd_timing") == "dmg"
+                    and state["ly"] == 144
+                    and state["lcd_dot"] < 3
+                )
             ):
                 raise ValueError("LCD startup blank latch requires an active first visible frame")
         elif (
@@ -691,6 +825,9 @@ class Peripherals:
         self.__dict__.setdefault("dma_wait_active", False)
         self.__dict__.setdefault("lcd_startup", "legacy")
         self.__dict__.setdefault("startup_blank", False)
+        self.__dict__.setdefault("lcd_timing", "legacy")
+        self.__dict__.setdefault("lcd_first_line", False)
+        self.__dict__.setdefault("ppu_hblank_at", 0)
 
 
 @dataclass

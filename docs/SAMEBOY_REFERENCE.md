@@ -269,6 +269,30 @@ rules. Host PPU events, DMA result bytes, read answers and pixels are excluded.
 `GB_advance_cycles` advances peripherals; `GB_run` is disabled in this mode.
 No oracle output enters the compiled machine.
 
+### Optional LCD clock profile
+
+`lcd_timing="dmg"` is distinct from first-frame output blanking. It models the
+short first LCD-on line, LY readback preceding mode 2, the one-T OAM IRQ pulse,
+the later HBlank IRQ edge, VBlank entry and the line-153 comparison sequence.
+The first wrap is enable+70,222 T and subsequent wraps are 70,224 T apart.
+Normal VBlank callbacks occur at enable+65,663 T and +135,887 T. The profile is
+reset-entry only with emitted reads/writes; snapshots retain its latches in
+peripheral schema 14. Existing states restore their legacy clocks.
+
+The test adapter's read-only `signals()` returns LY/STAT/IF, IRQ latches and
+independent read/write bus gates. Eight original cases compare the first five
+signals every T-cycle through two intervals, with separate LYC values and IRQ
+enables. Four original single-color raster edges check all pixels. Neither
+oracle CPU execution nor oracle output enters the machine. Actual compiled
+palette-priority guests independently check all retirements/accesses and both
+captured images against the PPU-only replay under each compiled bus profile.
+
+This clock option does not qualify split read/write access gates: at steady
+line 5, dot 77, SameBoy blocks VRAM reads but admits writes while public mode
+still reads 2. The current BUS ABI cannot express this difference. A test
+retains that exact gap. DMA/PPU overlap, STAT writes during active display and
+OAM corruption remain outside this profile's independent qualification.
+
 The checker reports every callback's type, LCD-enable/startup flags, time and
 pixels. It neither searches for matching images nor equates callback clocks
 with host capture clocks. Its initial qualification uses explicit post-firmware
