@@ -257,3 +257,30 @@ RAM-backed `/tmp`. The retry uses the existing lease's persistent volume; no
 capacity or account-policy change was required. Its storage timings are not a
 matched comparison with the bf16 RAM-backed setup. Both source checkpoints and
 the checked bf16 evidence were preserved.
+
+## Private cartridge continuation runner
+
+`python -m qwengameboy.merged_cartridgeproof` accepts the existing combined
+`--bundle`, pinned official `--language` directory, verified private `--manifest`
+and cartridge `--name`, frozen validated `--source`, empty private `--work`
+directory and explicit `--source-preparation`. Inputs and outputs remain outside
+Git. The CPU coefficient hash must match the checked source; the runner does not
+translate architectural state into a different circuit or replace it with a
+reference result. The learned bank must be the qualified pinned CPU bf16 bank.
+
+At most two guided RIGHT/1 actions execute physical emitted CPU forwards to
+completed frames. The runner preserves inherited HALT-I/O delivery but enables
+no numeric/token reuse. All new retirements and accesses replay independently
+after timing, all retained learned logits must match stock pretrained bytes,
+and packed language cache bits must survive CPU phases. Safe disk rewind and a
+fresh combined loader check both state banks and host continuation. The report
+binds source, runtime, cartridge and combined-file hashes and separates setup,
+generation/bridge, CPU execution, snapshot and independent replay costs.
+
+This extends integration checking to an already validated compiled commercial
+boundary. Inherited reference preparation must stay visible. The initial
+commercial acceptance is pending; the nine focused runner tests pass. It adds
+no independent commercial PPU pixel qualification, cold boot, autonomous play,
+completed battle or trade claim. Active commercial jobs make its local timings
+contended functional measurements. Existing homebrew and commercial exports
+remain unchanged.

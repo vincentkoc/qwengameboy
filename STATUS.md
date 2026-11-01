@@ -3126,3 +3126,21 @@ setup under contention. Its exact saved state resumes on published `d4927a3`
 with the same action controller and one further bounded instruction budget.
 The first 16,384 new records pass. This is continued execution, not a completed
 battle-turn result. Uninterrupted boot and paired Kadabra jobs remain active.
+
+## Bounded merged cartridge continuation harness
+
+The private `merged_cartridgeproof` runner reuses a qualified combined bf16
+bundle and restores a frozen, independently checked compiled cartridge boundary.
+It requires an explicit declaration of inherited preparation. Two guided
+RIGHT/1 decisions must each complete a frame through physical CPU forwards;
+language cache bytes must survive those phases. Independent scalar replay and
+stock pretrained logit checks run afterward. Safe disk rewind and a fresh
+combined loader must preserve CPU bits, host state and language logits.
+
+Nine focused tests pass in 12.26 s, including actual emitted tail replay from a
+nonzero checked prefix, explicit STOP wake, corrupted results/edge clocks and
+cache-bit changes. Ruff passes. This tests the harness; the actual commercial
+combined-model acceptance is pending. Its source retains the disclosed
+reference-prepared normal-evolution lineage. Existing continuous jobs and
+meaningful commercial exports remain preserved. Timings under their contention
+are functional evidence, not an isolated latency benchmark.
