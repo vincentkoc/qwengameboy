@@ -13,6 +13,7 @@ typedef struct {
     int32_t *row_ptr,*row_order,*col_ptr,*col_order;uint8_t *dirty;
     int32_t *dirty_rows;int valid,changed_rows;
     int32_t *runs;int run_count;int nonzero_rows,track_nonzero;
+    int32_t *ordered_cols;double *ordered_values;
 } Matrix;
 typedef struct {
     uintptr_t *addresses;uint32_t *values;size_t capacity,count;int overflow;
@@ -143,7 +144,12 @@ static void mat(Matrix *m, const float *x, float *y, double *scratch) {
     if(profiling && !changed)m->profile[1]++;
     for(int r=0;r<count;r++) {
         int row=m->dirty_rows[r];double value=0;
-        for(int j=m->row_ptr[row];j<m->row_ptr[row+1];j++) {
+        if(m->ordered_cols) {
+            for(int j=m->row_ptr[row];j<m->row_ptr[row+1];j++) {
+                int col=m->ordered_cols[j];
+                if(x[col]!=0.0f)value+=m->ordered_values[j]*(double)x[col];
+            }
+        } else for(int j=m->row_ptr[row];j<m->row_ptr[row+1];j++) {
             int i=m->row_order[j];
             if(x[m->cols[i]]!=0.0f)value+=m->values[i]*(double)x[m->cols[i]];
         }

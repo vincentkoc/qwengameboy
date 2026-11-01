@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 
 def test_sparse_residual_preserves_rounding_and_exceptional_bits(tmp_path):
@@ -207,7 +208,8 @@ void activation(const float *x,float *fast,float *original,int n) {
     assert np.array_equal(fast.view(np.uint32), original.view(np.uint32))
 
 
-def test_affected_matrix_rows_preserve_original_coo_sum_bits(tmp_path):
+@pytest.mark.parametrize("ordered_rows", [False, True])
+def test_affected_matrix_rows_preserve_original_coo_sum_bits(tmp_path, ordered_rows):
     from types import SimpleNamespace
 
     from qwengameboy.native_backend import Matrix, fp, matrix
@@ -247,11 +249,12 @@ void products(Matrix *m,const float *x,float *incremental,float *original) {
     rng = np.random.default_rng(8462)
     # Unsorted/duplicate coordinates and cancellation-sensitive contributions
     # ensure sorting by row cannot reorder a row's floating-point additions.
-    rows = np.r_[rng.integers(0, 17, 160), [2, 2, 2]].astype(np.int32)
-    cols = np.r_[rng.integers(0, 23, 160), [1, 2, 3]].astype(np.int32)
-    values = np.r_[rng.normal(size=160), [1e20, 1, -1e20]].astype(np.float64)
+    rows = np.r_[rng.integers(0, 17, 640), [2, 2, 2]].astype(np.int32)
+    cols = np.r_[rng.integers(0, 23, 640), [1, 2, 3]].astype(np.int32)
+    values = np.r_[rng.normal(size=640), [1e20, 1, -1e20]].astype(np.float64)
     sparse = SimpleNamespace(rows=rows, cols=cols, values=values, shape=(18, 24))
-    bound = matrix(sparse)
+    bound = matrix(sparse, ordered_rows=ordered_rows)
+    assert bool(bound.ordered_cols) == ordered_rows
     x = np.full(24, np.nan, np.float32)  # First-call NaNs must not hit an uninitialized cache.
     incremental, original = (np.empty(18, np.float32) for _ in range(2))
     edges = np.array([0, -0.0, np.inf, -np.inf, np.nan, 1, -2, 1e-30], np.float32)

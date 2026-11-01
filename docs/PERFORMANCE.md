@@ -3059,3 +3059,59 @@ inference/FPS or residency-ratio claims. Cumulative process peak RSS is
 The33 focused integer/event-history tests pass in3.91 s. Tests forbid decoding
 on identical admitted chunks, exercise level9 versus level1 compression, detect
 changed rows, and preserve empty/different-width equality semantics.
+
+
+## Ordered coefficient locality
+
+The native backend materializes stable per-row coefficient/column arrays for
+projections with at least512 terms. Each row retains every original COO term
+and its addition order; duplicates are not combined. Column adjacency still
+selects dirty rows, and unchanged-row caching, zero skipping, double additions,
+bf16 rounding and invalidation remain unchanged. Smaller matrices use the prior
+indirect path. This is generic coefficient layout, without guest CPU operations,
+new weights or changed serialized numeric state. Set the internal diagnostic
+`NativeExecutor.use_ordered_rows=False` before constructing an executor to
+compare the retained indirect operator. It is enabled by default after local
+functional qualification.
+
+On the same full-memory DMG/1 MiB MBC3 packet one-tap bank, this adds57,325,488
+native coefficient bytes. These immutable derived arrays are rebuilt on binding;
+checkpoint bytes and every recurrent bit are unchanged. The private first ABBA
+screen compares the same candidate ABI with the new arrays disabled/enabled.
+Mean process CPU seconds:
+
+| Workload | Indirect | Ordered rows |
+|---|---:|---:|
+| boundary17 | 0.182283 | 0.156915 |
+| store5 | 0.044397 | 0.037618 |
+| branch512 | 3.293074 | 3.024631 |
+| halt512 | 1.547805 | 1.505434 |
+
+A subsequent final-candidate ABBA completes four full striped frames with the
+same coefficients and original program. Every CPU/access record is independently
+checked outside timing; each23,040-pixel image equals pinned C and the coordinate
+formula. Canonical CPU/input/phase/host state, positions, next token and full
+numeric hashes agree. Each run checks8,837 records and makes78,235 physical
+forwards, without numeric replay.
+
+| Frame run order | Wall s | Process CPU s | Construction/ROM/seed wall s |
+|---|---:|---:|---:|
+| indirect | 62.510775 | 61.680891 | 2.945133 |
+| ordered | 57.663508 | 56.986146 | 1.890173 |
+| ordered | 52.710402 | 52.555806 | 1.655220 |
+| indirect | 52.862971 | 52.730566 | 1.758251 |
+
+These local Darwin arm64 samples overlap scoped HF regression tests and the
+original commercial jobs. The varying samples are a functional screen, without
+a clean latency/FPS or old-executable claim. Setup and all independent checking
+are outside steady execution. An isolated CPU-only comparison runs tests before
+timing and is reported separately when complete.
+
+Bounded screen SHA-256:
+`db9d2144976969d19ecb866c2ad7a0d05c4053f52a23801ea55c40d285e2935b`;
+full-frame report SHA-256:
+`7f16f6117e7860af5dec04429f26c4bd3d4dcdbca0d60555c16e07b21afc54aa`.
+Seven generic arithmetic cases pass in5.26 s;36 scoped native/one-tap/packet
+cases pass in208.68 s; the ISA/merged-state selection passes17, skips one
+inapplicable case and deselects three in126.80 s. Actual stock-HF recurrence,
+all base/CB paths and combined-model state continuation remain qualified.

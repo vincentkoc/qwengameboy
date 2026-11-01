@@ -42,6 +42,8 @@ class Matrix(c.Structure):
         ("run_count", c.c_int),
         ("nonzero_rows", c.c_int),
         ("track_nonzero", c.c_int),
+        ("ordered_cols", I),
+        ("ordered_values", D),
     ]
 
 
@@ -188,7 +190,7 @@ def fp(a):
     return a.ctypes.data_as(P)
 
 
-def matrix(m, *, track_nonzero=False):
+def matrix(m, *, track_nonzero=False, ordered_rows=False):
     m.rows = np.ascontiguousarray(m.rows, dtype=np.int32)
     m.cols = np.ascontiguousarray(m.cols, dtype=np.int32)
     used, counts = np.unique(m.cols, return_counts=True)
@@ -224,6 +226,12 @@ def matrix(m, *, track_nonzero=False):
         dirty_rows,
         runs,
     )
+    m.native_ordered = (
+        # Keep each row's stable COO addition order, including duplicates.
+        (np.ascontiguousarray(m.cols[row_order]), np.ascontiguousarray(m.values[row_order]))
+        if ordered_rows and len(m.values) >= 512
+        else None
+    )
     return Matrix(
         m.rows.ctypes.data_as(I),
         m.cols.ctypes.data_as(I),
@@ -244,6 +252,8 @@ def matrix(m, *, track_nonzero=False):
         run_count,
         0,
         int(track_nonzero),
+        m.native_ordered[0].ctypes.data_as(I) if m.native_ordered is not None else None,
+        m.native_ordered[1].ctypes.data_as(D) if m.native_ordered is not None else None,
     )
 
 
@@ -324,6 +334,8 @@ def head_bounds(m, *, minimum_rows=1024):
 
 
 class NativeExecutor(Executor):
+    use_ordered_rows = True
+
     def __init__(self, weights):
         if (
             getattr(weights, "machine", {}).get("feedback_command") is not None
@@ -389,7 +401,11 @@ class NativeExecutor(Executor):
             self.c_layers[i] = Layer(
                 (Matrix * 8)(
                     *[
-                        matrix(layer["maps"][n], track_nonzero=n in ("out_proj", "down_proj"))
+                        matrix(
+                            layer["maps"][n],
+                            track_nonzero=n in ("out_proj", "down_proj"),
+                            ordered_rows=self.use_ordered_rows,
+                        )
                         for n in names
                     ]
                 ),

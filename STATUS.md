@@ -4741,3 +4741,31 @@ with exact byte/tail comparison. All38,858,860 rows are represented by separatel
 allocated admitted payloads; loading/admission are outside timing. This removes
 redundant verification decoding, without inference speedup or FPS claims.
 [Scope and raw costs](docs/PERFORMANCE.md#exact-admitted-history-equality).
+
+
+## Ordered native coefficient rows
+
+Generic native sparse projections now retain an additional stable per-row copy
+of column indices/coefficients for matrices with at least512 terms. Dirty-row
+selection and the exact original double-addition order, duplicate coordinates,
+zero handling and bf16 rounding remain unchanged. This removes a term-index
+indirection without introducing guest semantics or changing weights, recurrent
+storage, snapshots or host peripherals. The full-memory bank needs57,325,488
+additional native coefficient bytes; small matrices retain the original path.
+
+Seven generic arithmetic cases pass in5.26 s, including original COO comparison
+with unsorted duplicates, cancellation, infinities, NaNs and signed zeros.
+The36 scoped native/journal/one-tap/packet cases pass in208.68 s, including real
+stock-HF generated-feedback/recurrent equality and fresh-loader continuation.
+The ISA/combined-model selection passes17 cases, one inapplicable token-only
+vector case skipped, three unrelated cases deselected in126.80 s. This covers
+all base/CB paths, CPU edge semantics and preserved language/CPU banks including
+int8 learned weights. Ruff and whitespace checks pass.
+
+Four actual full-memory original-homebrew frames also pass independent CPU/
+access and all23,040 pixels against pinned C plus the coordinate formula.
+CPU/input/phase/host state, positions and full numeric hashes match. The local
+ABBA timings overlap scoped tests and existing commercial jobs and are variable;
+an isolated asset-free two-vCPU/8 GiB CPU lease is running sequential tests then
+the matched benchmark. No clean speedup or commercial FPS is claimed yet.
+[Local samples, memory cost and scope](docs/PERFORMANCE.md#ordered-coefficient-locality).
