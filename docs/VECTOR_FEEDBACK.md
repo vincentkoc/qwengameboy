@@ -192,3 +192,25 @@ reuse. All 23,040 frame pixels also match independent C and formula. Setup,
 qualification, contention, raw pairs and remaining limits are recorded in
 [PERFORMANCE.md](PERFORMANCE.md). This standalone result does not admit replay
 inside the combined-model port.
+
+## Owned combined-model replay
+
+The distinct `MergedFeedbackTape(model)` adapter now attaches only to an owned
+`CircuitPort` and its explicit vector executor. It wraps complete instruction
+boundaries while each logical CPU forward still enters that combined model's
+reserved stream. Atomic record skipping is rejected for this adapter. Pending
+phases/generated vectors decline cycle capture and complete physically.
+Detaching restores both the CPU forward and instruction methods.
+
+The combined-bank/vector-tape selection passes 19 cases with three expected
+protocol skips in 60.22 s. The final merged-only selection, including pending
+vectors with zero elapsed HALT phase time, passes five cases with three protocol
+skips in 28.81 s. Tests count every logical CPU entrance through the owner, retain
+all CPU bits and language-cache tensors across interleaved learned calls, and
+compare safe rewind and fresh combined-loader continuation. Wrong port ownership,
+double attachment and atomic/linked execution reject. Ruff passes.
+
+These language fixtures are tiny untrained models. The earlier real pretrained
+proof remains unchanged; actual pretrained execution with this replay adapter
+is the next separate qualification. The standalone measurement above is not
+silently promoted to a merged-model speedup.

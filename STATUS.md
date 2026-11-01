@@ -3466,3 +3466,26 @@ merged-bank or game-FPS claim. Ruff passes. The private matched report SHA-256 i
 `11bc0493e78bca7f0ba280090aae3678607b1af495eb9809cceb27038dcf1013`.
 Raw pairs, source/workload hashes and counters are retained privately; see
 `docs/PERFORMANCE.md` for details. Continuous cartridge gates remain active.
+
+## Owned combined-model vector replay adapter
+
+The separate `MergedFeedbackTape` checks the owning combined model, CPU port and
+explicit vector executor before attachment and execution. Complete instruction
+boundaries use the qualified numeric-cycle proof. Each logical forward still
+enters its owning model's reserved CPU stream; this adapter rejects atomic
+record skipping. Pending phases/generated buffers complete physically and
+decline cycle capture. Detach restores both wrapped methods. No active
+commercial job or default route changes.
+
+The combined-bank/vector-tape selection passes 19 cases with three protocol
+skips in 60.22 s; the final merged-only selection passes five with three skips
+in 28.81 s, including zero-elapsed pending HALT feedback. Tests compare every
+CPU bit, exact learned-cache tensors, counted owner entrances, interleaved
+language logits and safe rewind/fresh-loader continuation. Ownership, duplicate
+attachment and atomic/linked misuse reject. Ruff passes. These fixtures have
+tiny untrained language weights; actual pinned pretrained replay qualification
+remains a separate next gate. Existing real pretrained proof artifacts and
+their original execution boundaries remain intact.
+
+The original token-tape bounds/incomplete-journal subset also passes eight cases
+in 22.29 s after the explicit executor-selection hook is added.

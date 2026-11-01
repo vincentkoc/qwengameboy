@@ -26,7 +26,7 @@ class ForwardTape:
         capacity=65536,
         atomic=False,
     ):
-        backend = machine.backend
+        backend = self.executor_for(machine)
         if not isinstance(backend, NativeExecutor) or machine.timing != "reads":
             raise ValueError("forward tape requires the standalone native phased executor")
         if getattr(backend.forward, "__func__", None) is not self.physical_forward:
@@ -53,6 +53,9 @@ class ForwardTape:
         self.attempts = self.closed_periods = self.reused_forwards = self.input_misses = 0
         self.binding = self.current_binding()
         backend.forward = self.forward
+
+    def executor_for(self, machine):
+        return machine.backend
 
     def current_binding(self):
         b = self.backend
