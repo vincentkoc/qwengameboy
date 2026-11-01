@@ -222,3 +222,12 @@ pay this bookkeeping cost. Invalidation retains the count with the corresponding
 cached values until recomputation; reset/binding reconstructs both. Counts are
 excluded from persisted numeric state. This is generic tensor arithmetic, with
 no opcode, guest address or reference result involved.
+
+
+RMS normalization now reuses unchanged nodes of its original reduction tree
+within a physical forward. Residual updates refresh changed squared coordinates
+and invalidate only their leaf/ancestor nodes. Recomputed leaves preserve the
+original sum order, as do parent additions; no incremental subtraction or
+constant-norm assumption participates. The cache expires at forward return and
+adds no persisted state. Stock-HF/replay and exceptional-bit comparisons retain
+the exact arithmetic contract; PERFORMANCE.md records separate setup/inference.

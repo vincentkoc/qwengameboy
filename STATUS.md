@@ -34,8 +34,9 @@ not a hardware-completeness or commercial-compatibility claim.
   optional emitted fetch/read/write phases, with early IRQ ACK. The host
   follows generated schedules and never decodes the guest opcode.
 - M3: packed 1 MiB recurrent ROM, full DMG address capacity, MBC3 bank masks,
-  RAM enable and all four RAM banks are tested. The full sparse checkpoint is
-  334,916,356 bytes. Estimated dense bf16 size is 67.33 GB; historical measured
+  RAM enable and all four RAM banks are tested. The bounded capacity checkpoint is
+  334,916,356 bytes; the full phased cartridge checkpoints are 446,763,276 bytes
+  (end-of-M) / 446,800,176 bytes (start-of-M). Estimated dense bf16 size is 67.33 GB; historical measured
   peak process RSS for the bounded capacity run is 2.78 GB. Full dense HF
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
@@ -56,8 +57,10 @@ See [trace](docs/TRACE.md), [architecture](docs/ARCHITECTURE.md),
 ## Measured full-memory acceleration
 
 The same 1 MiB/MBC3 programs retain exact trace hashes and reference comparisons.
-The measured native checkpoint improves steady-state execution by 6.5–6.8x;
-setup, ROM initialization and seeding are measured separately.
+The initial native baseline below improves steady-state execution by 6.5–6.8x;
+setup, ROM initialization and seeding are measured separately. Later qualified
+kernel comparisons are recorded below and in PERFORMANCE.md; their ratios are
+not compounded.
 
 | Program | NumPy steady state | Native runs | CPU records / tokens / T-cycles |
 |---|---:|---:|---:|
@@ -2088,3 +2091,27 @@ The final selection, including four unchanged hardware-observation regressions,
 reports five passes / one expected failure in 29.14 s. SAMEBOY_REFERENCE.md
 records source behavior, counts, timings, trace hashes and sampling limits.
 Active commercial controllers and their peripheral profiles are unchanged.
+
+
+The generic native kernel now reuses unchanged subtrees of its original RMS
+reduction within each physical forward. Changed residual bits refresh their
+squared coordinates and invalidate ancestors. Leaf/parent arithmetic and bf16
+boundaries retain their original order; there is no subtract/add approximation,
+constant-norm assumption, CPU rule or persistent-state addition.
+
+On the same full-memory busy source, all four 512-record / 20,175-forward runs
+retain every numeric bit, token, position, complete histories and host/reference
+state. Steady CPU improves 16.010204→13.760665 s and 19.571356→17.232678 s.
+Both original full-memory programs also improve in both trial orders, with all
+eight complete states/traces and independent counts exact. PERFORMANCE.md keeps
+construction, reset/ROM, seed, warmup and inference separate; reset remains mixed.
+
+Qualification: 24 native/arithmetic/cache/span/journal cases pass in 23.42 s,
+including 726 exact reset/exception/leaf-boundary transitions. Three stock-HF /
+literal / every-replayed-token cases pass in 340.39 s. Six independent DMA/object
+frames pass in 94.13 s with unchanged CPU/access/pixel hashes and counts. The
+independent reload-window cases also retain their results (one pass / existing
+TIMA-IF oracle expected failure, 14.45 s). Every commercial controller remains
+on its existing exact state/profile and loads qualified changes only at a
+natural budget boundary. No full turn, uninterrupted title or compiled trade
+completion is claimed.

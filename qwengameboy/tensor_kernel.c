@@ -213,6 +213,64 @@ static int residual(float *x,const Matrix *m,int n,int *safe) {
     return changed==0;
 }
 
+/* Per-forward cache of the original sum tree, never an add/subtract delta.
+   Changed residual bits invalidate ancestors of the refreshed squared value.
+   The original helpers above remain arithmetic counterfactuals for tests. */
+typedef struct {float *squares,*values;int *leaves;uint8_t *dirty;int ready;} Reduction;
+static void reduction_build(Reduction *r,int at,int offset,int n) {
+    r->dirty[at]=1;
+    if(n<=128){for(int i=offset;i<offset+n;i++)r->leaves[i]=at;return;}
+    int half=n/2;half-=half%8;
+    reduction_build(r,at*2,offset,half);reduction_build(r,at*2+1,offset+half,n-half);
+}
+static float reduction_value(Reduction *r,int at,int offset,int n) {
+    if(!r->dirty[at])return r->values[at];
+    float value;
+    if(n<=128)value=sum(r->squares+offset,n);
+    else {int half=n/2;half-=half%8;value=reduction_value(r,at*2,offset,half)+reduction_value(r,at*2+1,offset+half,n-half);}
+    r->dirty[at]=0;r->values[at]=value;return value;
+}
+
+static void norm_reduced(const float *x,const float *w,float *y,int n,float eps,float *scratch,
+                 const Matrix *consumers,int count,float *inverse,int *valid,Reduction *r) {
+    if(!*valid) {
+        if(!r->ready){for(int i=0;i<n;i++)r->squares[i]=x[i]*x[i];r->ready=1;}
+        *inverse=1.0f/sqrtf(reduction_value(r,1,0,n)/(float)n+eps);*valid=1;
+        if(profiling)norm_reductions++;
+    } else if(profiling)norm_hits++;
+    float inv=*inverse;
+    /* Every input participates in the unchanged reduction. Only columns
+       consumed by the next sparse projections need an output value. */
+    int used=0;for(int m=0;m<count;m++)used+=consumers[m].nused;
+    if(used>=n) {
+        for(int i=0;i<n;i++)y[i]=bf((x[i]*inv)*(1.0f+w[i]));
+    } else for(int m=0;m<count;m++)for(int j=0;j<consumers[m].nused;j++) {
+        int i=consumers[m].used[j];y[i]=bf((x[i]*inv)*(1.0f+w[i]));
+    }
+}
+
+static int residual_reduced(float *x,const Matrix *m,int n,int *safe,Reduction *r) {
+    /* For already rounded finite x without -0, either zero sign is inert. */
+    if(*safe && m->track_nonzero && !m->nonzero_rows)return 1;
+    const float *delta=m->cached;
+    uint32_t changed=0,exceptional=0;
+    /* Outside the coefficient row support, the projection is exactly +0.
+       Once x is rounded, finite and free of -0, adding +0 is bit-inert.
+       Unrounded embeddings and exceptional results always take a full pass. */
+    int sparse=*safe;
+    for(int at=0;at<(sparse?m->n:n);) {
+        int i=sparse?m->rows[m->row_order[at]]:at;
+        at=sparse?m->row_ptr[i+1]:at+1;
+        uint32_t before,after;memcpy(&before,&x[i],4);
+        float value=bf(x[i]+delta[i]);memcpy(&after,&value,4);
+        changed|=before^after;x[i]=value;
+        if(before!=after && r->ready){r->squares[i]=value*value;for(int at=r->leaves[i];at;at/=2)r->dirty[at]=1;}
+        exceptional|=(after&0x7f800000U)==0x7f800000U || after==0x80000000U;
+    }
+    *safe=!exceptional;
+    return changed==0;
+}
+
 /* Full numeric capture/comparison for fixed-point proofs, with no arithmetic
    or interpretation of the emitted state. Derived operator caches are excluded. */
 int qgb_numeric_state(Model *m,unsigned char *buffer,size_t bytes,int compare) {
@@ -247,6 +305,11 @@ int qgb_forward(Model *m,int token) {
     if(m->vocab>max)max=m->vocab;
     float *arena=calloc((size_t)(h*2+nv*128+nv+max*3),sizeof(float));
     if(!arena)return -2;
+    Reduction reduction={0};
+    reduction.squares=calloc(h,sizeof(float));reduction.values=calloc(h*2,sizeof(float));
+    reduction.leaves=calloc(h,sizeof(int));reduction.dirty=calloc(h*2,1);
+    if(!reduction.squares || !reduction.values || !reduction.leaves || !reduction.dirty){free(reduction.squares);free(reduction.values);free(reduction.leaves);free(reduction.dirty);free(arena);return -2;}
+    reduction_build(&reduction,1,0,h);
     double *scratch=NULL; /* Sparse row accumulation needs no dense double vector. */
     float *x=arena,*y=x+h,*out=y+h,*beta=out+nv*128,*tmp=beta+nv;
     float *gate=tmp+max,*result=gate+max;
@@ -255,7 +318,7 @@ int qgb_forward(Model *m,int token) {
     for(int l=0;l<m->layers;l++) {
         Layer *la=&m->layer[l];
         uint64_t stage=profiling?now_ns():0;
-        norm(x,la->norm1,y,h,m->eps,tmp,la->maps,4,&inverse,&norm_valid);
+        norm_reduced(x,la->norm1,y,h,m->eps,tmp,la->maps,4,&inverse,&norm_valid,&reduction);
         if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[0],y,NULL,scratch);
         if(profiling)stage=now_ns();
@@ -357,9 +420,9 @@ int qgb_forward(Model *m,int token) {
         }
         if(profiling)gdn_ns+=now_ns()-stage;
         mat(&la->maps[4],out,NULL,scratch);
-        norm_valid&=residual(x,&la->maps[4],h,&residual_safe);
+        norm_valid&=residual_reduced(x,&la->maps[4],h,&residual_safe,&reduction);
         if(profiling)stage=now_ns();
-        norm(x,la->norm2,y,h,m->eps,tmp,la->maps+5,2,&inverse,&norm_valid);
+        norm_reduced(x,la->norm2,y,h,m->eps,tmp,la->maps+5,2,&inverse,&norm_valid,&reduction);
         if(profiling)norm_ns+=now_ns()-stage;
         mat(&la->maps[5],y,NULL,scratch);mat(&la->maps[6],y,NULL,scratch);
         const float *projected_gate=la->maps[5].cached,*up=la->maps[6].cached;
@@ -376,9 +439,9 @@ int qgb_forward(Model *m,int token) {
             }
             mat(&la->maps[7],gate,NULL,scratch);
         }
-        norm_valid&=residual(x,&la->maps[7],h,&residual_safe);
+        norm_valid&=residual_reduced(x,&la->maps[7],h,&residual_safe,&reduction);
     }
-    norm(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid);
+    norm_reduced(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid,&reduction);
     if(m->head_prefix)prefix_mat(&m->head,m->head_prefix,y);
     else mat(&m->head,y,NULL,scratch);
     result=m->head.cached;
@@ -389,6 +452,7 @@ int qgb_forward(Model *m,int token) {
         else if(i!=best)runner=fmaxf(runner,result[i]);
     }
     if(best>=0 && result[best]<=runner)best=-1;
+    free(reduction.squares);free(reduction.values);free(reduction.leaves);free(reduction.dirty);
     free(arena);
     if(profiling){forward_calls++;forward_ns+=now_ns()-start;}
     return best;

@@ -1563,3 +1563,60 @@ reference/trace comparisons each on 512 records / 20,175 actual forwards:
 Neither variant enters production. Their full private measurements retain load,
 setup/restore and warmup separately from inference. Concurrent project jobs
 remain active, and no gameplay-FPS claim follows from these screens.
+
+
+## Exact RMS reduction subtrees
+
+Each physical forward now caches the original RMS sum tree. A changed residual
+bit refreshes that squared coordinate and invalidates its leaf and ancestors.
+Leaves retain the original NumPy-compatible reduction; parents add the same
+left/right values in the same order. Unchanged subtrees retain their exact
+float bits. This uses neither add/subtract deltas nor a constant-norm assumption.
+All inputs still participate. Inverse, normalization outputs and bf16 boundaries
+are unchanged. The cache is allocated/freed inside each forward, outside model
+state; at hidden size 7,168 its numeric/layout buffers use 129,024 bytes.
+Original helpers remain test counterfactuals. Profiling's norm-reduction count
+now counts inverse requests, not a claim that every request scans all inputs.
+
+The same full-memory busy source at 307,557 checked records executes 16 warmup /
+512 measured records and 20,175 physical forwards per run, without replay.
+Every instruction/access is independently checked. All complete numeric bits,
+next tokens, positions, CPU/access/input histories and host/reference states
+agree at warmup and measured boundaries. Common load: 0.947479 s.
+
+| Trial | Subtree reuse | Setup/restore / warmup s | Steady wall / process CPU s |
+|---|---|---|---|
+| 0 | absent | 19.562509 / 0.487263 | 16.216547 / 16.010204 |
+| 0 | present | 11.970363 / 0.445217 | 13.808190 / 13.760665 |
+| 1 | present | 16.632752 / 0.618500 | 17.797129 / 17.232678 |
+| 1 | absent | 14.627162 / 0.653602 | 20.596058 / 19.571356 |
+
+The original full-memory boundary17/store5 programs also preserve every numeric
+bit, next token, position, trace hash and independent instruction/cycle count
+across eight alternating runs. Shared compilation/emission: 8.296878 / 24.323968 s.
+Original/reuse construction: 2.756440 / 2.275772 s wall and 1.623731 / 1.493584 s process CPU.
+
+| Trial | Comparison | Program | Reset/ROM wall s | Seed wall s | Steady wall / process CPU s |
+|---|---|---|---|---|---|
+| 0 | original | boundary17 | 0.609999 | 0.021045 | 0.381840 / 0.377040 |
+| 0 | original | store5 | 0.588880 | 0.021949 | 0.104877 / 0.104118 |
+| 0 | reused | boundary17 | 0.875019 | 0.021699 | 0.351248 / 0.348535 |
+| 0 | reused | store5 | 0.586551 | 0.021451 | 0.097966 / 0.097316 |
+| 1 | reused | boundary17 | 0.595379 | 0.021488 | 0.350243 / 0.347621 |
+| 1 | reused | store5 | 0.586736 | 0.021790 | 0.098857 / 0.098178 |
+| 1 | original | boundary17 | 0.583903 | 0.021156 | 0.373763 / 0.371285 |
+| 1 | original | store5 | 0.568769 | 0.020605 | 0.102716 / 0.102052 |
+
+Both steady CPU pairs improve on the busy prefix and each original program;
+reset costs remain mixed. Concurrent project jobs overlap these measurements.
+There is no gameplay-FPS or compounded historical speedup claim.
+
+Qualification: 24 native/arithmetic/span/journal cases pass in 23.42 s, including
+726 exact transitions at widths 1–7,168 against full original recomputation.
+They cover empty/sparse residuals, leaf boundaries, invalidation, fresh-forward
+resets, unrounded inputs, both zero signs, NaN payloads and infinities. Three
+stock-HF/literal/every-replayed-token cases pass in 340.39 s. Six independent
+DMA/object full frames pass in 94.13 s, with every CPU/access/pixel hash and count
+unchanged. Two independent reload-window cases retain exact results in 14.45 s
+(one pass / the existing tightly guarded TIMA-IF oracle discrepancy).
+The maintained source differs from the screened C only by an explanatory comment.
