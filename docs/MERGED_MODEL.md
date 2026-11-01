@@ -631,3 +631,44 @@ python -m qwengameboy.mergedproof --language PINNED_QWEN_DIR \
   --cpu FULL_MEMORY_PHASE_PACKET_WEIGHTS --work PRIVATE_INT8_DIR \
   --closed-loop --numeric-replay --language-int8 --language-int8-scope mlp
 ```
+
+## Qualified one-tap merged banks
+
+An opt-in [coefficient transformation](CURRENT_SAMPLE.md) reduces admitted
+zero-prefix CPU convolutions from four history cells to one. The actual merged
+runtime passes the same two-frame workload with both widths: 17,632 independent
+CPU/access checks, 23,040 final pixels against pinned C/formula, 28 byte-exact
+stock logit calls, and exact safe-disk/fresh-loader continuation per variant.
+Actions, observations, complete language token segments and guest traces agree.
+The learned model remains pinned unchanged Qwen3.5-0.8B; the smaller CPU bank
+is still executed by generated tensors in the owning combined model. No host
+opcode interpreter or reference pixels supply the execution result.
+
+The one-tap bf16 bundle is 1,934,298,064 bytes, SHA-256
+`6ae89082e217c2c9359d0e2032967383928548d575e4980c7e60729884a3a36f`.
+Its exact CPU payload is 428,724,816 bytes. The selectively quantized one-tap
+bundle is 1,670,853,976 bytes, SHA-256
+`bc40a93a91797cb66e95b792f2bbb82bf1203a1bfc23cbde83ddead4982aa5b5`.
+All 72 MLP projections use the existing W8/A8 path; protected learned layers
+retain bf16 and the generated CPU stays exact. It independently passes the
+same CPU/pixel/continuation checks, all 28 greedy stock comparisons and both
+strict RIGHT/1 actions; maximum logit error is **1.625**. It is a qualified
+lossy option for this workload, not general gameplay-quality evidence.
+
+Actual reports have SHA-256, respectively:
+`2d41f664abdaf0aa88fae22d1bde66e436d7d48d83854ffe46d36dbb2556f063`
+and `e48868508853448f318d656ec70cd17a2b04f0936f07d85ca261cc37140fd740`.
+All reported implementation hashes match source checkpoint
+`a28895d164b1c423e52ceec9e5a6d432a5171639`. Both combined files are rebuilt
+locally byte-identical to the measured remote artifacts, without downloading
+another learned model. Actual reports/PNGs and validated offline exports remain
+private. Remote continuation snapshots are not retained; successful fresh
+continuation is recorded in each report. The existing meaningful commercial
+post-evolution image is preserved separately.
+
+The [isolated matched timing](PERFORMANCE.md#actual-merged-one-tap-comparison)
+includes more exact numeric replay with the shorter history, and does not claim
+cartridge FPS. The custom scheduler, text shade-grid observations, original
+guided homebrew task and disclosed host PPU remain the same boundaries. Bf16
+and four-tap production defaults remain unchanged; active commercial jobs have
+not migrated their coefficients or state attribution.

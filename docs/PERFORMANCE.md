@@ -2431,3 +2431,77 @@ compounded-speedup claim. Actual pretrained merged qualification is separate.
 
 Raw comparison SHA-256: `cacf89d4104b540c0d9a0690b4304f1236f4423b8018d82a5976c463f5fe29a1`.
 Reproduce with the opt-in command in [CURRENT_SAMPLE.md](CURRENT_SAMPLE.md).
+
+## Actual merged one-tap comparison
+
+The same dedicated 8-vCPU AVX512 CPU lease next runs the pinned original
+closed-loop homebrew merged proof, sequentially with four- then one-tap CPU
+weights. Learned Qwen stays bf16; both runs use four Torch threads and the same
+owning-port literal replay. Each independently checks 17,632 CPU/access
+records, both frames and all 23,040 final pixels against pinned C/formula,
+28 byte-identical stock logit calls, and fresh combined continuation. Actions,
+observations, token segments, guest traces, pixels and logical forward counts
+agree. Source hashes bind checkpoint `a28895d164b1c423e52ceec9e5a6d432a5171639`.
+All independent replay/checking and fresh-loader validation are outside timing.
+
+| Width | Frame | Wall s | Process CPU s | Logical / physical / replayed forwards |
+| --- | ---: | ---: | ---: | --- |
+| 4 | 1 | 89.943262414 | 89.953737044 | 78,297 / 43,961 / 34,336 |
+| 4 | 2 | 89.384227132 | 89.394903245 | 77,631 / 43,123 / 34,508 |
+| 1 | 1 | 69.302435909 | 69.316016121 | 78,297 / 38,086 / 40,211 |
+| 1 | 2 | 69.086238614 | 69.099204621 | 77,631 / 37,352 / 40,279 |
+
+Mean frame CPU falls **89.674320145→69.207610371 s (22.823379%)**;
+wall falls 89.663744773→69.194337261 s. The shorter canonical history also
+admits more exact numeric cycles, so physical forwards fall 87,084→75,438.
+This is the measured combined effect, not a fixed-forward kernel-only result.
+The separate no-replay full-memory comparison above retains identical physical
+counts. These percentages are not compounded. One pair/two frames per variant
+establishes neither variance nor cartridge FPS. Load averages before the two
+processes are approximately 1.19/1.04/0.79 and 1.33/1.11/0.88; only sequential
+task-owned inference runs on this lease, with monitoring/system activity.
+
+| Separate wall cost, s | Four-tap bf16 | One-tap bf16 | One-tap MLP int8 |
+| --- | ---: | ---: | ---: |
+| Complete setup, excluding imports | 30.064607 | 31.013974 | 27.026004 |
+| CPU coefficient load | 1.502239 | 1.503449 | 1.512462 |
+| Native compile/load | 0.845606 | 0.845264 | 0.845497 |
+| Learned file verification | 1.074116 | 1.074895 | 1.070399 |
+| Learned source load | 3.465640 | 3.408700 | 3.402603 |
+| Learned quantization | — | — | 0.937890 |
+| Combined bundle save/hash | 14.602823 | 15.802907 | 11.134839 |
+| Combined bundle load/hash | 6.014120 | 5.894272 | 5.681759 |
+| Machine initialization | 1.659105 | 1.614619 | 1.610656 |
+| First prompt prefill | 1.383801 | 1.362466 | 1.125618 |
+| First-token latency, including prefill | 1.384789 | 1.363448 | 1.126600 |
+| First decision generation, total | 2.277196 | 2.259686 | 2.010172 |
+| First decision decode | 0.861124 | 0.865576 | 0.859315 |
+| First action bridge | 0.008179 | 0.006896 | 0.004923 |
+| Second decision generation, total | 1.998238 | 1.979719 | 1.823272 |
+| Second action bridge | 0.000097 | 0.000097 | 0.000102 |
+
+Both decisions emit the same 13-token RIGHT/1 response, after 582/485 input
+tokens respectively. Language process CPU exceeds wall because it uses four
+threads; first/second decision CPU is 9.025845/7.991848 s (four-tap),
+8.958137/7.916420 s (one-tap), and 7.966860/7.291937 s (MLP int8).
+Compilation/emission is cached, not part of frame execution.
+
+The additional one-tap selective MLP-int8 proof passes the same independent
+CPU/pixel/continuation checks and 28/28 greedy stock choices, with maximum
+absolute logit error **1.625**. Frame wall/CPU is 69.953951/69.963951 s and
+69.722805/69.731291 s; logical, physical and replayed counts equal one-tap
+bf16 above. Quantization is a learned-memory option, not a CPU speed claim.
+Combined file sizes are 1,951,599,576 / 1,934,298,064 / 1,670,853,976 bytes.
+Process high-water RSS immediately after frames is 5,642,850,304 /
+5,517,737,984 / 5,368,610,816 bytes; final high-water including fresh loaders
+and independent models is 10,782,371,840 / 10,579,922,944 / 10,101,166,080.
+These include retained setup/output allocations and are not idle model residency.
+
+Comparison SHA-256: `d10f2ebab682101c1b081a286534374c08a2854c947d5982261310353265adfe`.
+Both one-tap combined bundles are reconstructed locally byte-identical to the
+actual measured files. Reports, actual PNGs and source-bound offline demos
+are retained privately; remote continuation snapshots are not retained. Node
+navigation verifies all four stages, explicit replay/precision disclosures and
+a private-data allowlist in both exports. GUI visual QA remains unqualified.
+The task-owned lease is released and its exact status verifies `released`;
+no commercial assets were transferred.

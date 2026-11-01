@@ -3988,3 +3988,30 @@ The same controller resumes for another bounded budget with its existing
 four-tap weights; checkpoint cadence becomes 262,144 records. This remains
 a cable/controller prefix, not a compiled trade. Boot and menu-turn runs
 continue on their original coefficients.
+
+## Actual merged one-tap qualification
+
+The same isolated CPU lease completes the actual merged pretrained-Qwen
+four/one-tap pair and a one-tap selective MLP-int8 proof. Each checks 17,632
+retirements/access schedules, both original homebrew frames, all 23,040 final
+pixels against pinned C/formula, and safe-disk/fresh combined continuation.
+Both bf16 variants match all 28 stock logit vectors bit for bit. Actions,
+observations, token segments, guest traces and pixels agree across variants.
+The one-tap CPU remains exact inside the combined model; the host PPU and
+custom generated-vector scheduler remain disclosed.
+
+Mean merged frame process CPU is 89.674320145→69.207610371 s, 22.823379%
+lower; wall is 89.663744773→69.194337261 s. Both execute 155,928 logical
+CPU forwards across two frames. Physical forwards fall 87,084→75,438 because
+the smaller canonical history also closes more exact numeric cycles. This
+result includes that replay change and is separate from the no-replay 16.90%
+full-memory result. One sequential pair establishes no variance or game FPS.
+
+The 72-projection MLP-int8 option retains the exact one-tap CPU and passes
+28/28 greedy comparisons against unquantized stock; maximum logit error is
+1.625, so language inference remains explicitly lossy. Its bundle is
+1,670,853,976 bytes versus 1,934,298,064 for one-tap bf16. Both combined files
+are reconstructed locally byte-identical to the actual measured files;
+reports, PNGs and source-bound offline demos stay private. Remote continuation
+snapshots are not retained. [Full measurements](docs/PERFORMANCE.md#actual-merged-one-tap-comparison)
+and [model boundary](docs/MERGED_MODEL.md#qualified-one-tap-merged-banks).
