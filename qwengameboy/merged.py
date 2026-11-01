@@ -138,7 +138,13 @@ class MergedQwenSM83(nn.Module):
         self.cpu_offset = language.config.vocab_size
         self.cpu_vocab = circuit.config["vocab_size"]
         self.provenance = provenance or {}
-        self.executor = NativeExecutor(circuit)
+        self.cpu_feedback = circuit.machine.get("feedback_command") is not None
+        if self.cpu_feedback:
+            from .feedback import NativeFeedbackExecutor
+
+            self.executor = NativeFeedbackExecutor(circuit)
+        else:
+            self.executor = NativeExecutor(circuit)
         self.language_cache = None
         self.language_ids = []
         self.machine = None
@@ -205,7 +211,14 @@ class MergedQwenSM83(nn.Module):
         if self.machine is not None:
             raise ValueError("a machine is already attached")
         circuit = self.circuit_blocks.materialize()
-        self.machine = Machine(
+        if self.cpu_feedback:
+            from .feedback import FeedbackMachine
+
+            machine_type = FeedbackMachine
+            options.setdefault("timing", "reads")
+        else:
+            machine_type = Machine
+        self.machine = machine_type(
             checkpoint.descriptor(circuit),
             circuit,
             program,

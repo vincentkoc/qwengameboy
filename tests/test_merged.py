@@ -12,8 +12,8 @@ from qwengameboy.player import Action, ActionRun
 from qwengameboy.sparse_weights import emit
 
 
-@pytest.fixture(scope="module")
-def combined(tmp_path_factory):
+@pytest.fixture(scope="module", params=[False, True], ids=["token", "vector"])
+def combined(tmp_path_factory, request):
     torch.set_num_threads(1)
     torch.manual_seed(713)
     config = Qwen3_5TextConfig(
@@ -32,7 +32,21 @@ def combined(tmp_path_factory):
         tie_word_embeddings=True,
     )
     language = Qwen3_5ForCausalLM(config).to(torch.bfloat16).eval()
-    circuit = emit(core.compile_core())
+    circuit = emit(
+        core.compile_core(
+            **(
+                {
+                    "bus_control": True,
+                    "timed_reads": True,
+                    "timed_fetches": True,
+                    "timed_writes": True,
+                    "feedback": True,
+                }
+                if request.param
+                else {}
+            )
+        )
+    )
     model = MergedQwenSM83(language, circuit)
     path = tmp_path_factory.mktemp("merged") / "combined.safetensors"
     model.save(path)
@@ -43,10 +57,18 @@ def assert_numeric_equal(left, right):
     assert left["position"] == right["position"]
     assert left["next_token"] == right["next_token"]
     for a, b in zip(left["state"], right["state"]):
-        assert np.array_equal(a["history"], b["history"])
+        assert np.array_equal(a["history"].view(np.uint32), b["history"].view(np.uint32))
         assert a["recurrent"].keys() == b["recurrent"].keys()
         for key in a["recurrent"]:
-            assert np.array_equal(a["recurrent"][key], b["recurrent"][key])
+            assert np.array_equal(
+                a["recurrent"][key].view(np.uint32), b["recurrent"][key].view(np.uint32)
+            )
+    for name in ("feedback_pending", "feedback_trace"):
+        a, b = left.get(name), right.get(name)
+        if a is None or b is None:
+            assert a is b is None
+        else:
+            assert np.array_equal(a.view(np.uint32), b.view(np.uint32))
 
 
 def test_loaded_combined_model_routes_actual_layers_and_preserves_both_banks(combined, tmp_path):
@@ -113,6 +135,40 @@ def test_loaded_combined_model_routes_actual_layers_and_preserves_both_banks(com
     assert torch.equal(fresh([37]), logits)
     fresh.machine.instruction()
     assert_numeric_equal(fresh.executor.snapshot(), continuation["cpu"])
+
+
+def test_pending_generated_vector_survives_language_and_fresh_bundle_restore(combined, tmp_path):
+    path, _ = combined
+    model = MergedQwenSM83.load(str(path))
+    if not model.cpu_feedback:
+        pytest.skip("pending embedding is specific to vector protocol")
+    program = bytes([0x3E, 42, 0x76])
+    machine = model.attach(program)
+    model([7, 11])
+    machine.prepare_reads()
+    assert machine.backend.forward(core.STEP) == core.FEEDBACK
+    before = model.executor.snapshot()
+    checkpoint.save_snapshot(model.snapshot(), tmp_path / "pending-vector.safetensors")
+    saved = checkpoint.load_snapshot(tmp_path / "pending-vector.safetensors")
+    wanted_logits = model([37])
+    assert_numeric_equal(before, model.executor.snapshot())
+    machine.instruction()
+    assert compare(machine.commits[0], oracle(program)) == 1
+    wanted = machine.snapshot()
+    fresh = MergedQwenSM83.load(str(path))
+    fresh.attach(program)
+    fresh.restore(saved)
+    assert_numeric_equal(before, fresh.executor.snapshot())
+    actual = fresh([37])
+    assert torch.equal(actual.view(torch.uint8), wanted_logits.view(torch.uint8))
+    assert_numeric_equal(before, fresh.executor.snapshot())
+    fresh.machine.instruction()
+    assert_numeric_equal(wanted["cpu"], fresh.executor.snapshot())
+    assert fresh.machine.commits == wanted["commits"]
+    assert fresh.machine.host.snapshot() == wanted["host"]
+    assert fresh.machine.phase_tokens == wanted["phase_tokens"]
+    assert fresh.machine.input_trace == wanted["inputs"]
+    assert fresh.language_ids == [7, 11, 37]
 
 
 def test_combined_model_refuses_cross_vocabulary_and_wrong_identity(combined):

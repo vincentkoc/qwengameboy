@@ -52,8 +52,8 @@ That limit excludes runtime caches and process overhead; it is not an RSS cap.
 The full-memory dense circuit exceeds it and is not a stock performance route.
 Nonzero supplied inert-attention coefficients, missing auxiliary declarations,
 unknown names and shape mismatches are rejected. Ordinary stock AutoModel loading
-of the extension is not qualified. No pretrained merged-bank
-feedback, commercial boot, battle or trade result is claimed for this mode.
+of the extension is not qualified. No pretrained full-frame feedback, commercial
+boot, battle or trade result is claimed for this mode.
 
 The safe-file stock test passes byte-for-byte comparisons of every parameter and
 buffer, including nonpersistent rotary state, and all 50 physical-forward logit
@@ -61,6 +61,29 @@ vectors against direct emission. Three actual compiled retirements also match
 the independent CPU, canonical bus/input traces and final host state. Both cases
 pass in 52.97 s; a separate nonzero-inert admission case passes in 17.24 s.
 Run `uv run pytest -q tests/test_stock_loader.py` to reproduce.
+
+## Combined-model routing
+
+The combined safe file's CPU declaration selects the explicit vector executor
+and machine adapter when auxiliary projections are present. Both projections
+remain registered inside its exact CPU bank; every CPU forward still enters the
+owning combined model in its reserved vocabulary. Language tokens keep their
+separate cache. The old token bundle follows its existing route.
+
+Nine tiny-language routing/continuation cases pass in 20.95 s across both modes.
+The token-only fixture skips the vector-specific pending-embedding test. A
+pending generated vector survives an intervening language call, safe disk
+snapshot and fresh combined-file loader with exact CPU numeric bits, language
+logit bytes, host/input/phase history and no repeated CPU preparation. Learned
+int8 conversion mechanics also preserve the exact auxiliary coefficients.
+These fixtures use untrained language weights; they do not establish pretrained
+action/frame acceptance for vector mode.
+
+The real proof runner labels vector results `qwengameboy.merged-proof.v2`, binds
+the additional feedback implementation hashes and checks all retained stock
+pretrained logit bytes. Its old token reports retain v1. The existing v1 HTML
+replay exporter does not admit v2. Fifteen independent replay and existing demo
+admission cases pass in 8.22 s.
 
 ## Control and banking qualification
 

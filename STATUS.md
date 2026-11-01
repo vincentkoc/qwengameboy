@@ -3008,3 +3008,21 @@ a small-model fidelity/reproduction path, not a full-memory performance route
 or ordinary AutoModel extension. Default and retained pretrained merged routes
 are unchanged. The next integration gate is this qualified feedback protocol
 inside the registered combined model, with separate language/CPU state checks.
+
+## Combined-file vector routing and continuation
+
+The combined loader now selects the qualified vector adapter from its declared
+CPU coefficients. Auxiliary projections remain registered inside the combined
+model and every CPU forward enters that model's reserved stream. The retained
+token bundle keeps its existing route. Both independent state banks, safe-file
+continuation and learned-int8 mechanics pass nine tiny-language cases in
+20.95 s; the token-only pending-vector fixture is correctly skipped. The new
+pending-vector case preserves language logit bytes and every CPU state bit
+across a language call, disk snapshot and fresh combined-file loader. No CPU
+trace enters the language context.
+
+These language fixtures are untrained. The real pretrained vector two-frame
+acceptance is prepared, not claimed. Its runner emits proof v2 with additional
+feedback source hashes and byte-level stock-logit checks. Existing token proof
+v1 is retained; the v1 replay exporter rejects the new format. Fifteen replay/
+demo regressions pass in 8.22 s. Commercial jobs retain their loaded runtimes.

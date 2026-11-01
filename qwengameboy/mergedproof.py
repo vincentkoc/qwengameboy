@@ -269,10 +269,18 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
             )
             greedy_matches += int(logits.argmax() == baseline.argmax())
             if not language_int8:
-                assert torch.equal(logits, baseline), "pretrained stock logits differ"
+                assert torch.equal(
+                    logits.contiguous().view(torch.uint8), baseline.contiguous().view(torch.uint8)
+                ), "pretrained stock logit bytes differ"
     trace = b"".join(t.to_bytes(2, "little") for record in machine.commits for t in record)
     report = {
-        "format": "qwengameboy.merged-proof.v1",
+        "format": "qwengameboy.merged-proof.v2"
+        if model.cpu_feedback
+        else "qwengameboy.merged-proof.v1",
+        "cpu_feedback": model.cpu_feedback,
+        "cpu_feedback_boundary": "model-generated inputs_embeds and canonical trace readout; emitted GDN register commit"
+        if model.cpu_feedback
+        else "serialized generated field tokens update emitted register heads",
         "bundle_sha256": model.bundle_hash,
         "provenance": model.provenance,
         "cpu_checkpoint_sha256": cpu_sha256,
@@ -288,6 +296,7 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
                 "native_backend.py",
                 "numpy_backend.py",
             )
+            + (("feedback.py", "feedback_weights.py") if model.cpu_feedback else ())
         },
         "homebrew_sha256": hashlib.sha256(image).hexdigest(),
         "language_device": str(model.language.device),
