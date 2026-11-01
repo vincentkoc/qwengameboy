@@ -45,7 +45,8 @@ snapshot resume exactly, including every compared recurrence/history bit.
 The explicit `FeedbackMachine` is required. The default native executor rejects
 these circuits. The separate opt-in `FeedbackTape` admits physically closed
 standalone numeric cycles, as described below. Ordinary fixed-point/period
-caches, HALT IO coalescing and linked scheduling remain rejected. `stock_loader.load(path)`
+caches remain rejected; later sections qualify linked scheduling and HALT IO.
+`stock_loader.load(path)`
 materializes the safe numeric sparse file as actual stock HF layers and explicitly
 registers the auxiliary buffers; it requires no graph or CPU compilation rules.
 Its default 8 GiB dense tensor-payload limit is checked before materialization.
@@ -163,8 +164,8 @@ Optional atomic HALT records additionally require no pending generated buffers.
 Rebinding a safe snapshot expires the old process-local tape.
 
 The existing token tape still requires its original executor. Combined-model
-ports, linked vector scheduling and HALT IO coalescing are not admitted by this
-new path. Active commercial token jobs retain their original circuit and route.
+ports require their own adapter. Later sections qualify linked vector scheduling
+and HALT IO coalescing. Active commercial token jobs retain their original circuit and route.
 There is no inference-speed or game-FPS claim from API qualification alone.
 
 The stock-HF/vector/journal selection passes eight cases in 162.72 s, with
@@ -298,8 +299,8 @@ Standalone vector peers now also pass the explicit phased-link admission:
 one full-memory paired MBC3 ROM/RAM-bank comparison against token, physical
 vector and replayed vector execution. Six default-token regressions also pass.
 Each peer has isolated numeric state, generated buffers and tape. The host
-cable still supplies only transport. HALT IO coalescing remains rejected for
-vector peers. This does not migrate active commercial jobs or establish trade
+cable still supplies only transport. HALT IO coalescing has its separate
+qualification below. This does not migrate active commercial jobs or establish trade
 or a speedup; see [PHASED_LINK.md](PHASED_LINK.md).
 
 The separate actual-pretrained packet gate now passes at source `2e81be2`.
@@ -309,3 +310,19 @@ Both field and packet circuits use the same owned replay and closed guest:
 run. One isolated matched pair measures 96.424282 to 88.897506 s mean frame
 process CPU (7.81% lower); standalone and merged ratios are not compounded.
 See [MERGED_MODEL.md](MERGED_MODEL.md) and [PERFORMANCE.md](PERFORMANCE.md).
+
+## Coalesced host IO during vector HALT
+
+Standalone/linked field and phase-packet executors now qualify the existing
+host-only HALT delivery filter. All generated feedback must be consumed before
+admission. Eager and coalesced CPU/host behavior, physical/replayed numeric bits,
+pending delivery, IRQ/cable wake and disk continuation pass 32 cases across both
+bus sampling profiles. Two stock-HF cases check every generated embedding/output
+against native/NumPy, whose complete numeric states also match; six private token/vector/packet subprocess
+resumes pass. Two actual packet/DMA full frames match all independent pixels.
+See [PHASED_LINK.md](PHASED_LINK.md) for exact counters and limits.
+
+The combined vector-bank port still rejects coalescing; its owned literal replay
+proof is unchanged. Existing cartridge jobs retain token weights and their
+already selected delivery contract. This admission introduces no new speed or
+commercial compatibility claim and does not change exact CPU coefficients.

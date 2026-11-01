@@ -376,7 +376,8 @@ The scheduler selects a separate `FeedbackTape` for each explicit vector
 executor. Its generated input/readout buffers participate in numeric closure
 and input matching. Partial-record rebinding expires old process-local tapes.
 Atomic HALT replay uses the existing literal closure guards. Vector HALT IO
-coalescing remains rejected; combined-model ports remain a separate admission.
+coalescing is qualified separately below; combined-model ports retain their
+separate admission.
 
 Twenty-six vector cases pass in 74.23 s across both bus sampling profiles,
 reusing the existing independent phased CPU/access, timer, cable, IRQ and safe
@@ -396,8 +397,9 @@ token/vector executors directly from their supplied emitted checkpoint. They
 retain the same private asset and independent-checking contracts. Reports label
 `cpu_feedback`; boot/linked launch provenance also binds `native_runtime.py`,
 `feedback.py` and `feedback_tape.py`. `--forward-tape` / `--atomic-records`
-select the matching literal tape. Vector legacy idle/loop policies and HALT IO
-coalescing remain unsupported. Existing token snapshots are not converted.
+select the matching literal tape. Vector legacy idle/loop policies remain
+unsupported. HALT IO coalescing is qualified below. Existing token snapshots
+are not converted.
 
 Real process-boundary homebrew boot/paired resumes pass for both protocols,
 including physical requalification after safe disk loading. The admitted
@@ -412,3 +414,41 @@ consumes compiler-generated timings and exact ACK embeddings, retaining the
 canonical phase trace and early host IRQ acknowledgement. Physical, literal
 and atomic replay remain equal to independent CPU/access checks. This small
 homebrew qualification does not establish full-memory speed or commercial trade.
+
+## Qualified vector HALT IO delivery
+
+Explicit standalone and linked vector executors now admit the same coalesced
+DIV/STAT/LY/bus-control delivery contract as token execution, after consuming
+all generated feedback. Both serialized phase fields and emitted phase packets
+are covered. A pending generated embedding/readout rejects admission; complete
+phased boundaries use the existing host-only filter and version-5 snapshot.
+The coefficients, exact ACK projection and native arithmetic are unchanged.
+Merged vector-bank ports still reject this option pending separate qualification.
+
+Thirty-two paired cases pass in 237.94 s: timer, joypad, serial and PPU wakes,
+both bus sampling profiles, both vector protocols, literal/atomic reuse and
+timer-case safe disk continuation. Eager versus coalesced execution retains
+CPU/access outputs and complete host state; physical versus replayed coalesced
+execution additionally retains every numeric bit, position and input trace.
+The timer, interrupt, serial and DMA delivery rules remain the existing ones.
+
+Two actual stock-HF/NumPy/native cases pass in 219.31 s. Every stock greedy output
+and generated input embedding/readout matches native/NumPy. The latter pair also
+matches every numeric state bit through HALT, deferred DIV and joypad wake;
+emitted readback observes the current DIV after the flush.
+Two native pending-feedback continuation/admission cases pass in 51.78 s.
+Six private boot/paired subprocess cases pass in 185.96 s with coalescing,
+including token, vector-field and vector-packet disk resumes. Three combined
+owner/wrapper guard cases pass in 25.21 s; the new merged rejection is explicit.
+Two NumPy pending-feedback cases and one original token DMA-frame compatibility
+case additionally pass in 49.66 s.
+
+Two reduced-memory actual packet/DMA frames also pass in 23.57 s across both
+bus profiles. They check 18,214/18,213 retirements and all 23,040 pinned C/formula
+pixels. The guest performs DMA, reads recurrent OAM back, then HALTs; clocks
+continue for a full 70,224-T LCD interval. Both frame hashes are
+`66cf926a9839876b9d5f6d78856dc03da48cc5f6350651130480941328dc669c`.
+There are 17,550/17,549 literal atomic records, 105,300/105,294 reused forwards,
+and 6,774 physical forwards each. Pending delivery remains in the saved host
+contract. These are functional homebrew checks, not a full-memory performance
+comparison, hardware-fidelity extension, cartridge migration or trade proof.

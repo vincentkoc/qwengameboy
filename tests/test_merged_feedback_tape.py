@@ -91,6 +91,8 @@ def test_merged_replay_rejects_wrong_owner_atomic_or_existing_wrapper(combined):
         with pytest.raises(ValueError, match="attach"):
             MergedFeedbackTape(model)
         return
+    with pytest.raises(ValueError, match="merged-bank HALT IO"):
+        model.machine.enable_halt_io()
     with pytest.raises(ValueError, match="every logical CPU forward"):
         MergedFeedbackTape(model, atomic=True)
     tape = MergedFeedbackTape(model)

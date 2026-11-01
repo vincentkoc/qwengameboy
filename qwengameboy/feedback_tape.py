@@ -3,7 +3,8 @@
 Both generated buffers and the complete convolution/recurrent bits must close.
 Every replayed input also matches its captured embedding and readout bits.
 The phased link may attach one tape per isolated explicit vector executor.
-HALT IO coalescing and merged-bank replay require separate admission.
+HALT IO coalescing uses the same disclosed delivery filter as token execution.
+Merged-bank replay requires its separate owning-port adapter.
 """
 
 from .feedback import NativeFeedbackExecutor

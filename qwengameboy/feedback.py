@@ -178,7 +178,14 @@ class FeedbackMachine(Machine):
     vector_feedback = True
 
     def enable_halt_io(self):
-        raise ValueError("vector feedback HALT IO coalescing is not qualified")
+        if getattr(self.backend, "owner", None) is not None:
+            raise ValueError("merged-bank HALT IO requires separate qualification")
+        if self.backend.next_token == core.FEEDBACK or any(
+            getattr(self.backend, name, None) is not None
+            for name in ("feedback_pending", "feedback_trace")
+        ):
+            raise ValueError("HALT IO requires consumed generated feedback")
+        return super().enable_halt_io()
 
     def instruction(self, advance=True):
         if self.backend.next_token == core.FEEDBACK:

@@ -85,8 +85,8 @@ def test_native_factory_and_qualified_reuse_selection(compiled):
         with pytest.raises(ValueError, match="legacy idle/loop"):
             validate(machine, b"", 1, loop_cache=True)
         assert machine.backend.position == before
-        with pytest.raises(ValueError, match="coalescing is not qualified"):
-            machine.enable_halt_io()
+        machine.enable_halt_io()
+        assert machine.halt_io is not None and machine.snapshot()["version"] == 5
 
 
 def test_private_boot_cli_restores_the_explicit_protocol(compiled, tmp_path):
@@ -106,6 +106,7 @@ def test_private_boot_cli_restores_the_explicit_protocol(compiled, tmp_path):
         report,
         "--atomic-records",
         "--packed-histories",
+        "--coalesce-halt-io",
     ]
     cli("bootproof", [*common, "--instructions", 64])
     first = json.loads(report.read_text())
@@ -118,6 +119,7 @@ def test_private_boot_cli_restores_the_explicit_protocol(compiled, tmp_path):
     assert resumed["resumed_from_instructions"] == 64
     saved = checkpoint.load_snapshot(state)
     assert saved["bus"]["ram"][0xC000] == 42
+    assert saved["machine"]["version"] == 5 and saved["machine"]["halt_io"]["active"]
 
 
 def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path):
@@ -147,6 +149,7 @@ def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path):
         report,
         "--atomic-records",
         "--packed-histories",
+        "--coalesce-halt-io",
     ]
     for budget, total in [(64, 64), (32, 96)]:
         cli("linked_proof", [*common, "--records", budget])
@@ -154,6 +157,7 @@ def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path):
         assert all(p["cpu_feedback"] is vector for p in result["peers"])
         assert sum(p["checked_records"] for p in result["peers"]) == total
         assert all(p["session_forward_tape"]["reused_forwards"] > 0 for p in result["peers"])
+        assert all(p["halt_io_delivery"]["active"] for p in result["peers"])
         assert "native_runtime.py" in result["runtime_source_sha256"]
 
 

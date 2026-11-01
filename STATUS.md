@@ -3670,3 +3670,32 @@ This local contended functional run provides no matched speed or RSS claim;
 [MERGED_MODEL.md](docs/MERGED_MODEL.md) and
 [PERFORMANCE.md](docs/PERFORMANCE.md) record exact setup/generation/frame costs.
 The strict bf16 offline exporter does not relabel this lossy result.
+
+## Vector HALT IO admission and actual DMA frames
+
+The explicit standalone/linked vector runtimes now qualify the existing host-only
+HALT IO filter for both field and packet feedback. Admission requires a complete
+phase boundary and consumed generated buffers. Merged vector banks still reject.
+No CPU weight, arithmetic, timer, DMA, PPU or cable semantics change.
+
+Thirty-two paired wake/disk cases pass in 237.94 s across all four wake sources,
+both bus profiles, both protocols and literal/atomic reuse. Two stock-HF/NumPy/
+native cases pass in 219.31 s: stock outputs/generated embeddings match both
+backends, whose complete numeric state bits also match through deferred DIV and
+joypad wake. Two native pending-feedback
+continuation/guard cases pass in 51.78 s. Six actual private boot/paired subprocess
+resumes pass in 185.96 s, including original token compatibility. Three merged
+owner/wrapper guard cases pass in 25.21 s. Ruff and diff checks pass.
+Two NumPy pending-feedback and one original token DMA-frame compatibility cases
+also pass in 49.66 s.
+
+Two new reduced-memory packet/DMA full frames pass in 23.57 s: 18,214/18,213
+independently checked retirements, all 23,040 C/formula pixels, and a full
+70,224-T LCD interval under both bus profiles. The guest performs DMA and OAM
+readback before HALT. Both raw frame hashes are
+`66cf926a9839876b9d5f6d78856dc03da48cc5f6350651130480941328dc669c`.
+Setup is 6.815228/6.005167 s; functional execution including independent checking
+is 2.463031/2.611616 s. Physical forwards are 6,774 each, with 105,300/105,294
+literal reuses and 17,550/17,549 atomic records. These small-circuit functional
+costs are not full-memory benchmarks or game FPS. No old commercial state is
+migrated. [Delivery contract and evidence](docs/PHASED_LINK.md).

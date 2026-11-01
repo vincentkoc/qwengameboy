@@ -11,8 +11,7 @@ from test_dma_frame import expected_frame, program
 
 from qwengameboy import core as k
 from qwengameboy.core_validate import compare, oracle
-from qwengameboy.forward_tape import ForwardTape
-from qwengameboy.machine import Machine
+from qwengameboy.native_runtime import native_machine, native_tape
 from qwengameboy.phase_reference import PhaseBus
 from qwengameboy.sparse_weights import emit
 
@@ -20,7 +19,7 @@ from qwengameboy.sparse_weights import emit
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
 @pytest.mark.parametrize("atomic", [False, True], ids=("token-tape", "atomic-record"))
 def test_actual_halted_dma_frame_matches_independent_c_and_coordinate_pixels(
-    tmp_path, bus_start, atomic
+    tmp_path, bus_start, atomic, *, feedback=False, phase_feedback=False
 ):
     data = program()[:-3] + b"\x76"  # Guest HALT after its DMA and recurrent OAM readback.
     source = Path(__file__).parent / "oracles/peanut_frame.c"
@@ -53,10 +52,12 @@ def test_actual_halted_dma_frame_matches_independent_c_and_coordinate_pixels(
         timed_writes=True,
         dmg_io=True,
         bus_start=bus_start,
+        feedback=feedback,
+        phase_feedback=phase_feedback,
     )
-    m = Machine(c, emit(c), data, timing="reads")
+    m = native_machine(c, emit(c), data, timing="reads")
     m.enable_halt_io()
-    tape = ForwardTape(m, atomic=atomic)
+    tape = native_tape(m, atomic=atomic)
     ref = oracle(data, dmg_io=True)
     bus = PhaseBus(ref.bus.rom, dmg_io=True, bus_start=bus_start)
     bus.__dict__.update(ref.bus.__dict__)

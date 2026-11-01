@@ -111,6 +111,8 @@ def test_pending_generated_embedding_safe_disk_continuation(emitted, tmp_path, b
         checkpoint.descriptor(loaded), loaded, PROGRAM, backend=backend, timing="reads"
     )
     fresh.restore(checkpoint.load_snapshot(tmp_path / "pending.safetensors"))
+    with pytest.raises(ValueError, match="consumed generated feedback"):
+        fresh.enable_halt_io()
     fresh.run()
     assert fresh.commits == wanted["commits"]
     assert fresh.host.snapshot() == wanted["host"]
@@ -136,8 +138,8 @@ def test_pending_generated_embedding_safe_disk_continuation(emitted, tmp_path, b
         for wrapper in (ForwardTape, IdleCache, PeriodicCache):
             with pytest.raises(ValueError):
                 wrapper(fresh)
-        with pytest.raises(ValueError, match="not qualified"):
-            fresh.enable_halt_io()
+        fresh.enable_halt_io()
+        assert fresh.halt_io is not None
         assert fresh.backend.matches_numeric_state(fresh.backend.capture_numeric_state())
 
 
