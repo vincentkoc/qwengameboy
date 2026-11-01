@@ -21,3 +21,4 @@ roms/
 checkpoints/
 artifacts/
 private/
+.crabbox/

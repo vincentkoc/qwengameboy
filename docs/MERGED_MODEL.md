@@ -22,7 +22,8 @@ The host still supplies PPU, timer, DMA, joypad and other disclosed peripherals.
 One combined weight file contains both banks. A separate safe numeric runtime
 snapshot binds to its SHA-256 and contains language cache bits, token position,
 machine numeric state, peripherals and pending action deadline. The tokenizer is
-the unchanged upstream tokenizer supplied separately. No vision tower is loaded.
+the unchanged upstream tokenizer supplied separately. The official source loader
+briefly loads the original checkpoint; only text modules are retained and used.
 
 This is **not a stock-HF merged dense checkpoint**. Stock HF cannot load this
 custom bundle or run its stream gate. Native tensor execution and the host ABI
@@ -49,15 +50,41 @@ retains each configuration and each exact CPU coefficient.
 
 ## Current proof
 
-The initial two local tests load a combined file and compare the language bank's
+Three routing tests load a combined file and compare the language bank's
 prefill and cached continuation logits bit for bit with matched stock HF calls
-on an untrained tiny Qwen fixture. Actual emitted CPU instructions match the
+on an untrained tiny bf16 Qwen fixture. They pass on both Darwin arm64 and the
+task-owned Linux x86-64 lease. Actual emitted CPU instructions match the
 independent scalar reference. CPU phases preserve language cache tensors;
 language phases preserve every CPU numeric bit. A safe on-disk snapshot resumes
 both banks exactly, including after a fresh combined-model load. Cross-vocabulary
-inputs and a checkpoint from a different combined file are rejected.
+inputs, a checkpoint from a different combined file, and incompatible cache API
+versions are rejected. Pending frame deadlines resume without repeating buttons.
 
-This tests routing and persistence. It does not yet establish the pretrained
+The bundle preserves nonpersistent rotary buffers as well as parameter tensors.
+Reconstructing these buffers changed cached bf16 continuation; that candidate was
+rejected. The production source adapter retains the official HF text modules and
+their exact buffers. Chat continuation appends the new user turn; rendering the
+whole conversation again would remove earlier empty thinking markers and rewrite
+the preserved prefix. Whole-model dtype/device conversions are rejected: only
+the language bank may move or quantize.
+
+Two further tests qualify the offline proof checker. It independently replays
+generated retirements and read/write phases, handles an explicit button edge,
+rejects a corrupted CPU result, and compares the original homebrew's full frame
+to the pinned C renderer. Oracle execution is outside benchmark timing.
+
+`python -m qwengameboy.mergedproof --language LANGUAGE_DIR --cpu CPU_WEIGHTS
+--work PRIVATE_PROOF_DIR` runs the real pretrained acceptance on original
+homebrew, producing one combined weight file, safe continuation snapshot,
+checked PNG and report. The supplied CPU checkpoint must contain full DMG
+memory, 1 MiB ROM and phased DMG I/O. Public language weights are verified against
+the existing pinned official SHA-256 before loading. The report binds the CPU
+file, source files, token traces, pixels and combined bundle by hashes. It
+separates source/bundle loading, prefill, first token, decode, bridge, initial
+frame and following frame execution. Independent CPU, C pixel and stock
+pretrained-logit checking follows the timed path.
+
+The completed tests establish routing, persistence and checker admission. They do not yet establish the pretrained
 action/frame/observation acceptance. That proof and its isolated latency
 measurement are the immediate next gate. Quantizing learned weights is allowed;
 no quantized-language equivalence or performance result is claimed yet.

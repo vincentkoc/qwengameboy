@@ -1,0 +1,312 @@
+"""Pinned learned-action/frame/continuation proof with checks outside timing.
+
+All ROM bytes are original homebrew. Work files are explicit requested proof
+artifacts; no commercial inputs, paid APIs or downloads occur in this program.
+"""
+
+import argparse
+import copy
+import ctypes
+import hashlib
+import json
+import platform
+import resource
+import subprocess
+import time
+from pathlib import Path
+
+import torch
+import transformers
+from transformers import AutoModelForImageTextToText, AutoTokenizer
+
+from . import checkpoint, core
+from .core_validate import compare, oracle
+from .idle_cache import same_state
+from .merged import MergedQwenSM83
+from .phase_reference import PhaseBus
+from .player import observe
+from .playerframeproof import expected_frame, program
+from .playerproof import MODEL, REVISION, WEIGHTS_SHA256, verify_model
+from .reference_play import png
+
+
+def measured(call):
+    wall, cpu = time.perf_counter(), time.process_time()
+    value = call()
+    return value, {
+        "wall_seconds": time.perf_counter() - wall,
+        "cpu_seconds": time.process_time() - cpu,
+    }
+
+
+def replay_cpu(machine, image, spans, initial_inputs, edges):
+    reference = oracle(image, mapper="mbc3", dmg_io=True)
+    reference.bus = PhaseBus(
+        reference.bus.rom,
+        "mbc3",
+        dmg_io=True,
+        bus_start=machine.compiled.tables.get("bus_start", False),
+    )
+    for event, _ in initial_inputs:
+        if event.address >= 0:
+            reference.bus.ram[event.address] = event.value
+    for index, (start, end, cycle) in enumerate(spans):
+        for event, _ in edges.get(index, []):
+            if event.address >= 0:
+                reference.bus.ram[event.address] = event.value
+            reference.stopped = False  # Explicit external button edge, no CPU result.
+        reference.bus.begin(machine.input_trace[start:end], cycle)
+        compare(list(machine.commits[index]), reference)
+        reference.bus.finish(machine.commits[index][core.FIELDS.index(core.CYCLES)] % 256)
+    return len(spans)
+
+
+def c_frame(image, work):
+    library = work / "original-frame.so"
+    source = Path(__file__).resolve().parents[1] / "tests/oracles/peanut_frame.c"
+    subprocess.run(
+        ["cc", "-O2", "-shared", "-fPIC", str(source), "-o", str(library)],
+        check=True,
+        capture_output=True,
+    )
+    render = ctypes.CDLL(str(library)).render_original_buttons
+    render.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint8]
+    pixels = (ctypes.c_uint8 * 23040)()
+    if render(image[:32768], pixels, 0xEF) != 0:
+        raise AssertionError("independent C homebrew renderer failed")
+    return bytes(pixels)
+
+
+def run(language_path, cpu_path, work, threads=4):
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    torch.set_num_threads(threads)
+    _, verify_time = measured(lambda: verify_model(language_path))
+    with open(cpu_path, "rb") as source:
+        cpu_sha256 = hashlib.file_digest(source, "sha256").hexdigest()
+    weights, circuit_load = measured(lambda: checkpoint.load(cpu_path))
+    config = weights.config
+    model, source_load = measured(lambda: MergedQwenSM83.from_sources(language_path, weights))
+    model.provenance = {
+        "model": MODEL,
+        "revision": REVISION,
+        "language_sha256": WEIGHTS_SHA256,
+        "language_license": "Apache-2.0",
+    }
+    bundle = work / "merged.safetensors"
+    _, bundle_save = measured(lambda: model.save(bundle))
+    del model
+    import gc
+
+    gc.collect()
+    model, bundle_load = measured(lambda: MergedQwenSM83.load(str(bundle)))
+    tokenizer = AutoTokenizer.from_pretrained(
+        language_path, local_files_only=True, trust_remote_code=False
+    )
+    image = program().ljust(1 << 20, b"\0")
+    machine, machine_setup = measured(lambda: model.attach(image, timing="reads"))
+    load_average_before = list(__import__("os").getloadavg())
+    initial_inputs = machine.input_trace.copy()
+    spans, edges = [], {}
+
+    def instruction():
+        start, cycle = len(machine.input_trace), machine.host.cycle
+        machine.instruction()
+        spans.append((start, len(machine.input_trace), cycle))
+
+    _, preparation = measured(lambda: [instruction() for _ in range(3)])
+    assert machine.commits[-1][core.FIELDS.index(core.STATUS)] % 256 & 8
+    messages = [
+        {
+            "role": "system",
+            "content": "Control the Game Boy using only the text screen observation. Return one JSON "
+            'object and nothing else. Example format: {"buttons":["A"],"frames":1}. '
+            "buttons is an array of names from RIGHT LEFT UP DOWN A B SELECT START. "
+            "frames is a single integer from 1 through 60, never an array or string. "
+            "The observation is text, not vision. Task: Controller smoke test: press only "
+            "RIGHT for one frame.",
+        }
+    ]
+    observations, decisions, executions = [], [], []
+    language_tokens = []
+    model.audit_calls = []
+    for turn in range(2):
+        observation = observe(machine)
+        observations.append(observation)
+        messages.append({"role": "user", "content": json.dumps(observation)})
+        offset = len(machine.input_trace)
+        cpu_position = model.executor.position
+        previous_language = len(model.language_ids)
+        action, decision = measured(lambda: model.decide(tokenizer, messages))
+        assert action.buttons == ("RIGHT",) and action.frames == 1
+        # Action injection can add disclosed input tokens; CPU instructions cannot run here.
+        assert len(machine.commits) == len(spans)
+        edges[len(spans)] = machine.input_trace[offset:].copy()
+        messages.append({"role": "assistant", "content": model.last_response})
+        decision.update(model.last_generation)
+        decision.update(
+            {
+                "action": {"buttons": list(action.buttons), "frames": action.frames},
+                "response": model.last_response,
+                "cpu_position_before": cpu_position,
+                "cpu_position_after_bridge": model.executor.position,
+            }
+        )
+        decisions.append(decision)
+        language_tokens.append(model.language_ids[previous_language:].copy())
+        # Exact cache preservation check is outside measured CPU/frame execution.
+        language_cache = copy.deepcopy(model.language_cache)
+        start_records, start_position = len(machine.commits), model.executor.position
+        start_wall, start_cpu = time.perf_counter(), time.process_time()
+        for _ in range(4000):
+            start, cycle = len(machine.input_trace), machine.host.cycle
+            result = model.advance(1)
+            spans.append((start, len(machine.input_trace), cycle))
+            if result is not None:
+                break
+        else:
+            raise AssertionError("original homebrew full-frame instruction budget exceeded")
+        wall, cpu = time.perf_counter() - start_wall, time.process_time() - start_cpu
+        records = len(machine.commits) - start_records
+        tokens = model.executor.position - start_position
+        executions.append(
+            {
+                "wall_seconds": wall,
+                "cpu_seconds": cpu,
+                "instructions": records,
+                "cpu_forward_tokens": tokens,
+                "instructions_per_wall_second": records / wall,
+                "cpu_tokens_per_wall_second": tokens / wall,
+                "completed_frame_latency_seconds": wall,
+            }
+        )
+        for old, new in zip(language_cache.layers, model.language_cache.layers):
+            if hasattr(old, "keys"):
+                assert torch.equal(old.keys, new.keys) and torch.equal(old.values, new.values)
+            else:
+                for key in old.conv_states:
+                    assert torch.equal(old.conv_states[key], new.conv_states[key])
+                    assert torch.equal(old.recurrent_states[key], new.recurrent_states[key])
+        assert machine.host.last_frame == expected_frame()
+        print(
+            json.dumps({"turn": turn, "decision": decision, "execution": executions[-1]}),
+            flush=True,
+        )
+
+    audit_calls, model.audit_calls = model.audit_calls, None
+    peak_rss_after_timed_frames = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (
+        1 if platform.system() == "Darwin" else 1024
+    )
+    snapshot_path = work / "continuation.safetensors"
+    _, snapshot_save = measured(lambda: checkpoint.save_snapshot(model.snapshot(), snapshot_path))
+    saved = checkpoint.load_snapshot(snapshot_path)
+    continuation_logits = model([tokenizer.eos_token_id]).clone()
+    for _ in range(8):
+        instruction()
+    expected_cpu = model.executor.snapshot()
+    expected_host = machine.host.snapshot()
+    model.restore(saved)
+    assert torch.equal(model([tokenizer.eos_token_id]), continuation_logits)
+    for _ in range(8):
+        machine.instruction()
+    assert same_state(expected_cpu, model.executor)
+    assert expected_cpu["position"] == model.executor.position
+    assert machine.host.snapshot() == expected_host
+
+    # A fresh loader, not just an in-memory rewind, must continue both banks.
+    fresh, fresh_load = measured(lambda: MergedQwenSM83.load(str(bundle)))
+    fresh.attach(image, timing="reads")
+    fresh.restore(saved)
+    assert torch.equal(fresh([tokenizer.eos_token_id]), continuation_logits)
+    for _ in range(8):
+        fresh.machine.instruction()
+    assert same_state(expected_cpu, fresh.executor)
+    assert expected_cpu["position"] == fresh.executor.position
+    assert fresh.machine.host.snapshot() == expected_host
+
+    checked, check_time = measured(lambda: replay_cpu(machine, image, spans, initial_inputs, edges))
+    assert machine.host.last_frame == c_frame(image, work) == expected_frame()
+    # The independent stock model and its memory costs stay outside frame timing.
+    del fresh
+    gc.collect()
+    stock = AutoModelForImageTextToText.from_pretrained(
+        language_path, local_files_only=True, trust_remote_code=False, dtype=torch.bfloat16
+    ).eval()
+    stock_cache = None
+    with torch.inference_mode():
+        for ids, logits in audit_calls:
+            output = stock(ids, past_key_values=stock_cache, use_cache=True, logits_to_keep=1)
+            stock_cache = output.past_key_values
+            assert torch.equal(logits, output.logits[0, -1]), "pretrained stock logits differ"
+    trace = b"".join(t.to_bytes(2, "little") for record in machine.commits for t in record)
+    report = {
+        "format": "qwengameboy.merged-proof.v1",
+        "bundle_sha256": model.bundle_hash,
+        "provenance": model.provenance,
+        "cpu_checkpoint_sha256": cpu_sha256,
+        "source_hashes": {
+            name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
+            for name in ("merged.py", "mergedproof.py", "tensor_kernel.c")
+        },
+        "homebrew_sha256": hashlib.sha256(image).hexdigest(),
+        "language_device": str(model.language.device),
+        "language_dtype": str(model.language.dtype),
+        "cpu_representation": "exact emitted bf16 boundaries and fp32 recurrent state",
+        "cpu_hidden": config["hidden_size"],
+        "cpu_layers": weights.chip_layers,
+        "cpu_vocab": config["vocab_size"],
+        "language_hidden": model.language.config.hidden_size,
+        "language_vocab": model.cpu_offset,
+        "torch_threads": threads,
+        "torch_version": torch.__version__,
+        "transformers_version": transformers.__version__,
+        "platform": platform.platform(),
+        "load_average_after": list(__import__("os").getloadavg()),
+        "load_average_before": load_average_before,
+        "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        * (1 if platform.system() == "Darwin" else 1024),
+        "peak_rss_after_timed_frames_bytes": peak_rss_after_timed_frames,
+        "setup": {
+            "circuit_checkpoint_load": circuit_load,
+            "pinned_language_file_verify": verify_time,
+            "language_source_load": source_load,
+            "bundle_save_and_hash": bundle_save,
+            "bundle_load_and_hash": bundle_load,
+            "machine_initialize": machine_setup,
+            "guest_preinput": preparation,
+            "runtime_snapshot_save": snapshot_save,
+            "fresh_bundle_load": fresh_load,
+            "compile": "cached exact emitted checkpoint; no compilation in timed workload",
+        },
+        "decisions": decisions,
+        "executions": executions,
+        "independent_check": {
+            "instructions": checked,
+            "timing": check_time,
+            "cpu": "every retirement and read/write phase independently replayed",
+            "frame": "23040 pixels match independent pinned C and coordinate formula",
+            "language": f"all {len(audit_calls)} call logits bit-identical to unchanged stock official pretrained Qwen",
+        },
+        "continuation": "safe disk snapshot and fresh combined loader: exact language logits, all CPU numeric bits and host state",
+        "trace_sha256": hashlib.sha256(trace).hexdigest(),
+        "frame_sha256": hashlib.sha256(machine.host.last_frame).hexdigest(),
+        "observations": observations,
+        "language_token_segments": language_tokens,
+        "runtime_boundary": "custom stream-gated model; stock HF text layers, native exact tensor CPU, disclosed host peripherals",
+        "scope": "two guided RIGHT decisions and original homebrew frames; no autonomous strategy, vision, cartridge boot or trading claim",
+    }
+    image_bytes = png(machine.host.last_frame)
+    (work / "compiled-homebrew.png").write_bytes(image_bytes)
+    report["image_sha256"] = hashlib.sha256(image_bytes).hexdigest()
+    (work / "proof.json").write_text(json.dumps(report, indent=2) + "\n")
+    return report
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--language", required=True)
+    parser.add_argument("--cpu", required=True)
+    parser.add_argument("--work", required=True)
+    parser.add_argument("--threads", type=int, default=4)
+    args = parser.parse_args()
+    print(json.dumps(run(args.language, args.cpu, args.work, args.threads), indent=2))

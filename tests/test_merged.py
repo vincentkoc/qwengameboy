@@ -8,6 +8,7 @@ from transformers import Qwen3_5ForCausalLM, Qwen3_5TextConfig
 from qwengameboy import checkpoint, core
 from qwengameboy.core_validate import compare, oracle
 from qwengameboy.merged import MergedQwenSM83
+from qwengameboy.player import Action, ActionRun
 from qwengameboy.sparse_weights import emit
 
 
@@ -30,7 +31,7 @@ def combined(tmp_path_factory):
         vocab_size=256,
         tie_word_embeddings=True,
     )
-    language = Qwen3_5ForCausalLM(config).eval()
+    language = Qwen3_5ForCausalLM(config).to(torch.bfloat16).eval()
     circuit = emit(core.compile_core())
     model = MergedQwenSM83(language, circuit)
     path = tmp_path_factory.mktemp("merged") / "combined.safetensors"
@@ -58,7 +59,21 @@ def test_loaded_combined_model_routes_actual_layers_and_preserves_both_banks(com
     with torch.inference_mode():
         expected = baseline(torch.tensor([[7, 13, 29]]), use_cache=True, logits_to_keep=1)
     logits = model([7, 13, 29])
-    assert torch.equal(logits, expected.logits[0, -1])
+    assert torch.equal(logits, expected.logits[0, -1]), {
+        "max_abs": (logits - expected.logits[0, -1]).abs().max().item(),
+        "baseline_attention": baseline.config._attn_implementation,
+        "loaded_attention": model.language.config._attn_implementation,
+        "parameter_differences": [
+            name
+            for name, value in baseline.state_dict().items()
+            if not torch.equal(value, model.language.state_dict()[name])
+        ],
+        "config_differences": [
+            (key, baseline.config.to_dict().get(key), value)
+            for key, value in model.language.config.to_dict().items()
+            if value != baseline.config.to_dict().get(key)
+        ],
+    }
     assert_numeric_equal(cpu_before, model.executor.snapshot())
     language_before = copy.deepcopy(model.language_cache)
     for _ in range(4):
@@ -108,7 +123,37 @@ def test_combined_model_refuses_cross_vocabulary_and_wrong_identity(combined):
         model([model.cpu_offset])
     with pytest.raises(ValueError, match="reserved CPU"):
         model(7, stream="cpu")
+    with pytest.raises(ValueError, match="only the language bank"):
+        model.to(torch.float16)
     saved = model.snapshot()
     saved["bundle_hash"] = "different"
+    with pytest.raises(ValueError, match="identity"):
+        model.restore(saved)
+
+
+def test_pending_action_deadline_survives_disk_restore_without_repeated_button(combined, tmp_path):
+    path, _ = combined
+    model = MergedQwenSM83.load(str(path))
+    model.attach(bytes([0x18, 0xFE]))
+    model([11, 17])
+    model.pending = ActionRun(model.machine, Action(("RIGHT",), 1))
+    assert model.advance(2) is None
+    deadline = model.pending.target_frames
+    position = model.executor.position
+    state = tmp_path / "pending.safetensors"
+    checkpoint.save_snapshot(model.snapshot(), state)
+    saved = checkpoint.load_snapshot(state)
+    assert model.advance(3) is None
+    expected = model.executor.snapshot()
+    expected_inputs = copy.deepcopy(model.machine.input_trace)
+    model.restore(saved)
+    assert model.executor.position == position
+    assert model.pending.target_frames == deadline
+    assert model.pending.instructions == 2
+    assert model.machine.host.buttons == 1
+    assert model.advance(3) is None
+    assert_numeric_equal(model.executor.snapshot(), expected)
+    assert model.machine.input_trace == expected_inputs
+    saved["cache_api"] = "incompatible"
     with pytest.raises(ValueError, match="identity"):
         model.restore(saved)

@@ -2720,3 +2720,27 @@ transferred separately. Broker usage currently reports this sole instance type
 at USD 0.12 estimated / USD 3 reserved; those are observed broker figures, not
 an independent provider invoice. Task-owned capacity will be released after
 proof and measurements. Credentials and account policy are unchanged.
+## Merged runtime continuation and offline checker
+
+The combined file now retains Qwen's nonpersistent rotary buffer bits/dtype.
+The earlier reconstruction candidate changed cached bf16 continuation and was
+rejected. The official HF loader supplies the frozen text modules; vision
+modules are discarded. New observation turns append to the preserved language
+token prefix, avoiding the upstream full-history template's removal of earlier
+thinking markers. Whole-model dtype conversion is rejected so an attempted
+language quantization cannot alter exact CPU buffers.
+
+Three bf16 routing/persistence tests pass on the Mac (13.02 s) and the isolated
+Linux lease (12.46 s). Pending-action disk restore preserves its original frame
+deadline, input history and all CPU numeric bits without repeating the button
+edge. Two offline-checker tests pass locally in 12.17 s: every generated phased
+retirement is independently replayed after a button edge; an intentionally
+corrupted CPU result is rejected; all 23,040 original homebrew pixels match the
+pinned C renderer. No checking result feeds production execution.
+
+`mergedproof.py` is ready for the pinned pretrained two-decision, two-frame
+acceptance. Its report separates setup, prefill, first-token, decode, bridge and
+each completed frame; independent CPU, stock language and C pixel replay occurs
+after timing. The public weight upload is still progressing. No completed
+pretrained merged-frame or quantized-language proof is claimed at this point.
+

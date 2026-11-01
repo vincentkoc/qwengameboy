@@ -6,16 +6,18 @@ layers. Skipping the inactive bank is an explicit identity gate. The Game Boy
 host ABI owns peripherals, never instruction semantics.
 """
 
+import copy
 import hashlib
 import json
-from pathlib import Path
+import time
 from types import SimpleNamespace
 
 import torch
+import transformers
 from safetensors import safe_open
 from safetensors.torch import save_file
 from torch import nn
-from transformers import Qwen3_5ForCausalLM, Qwen3_5TextConfig
+from transformers import AutoModelForImageTextToText, Qwen3_5ForCausalLM, Qwen3_5TextConfig
 from transformers.cache_utils import DynamicCache
 
 from . import checkpoint
@@ -130,6 +132,8 @@ class MergedQwenSM83(nn.Module):
     def __init__(self, language, circuit, *, provenance=None):
         super().__init__()
         self.language = language.eval().requires_grad_(False)
+        if not language.config.tie_word_embeddings:
+            raise ValueError("the routed loader requires tied Qwen text embeddings")
         self.circuit_blocks = ExactBlocks(circuit)
         self.cpu_offset = language.config.vocab_size
         self.cpu_vocab = circuit.config["vocab_size"]
@@ -141,27 +145,27 @@ class MergedQwenSM83(nn.Module):
         self.pending = None
         self.last_response = None
         self.bundle_hash = None
+        self.audit_calls = None
+        self.chat_messages = []
+        self.chat_token_count = 0
+
+    def _apply(self, fn, recurse=True):
+        raise ValueError(
+            "move or quantize only the language bank; exact CPU buffers stay unchanged"
+        )
 
     @classmethod
     def from_sources(cls, language_path, circuit, *, dtype=torch.bfloat16):
-        """Load only frozen text layers from the supplied local official checkpoint."""
-        path = Path(language_path)
-        config = json.loads((path / "config.json").read_text())["text_config"]
+        """Use the official local HF loader, retaining its frozen text modules."""
+        official = AutoModelForImageTextToText.from_pretrained(
+            language_path, local_files_only=True, trust_remote_code=False, dtype=dtype
+        ).eval()
         with torch.device("meta"):
-            language = Qwen3_5ForCausalLM(Qwen3_5TextConfig(**config))
-        sd = {}
-        for shard in sorted(path.glob("*.safetensors")):
-            with safe_open(shard, framework="pt") as source:
-                for key in source.keys():  # noqa: SIM118 - safe_open is not iterable
-                    prefix = "model.language_model."
-                    if key.startswith(prefix):
-                        sd["model." + key[len(prefix) :]] = source.get_tensor(key).to(dtype)
-        sd["lm_head.weight"] = sd["model.embed_tokens.weight"]
-        language.load_state_dict(sd, strict=True, assign=True)
-        language.tie_weights()
-        from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextRotaryEmbedding
-
-        language.model.rotary_emb = Qwen3_5TextRotaryEmbedding(language.config)
+            language = Qwen3_5ForCausalLM(official.config.text_config)
+        # Retain actual frozen HF text modules, including nonpersistent rotary
+        # buffers. Reconstructing those from config can change their bits/dtype.
+        language.model = official.model.language_model
+        language.lm_head = official.lm_head
         return cls(language, circuit)
 
     @torch.inference_mode()
@@ -184,6 +188,8 @@ class MergedQwenSM83(nn.Module):
         )
         self.language_cache = output.past_key_values
         self.language_ids.extend(ids[0].tolist())
+        if self.audit_calls is not None:
+            self.audit_calls.append((ids, output.logits[0, -1]))
         return output.logits[0, -1]
 
     def attach(self, program, **options):
@@ -201,31 +207,60 @@ class MergedQwenSM83(nn.Module):
 
     def generate(self, input_ids, *, eos, max_new_tokens=64):
         """Greedy language continuation; CPU state does not advance here."""
+        start, cpu_start = time.perf_counter(), time.process_time()
         logits = self(input_ids)
+        prefill, prefill_cpu = time.perf_counter(), time.process_time()
         output = []
         for _ in range(max_new_tokens):
             token = int(logits.argmax())
             output.append(token)
+            if len(output) == 1:
+                first_token = time.perf_counter() - start
             logits = self([token])  # Cache includes the last token, including EOS.
             if token in eos:
+                self.last_generation = {
+                    "input_tokens": len(input_ids),
+                    "new_tokens": len(output),
+                    "prefill_wall_seconds": prefill - start,
+                    "prefill_cpu_seconds": prefill_cpu - cpu_start,
+                    "first_token_wall_seconds": first_token,
+                    "decode_wall_seconds": time.perf_counter() - prefill,
+                    "decode_cpu_seconds": time.process_time() - prefill_cpu,
+                    "includes_terminal_token_cache_forward": True,
+                }
                 return output
         raise RuntimeError("language action token budget exhausted")
 
     def decide(self, tokenizer, messages, *, max_new_tokens=64):
         if self.machine is None or self.pending is not None:
             raise ValueError("language decision requires an attached idle machine")
-        prompt = tokenizer.apply_chat_template(
-            messages, tokenize=True, add_generation_prompt=True, enable_thinking=False
-        )
-        if prompt[: len(self.language_ids)] != self.language_ids:
+        if len(self.language_ids) != self.chat_token_count:
             raise ValueError("chat continuation must extend the preserved language prefix")
-        eos = {tokenizer.convert_tokens_to_ids("<|im_end|>"), tokenizer.eos_token_id}
-        output = self.generate(
-            prompt[len(self.language_ids) :], eos=eos, max_new_tokens=max_new_tokens
+        if messages[: len(self.chat_messages)] != self.chat_messages:
+            raise ValueError("chat history cannot rewrite the preserved language prefix")
+        tail = messages[len(self.chat_messages) :]
+        if self.chat_messages and (len(tail) != 1 or tail[0]["role"] != "user"):
+            raise ValueError("append one observable user message after each decision")
+        text = tokenizer.apply_chat_template(
+            tail, tokenize=False, add_generation_prompt=True, enable_thinking=False
         )
+        # Qwen's full-history template removes old thinking markers. Append only
+        # the new turn, retaining the exact token prefix that produced the cache.
+        prompt = tokenizer.encode(
+            ("\n" if self.chat_messages else "") + text, add_special_tokens=False
+        )
+        eos = {tokenizer.convert_tokens_to_ids("<|im_end|>"), tokenizer.eos_token_id}
+        output = self.generate(prompt, eos=eos, max_new_tokens=max_new_tokens)
         self.last_response = tokenizer.decode(output, skip_special_tokens=True)
+        start, cpu_start = time.perf_counter(), time.process_time()
         action = Action.parse(self.last_response)
         self.pending = ActionRun(self.machine, action)
+        self.chat_messages = copy.deepcopy(messages) + [
+            {"role": "assistant", "content": self.last_response}
+        ]
+        self.chat_token_count = len(self.language_ids)
+        self.last_generation["bridge_wall_seconds"] = time.perf_counter() - start
+        self.last_generation["bridge_cpu_seconds"] = time.process_time() - cpu_start
         return action
 
     def advance(self, instruction_budget):
@@ -243,6 +278,8 @@ class MergedQwenSM83(nn.Module):
             for k, v in self.state_dict().items()
             if k != "language.lm_head.weight"
         }
+        for name, value in self.language.named_buffers():
+            sd["language_buffers." + name] = value.detach().cpu().contiguous().clone()
         save_file(
             sd,
             str(path),
@@ -276,6 +313,13 @@ class MergedQwenSM83(nn.Module):
             from transformers.models.qwen3_5.modeling_qwen3_5 import Qwen3_5TextRotaryEmbedding
 
             language.model.rotary_emb = Qwen3_5TextRotaryEmbedding(config)
+            for key in source.keys():  # noqa: SIM118 - safe_open is not iterable
+                if key.startswith("language_buffers."):
+                    name = key.removeprefix("language_buffers.")
+                    parent, _, leaf = name.rpartition(".")
+                    language.get_submodule(parent).register_buffer(
+                        leaf, source.get_tensor(key), persistent=False
+                    )
             blocks = ExactBlocks.__new__(ExactBlocks)
             nn.Module.__init__(blocks)
             blocks.spec = json.loads(meta["cpu_spec"])
@@ -300,16 +344,23 @@ class MergedQwenSM83(nn.Module):
         )
         return {
             "format": FORMAT,
+            "cache_api": transformers.__version__,
             "bundle_hash": self.bundle_hash,
             "machine": self.machine.snapshot(),
             "language_cache": cache,
             "language_ids": self.language_ids.copy(),
             "last_response": self.last_response,
+            "chat_messages": copy.deepcopy(self.chat_messages),
+            "chat_token_count": self.chat_token_count,
             "pending": None if self.pending is None else self.pending.snapshot(),
         }
 
     def restore(self, snapshot):
-        if snapshot["format"] != FORMAT or snapshot["bundle_hash"] != self.bundle_hash:
+        if (
+            snapshot["format"] != FORMAT
+            or snapshot["bundle_hash"] != self.bundle_hash
+            or snapshot["cache_api"] != transformers.__version__
+        ):
             raise ValueError("combined model checkpoint identity mismatch")
         if self.machine is None:
             raise ValueError("attach the same original program before restore")
@@ -326,6 +377,8 @@ class MergedQwenSM83(nn.Module):
         self.language_cache = cache
         self.language_ids = snapshot["language_ids"].copy()
         self.last_response = snapshot["last_response"]
+        self.chat_messages = copy.deepcopy(snapshot["chat_messages"])
+        self.chat_token_count = snapshot["chat_token_count"]
         self.pending = (
             None
             if snapshot["pending"] is None
