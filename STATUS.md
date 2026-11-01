@@ -2196,3 +2196,9 @@ VBlanks. Twelve source-pin cases pass in 8.06 s, including exact historical
 recipe replay with and without observation. This is reference instrumentation,
 not a new compiled-frame proof; the comparator's cadence guard stays strict
 until explicit LCD power-epoch alignment is independently qualified.
+
+Two legacy raster/serial admission tests still expected schema 11 after the
+window-state migration to schema 12. Their assertions now require schema 12;
+the inactive migration and active-state rejection checks remain unchanged.
+Eight raster/open-serial host cases pass in 3.09 s (three compiled cases are
+outside this targeted test-only correction).
