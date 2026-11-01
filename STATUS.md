@@ -2518,3 +2518,43 @@ numeric/trace/reference equality on the same 512-record full-memory interval.
 CPU pairs are 21.196797→20.379814 s and 19.839158→20.287463 s: mixed, so rejected.
 PERFORMANCE.md separates construction, restore, warmup and steady costs.
 Production retains the previously qualified generic tensor kernel.
+
+## Generated-write capture and segment qualification
+
+The private `ppu_capture_compare` route now binds the prepared source, complete
+checked execution and canonical captured PNGs to pinned CPU-disabled SameBoy.
+The generated long LCD-off/on epoch determines callback ordinals and clocks;
+pre-reset images and unexplained capture bounds reject. Every captured pixel,
+including the explicitly qualified startup image, is compared independently.
+Interval accounting supports the optional DMG first-line clock while preserving
+the legacy receipt shape. No CPU registers, PPU latches or reference pixels enter
+compiled execution through this checker.
+
+Both original actual-weight prepared power-reset guests pass: 152,570 / 152,569
+records, 647,948 / 647,944 T, seven captured images each, all 322,560 pixels
+equal to independent PPU output. The final alternating pixels also match the
+coordinate/palette formula. Two cases pass in 346.91 s. Clock/admission and
+existing codec checks pass 38 cases in 5.27 s.
+
+An optional PPU receipt can qualify per-frame pixels for a review GIF while
+the separate whole-C preparation and final state/pixel comparison remain
+mandatory. Both retained checked bundles pass that complete route, ten
+corrupted-receipt rejections each, a deliberately failed final-C proof rejection,
+and an exact seven-frame GIF decode round trip (3,299 bytes each). These checks
+reuse the completed actual runs, without repeating CPU execution. Commercial
+animation is not yet reclassified by this original-guest evidence.
+
+The commercial evolution trace naturally reached its generated LCD-disable at
+167,476 checked records / 772,996 T. Its exact saved boundary now continues with
+the qualified DMG clock/output profiles and canonical PNG capture. The previous
+visible, independently checked post-evolution PNG remains the shareable export.
+Uninterrupted boot naturally completed its last budget at 758,819 total records,
+4,570,044 T / 53 frames (8,435.310497 s execution, 10.728234 s setup), and resumes
+that checked state. The existing full-turn and paired Kadabra runs continue.
+
+A temporary generic GDN fixed-point screen preserves all numeric bits and
+complete traces on the same full-memory 512-record interval. Both steady CPU
+pairs improve (21.056188→19.677913 s, 22.200041→20.337907 s). Original full-memory
+programs, native replay/cache regressions and stock-HF qualification are running;
+production adoption is pending their results. Existing long-running jobs retain
+the kernel they loaded.

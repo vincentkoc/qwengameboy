@@ -113,6 +113,7 @@ def export_clip(
     execution_commit=None,
     description=None,
     ffmpeg="ffmpeg",
+    ppu_comparison_path=None,
 ):
     clip_path = private_path(clip_path)
     if clip_path.suffix != ".gif":
@@ -139,7 +140,26 @@ def export_clip(
         missing_capture_indices=[],
         different_capture_indices=[],
     )
-    matched = comparison.get("captured_frames", {})
+    per_frame_reference = {"kind": "C CPU/peripheral frame replay"}
+    if ppu_comparison_path is not None:
+        from .ppu_capture_compare import admit_comparison
+
+        ppu_comparison_path = private_path(ppu_comparison_path)
+        ppu_comparison = json.loads(ppu_comparison_path.read_text())
+        source = checkpoint.load_snapshot(private_path(source_path))
+        expected = admit_comparison(
+            ppu_comparison, source_path, checked_path, source, checked, capture
+        )
+        matched = ppu_comparison["captured_frames"]
+        per_frame_reference = {
+            "kind": "independent SameBoy PPU-only generated-write replay",
+            "cpu_executed": False,
+            "sameboy_revision": ppu_comparison["sameboy_revision"],
+            "comparison_sha256": file_digest(ppu_comparison_path),
+            "scope": "per-frame pixels; C preparation and final CPU/state comparison retained separately",
+        }
+    else:
+        matched = comparison.get("captured_frames", {})
     if (
         matched != expected
         or matched.get("pixel_match") is not True
@@ -168,6 +188,7 @@ def export_clip(
         "reference_preparation": final["reference_preparation"],
         "proof_status": dict(final["proof_status"], status="verified compiled prepared segment"),
         "captured_frames": expected,
+        "per_frame_reference": per_frame_reference,
         "capture_provenance": provenance,
         "capture_indices": list(capture.expected),
         "pixel_sha256_by_frame": list(capture.expected.values()),
@@ -192,6 +213,7 @@ def main():
         p.add_argument("--" + name, type=Path, required=True)
     p.add_argument("--execution-commit")
     p.add_argument("--description")
+    p.add_argument("--ppu-comparison", type=Path)
     p.add_argument("--ffmpeg", default="ffmpeg")
     args = p.parse_args()
     commit = subprocess.check_output(
@@ -208,6 +230,7 @@ def main():
         execution_commit=args.execution_commit,
         description=args.description,
         ffmpeg=args.ffmpeg,
+        ppu_comparison_path=args.ppu_comparison,
     )
     print(json.dumps({"exported": result["image"], "codec": result["codec"]}))
 

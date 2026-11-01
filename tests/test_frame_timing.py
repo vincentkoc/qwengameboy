@@ -11,8 +11,8 @@ from qwengameboy.frame_timing import power_epoch_frames
 from qwengameboy.peripherals import Event, Peripherals
 
 
-@pytest.fixture(scope="module")
-def power_display():
+@pytest.fixture(scope="module", params=["legacy", "dmg"])
+def power_display(request):
     _, memory = post_firmware()
     image = bytearray(65536)
     for a, v in memory.items():
@@ -24,6 +24,7 @@ def power_display():
     host.tick(70224 + 1000)  # Captured VBlank, then truncate its remaining tail.
     phases.append(Event(host.cycle, -3, core.WRITE_PHASE, "compiled-write-phase"))
     host.write(0xFF40, 0)
+    host.lcd_timing = request.param
     host.tick(2 * 70224)
     phases.append(Event(host.cycle, -3, core.WRITE_PHASE, "compiled-write-phase"))
     host.write(0xFF40, 0x91)
@@ -47,7 +48,8 @@ def test_power_epochs_count_captured_display_with_aborted_tail(power_display):
     assert counted["complete_new_frame_intervals"] == 2
     assert counted["captured_without_ly0_tail"] == 1
     assert counted["reference_off_tick_boundary"] == 2
-    assert counted["last_capture_cycle"] == counted["last_complete_cycle"] - 4560
+    tail = 4559 if checked["machine"]["host"]["state"]["lcd_timing"] == "dmg" else 4560
+    assert counted["last_capture_cycle"] == counted["last_complete_cycle"] - tail
 
 
 @pytest.mark.parametrize(

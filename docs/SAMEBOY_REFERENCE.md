@@ -359,3 +359,35 @@ recorded captures match every pixel. Capture 23 alone differs at (140,10),
 emitted shade 1 versus independent PPU shade 0. The original older-renderer
 failures remain intact. This is a PPU-only diagnostic, not a passed animation
 or verified-clip gate; its one-pixel timing difference remains under study.
+
+### Captures after a checked inactive clock change
+
+`python -m qwengameboy.ppu_capture_compare` binds a private prepared source,
+checked snapshot and canonical capture manifest before replaying actual emitted
+write attempts in the pinned CPU-disabled PPU. It requires the DMG clock and
+startup-output profiles, one generated long LCD-off/on reset, and two complete
+post-enable frames. Only declared video/WRAM bytes initialize the checker.
+Pre-reset captures reject. The generated enable cycle fixes every later normal
+callback at `enable + 65663 + 70224*i`; the first carries the startup flag.
+Every callback must lie inside its recorded checked-retirement capture bounds.
+There is no pixel search, phase fitting or reference-image import.
+
+Pass `--source`, `--checked`, `--capture-manifest`, `--sameboy-sources`, the
+verified private `--manifest`/`--name`, and `--private-report`. A failed pixel
+comparison writes its private diagnostic and exits nonzero. The receipt binds
+both source files, ROM, complete CPU/access hashes, emitted-write digest,
+capture manifest and independent pixel hashes. This is a PPU proof; C source
+preparation and final CPU/state comparison remain separate.
+
+`clip_export --ppu-comparison` accepts that receipt while retaining every
+existing final C preparation/state/pixel guard. All captured PNGs must agree
+with the independent PPU. The encoded GIF uses those original compiled-host
+pixels and still requires a complete lossless decode round trip. It remains
+segment playback at a review cadence, rather than an uninterrupted boot or
+full-animation claim. The default whole-C capture comparison route is unchanged.
+
+Both original prepared homebrew guests reach their own LCD-off boundary, select
+the DMG profiles, and emit seven new captured frames each. All 14 frames match
+the independent PPU, including startup blanking and the visible palette redraw;
+both final images also match the independent coordinate formula. The two CPU
+bus profiles retain 152,570 / 152,569 checked records and 647,948 / 647,944 T.

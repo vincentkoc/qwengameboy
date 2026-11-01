@@ -121,7 +121,7 @@ class SameBoyPPUTrace:
             "cpu_executed": False,
             "prepared_memory_sha256": self.prepared_memory_sha256,
             "power_epoch": epoch,
-            "scope": "independent SameBoy PPU driven by emitted bus attempts at their generated T-cycles; declared memory needs long off/on reset; initial/startup images excluded",
+            "scope": "independent SameBoy PPU driven by emitted bus attempts at their generated T-cycles; declared memory needs long off/on reset; pre-reset phase/images excluded; startup requires explicit clock/output qualification",
         }
 
     def _advance(self, cycle):

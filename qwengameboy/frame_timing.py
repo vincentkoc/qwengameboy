@@ -63,11 +63,21 @@ def power_epoch_frames(source, checked):
             raise ValueError("LCD power epoch count exceeds recorded display history")
         return [first + i * 70224 for i in range(count)]
 
+    profile = host.get("lcd_timing", "legacy")
+    if profile not in ("legacy", "dmg"):
+        raise ValueError("LCD power comparison requires a known clock profile")
+    # The prepared source keeps its old clock until the generated off edge.
+    # A DMG first line is two T shorter; its first VBlank is one T earlier.
+    wrap_offset, capture_offset, tail = (
+        (70222, 65663, 4559) if profile == "dmg" else (70224, 65664, 4560)
+    )
     cycles = host["frame_cycles"]
     hashes = host["frame_hashes"]
-    wraps = ticks(4560 - dot, off, len(cycles)) + ticks(enable + 70224, host["cycle"], len(cycles))
+    wraps = ticks(4560 - dot, off, len(cycles)) + ticks(
+        enable + wrap_offset, host["cycle"], len(cycles)
+    )
     before = ticks(70224 - dot, off, len(hashes))
-    after = ticks(enable + 65664, host["cycle"], len(hashes))
+    after = ticks(enable + capture_offset, host["cycle"], len(hashes))
     captures = before + after
     if (
         wraps != cycles
@@ -75,11 +85,11 @@ def power_epoch_frames(source, checked):
         or len(captures) != len(hashes)
         or not wraps
         or not captures
-        or captures[-1] != wraps[-1] - 4560
+        or captures[-1] != wraps[-1] - tail
         or not set(vblank_edges) <= set(captures)
     ):
         raise ValueError("LCD power epochs do not explain every captured and completed display")
-    return {
+    result = {
         "mode": "one_long_lcd_power_epoch",
         "power_changes": changes,
         "captured_vblanks": len(captures),
@@ -90,3 +100,6 @@ def power_epoch_frames(source, checked):
         "last_complete_cycle": wraps[-1],
         "scope": "last full visible interval; excludes first-on startup and C early-I/O equivalence",
     }
+    if profile == "dmg":
+        result["lcd_timing"] = profile
+    return result
