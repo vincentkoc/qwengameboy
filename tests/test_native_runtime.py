@@ -4,11 +4,12 @@ import hashlib
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from test_bootproof import cartridge
 
-from qwengameboy import checkpoint, core
+from qwengameboy import checkpoint, core, peripherals
 from qwengameboy.async_link import PhasedLinkedMachines
 from qwengameboy.bootproof import new_reference, post_firmware, validate
 from qwengameboy.feedback_tape import FeedbackTape
@@ -113,6 +114,9 @@ def test_private_boot_cli_restores_the_explicit_protocol(compiled, tmp_path):
     assert first["instructions"] == 64 and first["cpu_feedback"] is vector
     assert first["session_forward_tape"]["reused_forwards"] > 0
     assert "native_runtime.py" in first["runtime_source_sha256"]
+    assert first["runtime_source_sha256"]["peripherals.py"] == hashlib.sha256(
+        Path(peripherals.__file__).read_bytes()
+    ).hexdigest()
     cli("bootproof", [*common, "--instructions", 32, "--resume", state])
     resumed = json.loads(report.read_text())
     assert resumed["cpu_feedback"] is vector and resumed["instructions"] == 96
@@ -159,6 +163,9 @@ def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path):
         assert all(p["session_forward_tape"]["reused_forwards"] > 0 for p in result["peers"])
         assert all(p["halt_io_delivery"]["active"] for p in result["peers"])
         assert "native_runtime.py" in result["runtime_source_sha256"]
+        assert result["runtime_source_sha256"]["peripherals.py"] == hashlib.sha256(
+            Path(peripherals.__file__).read_bytes()
+        ).hexdigest()
 
 
 @pytest.mark.parametrize(

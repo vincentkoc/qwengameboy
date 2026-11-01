@@ -464,6 +464,7 @@ def main():
             for name in (
                 "bootproof.py",
                 "machine.py",
+                "peripherals.py",
                 "native_runtime.py",
                 "feedback.py",
                 "feedback_tape.py",

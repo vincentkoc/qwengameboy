@@ -675,3 +675,30 @@ four-pixel/154-sample expected failure is now a normal passing assertion.
 Ruff passes. These checks qualify the exercised queue boundaries; full
 BG/object FIFO, arbitrary window/SX=0 combinations and the separate CPU LCDC
 write-conflict boundary remain outside this result.
+
+## Window-enable history at WY comparison
+
+The opt-in `lcd_timing="dmg"` profile requires LCDC.5 at LCD-enable and scanline
+WY comparisons. An enabled match stays latched until VBlank even if LCDC.5 is
+later cleared. Thus a never-enabled window cannot cause the disabled-window
+insertion, while an enabled-then-disabled window still can. The legacy profile
+retains its original scanline-only behavior. Snapshot schema 20 is unchanged;
+restoring an older saved latch preserves it until the ordinary guest-clock
+reset, rather than silently rewriting history.
+
+Sixteen original CPU-disabled oracle cases cover WY=0/1, WX/SCX pairs 7/0,
+10/5, 15/0 and 7/5, with never-enabled and enabled-then-disabled histories.
+Each compares all 23,040 pixels at the fixed second callback and exact host
+snapshot replay. Before the fix, the WY=0 never-enabled aligned cases insert
+spurious pixels at x=0, 3 and 8. Enabled-then-disabled controls already agree.
+Two actual emitted packet-CPU runs independently check every retirement
+and access, execute their own long LCD-off delay and tile writes, then complete
+two frames under both bus profiles. Their nonblank shade-3 frame agrees with
+the CPU-disabled pinned PPU; no reference pixels enter the machine.
+
+The private uninterrupted frame-512 CPU proof separately exposed 64 wrong
+left-edge pixels in the Game Freak opening image. Capture clocks agree exactly;
+that retained image is not pixel-qualified or replaced in place. A later
+actual continuation must produce and independently qualify new pixels before
+an export is promoted. This fix does not implement SameBoy's delayed mid-line
+WY-check scheduling or a complete background FIFO.

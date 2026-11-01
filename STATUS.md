@@ -3723,3 +3723,29 @@ execution are 29.386291/6,993.738818 s; saves and progress accounting are outsid
 that execution counter. The exact saved state continues toward frame 512 with
 the same token weights and saved DMG LCD/STAT profiles. Full battle and paired
 trade retain their pending controllers. No title/full-turn/trade result follows.
+
+## Enabled WY comparison and opening-frame pixel failure
+
+Uninterrupted actual execution reaches frame 512 at 8,410,496 independently
+checked retirements and T=37,115,532. Its CPU trace SHA-256 is
+`04c07584cea3d836e54f7c6d2138dde6a84fc2f93f71b30c9ab8ea5feb3e00db`.
+Independent CPU-disabled PPU replay rejects the saved Game Freak opening image:
+64 pixels differ, all at x=0, despite equal final capture clocks of 37,110,963 T.
+That historical image remains diagnostic; verified exports are preserved.
+
+Original window-history fixtures reproduce the cause: the DMG profile latched
+WY with the window disabled, causing spurious disabled-window FIFO insertion.
+LCD enable and scanline comparisons now require window enable. A prior enabled
+match survives disabling, retaining legitimate insertion. Legacy timing keeps
+its earlier comparison contract. No CPU weights or snapshot fields change.
+
+Sixteen WY/WX/SCX/history cases compare all 23,040 pixels and restored host state
+with pinned CPU-disabled SameBoy. The wider LCD/STAT selection passes 532 cases
+in 72.12 s; one stale schema-version assertion is corrected and passes its
+targeted rerun. Two actual emitted packet-CPU homebrew full frames plus existing
+window checks pass within a 17-case selection in 93.93 s. Two fresh-process
+boot/paired packet resumes and the corrected STAT assertion pass in 50.98 s.
+New boot/paired reports include the host-peripheral source hash. Ruff and diff
+checks pass. Arbitrary mid-line WY rescheduling and a full FIFO remain outside
+this qualification. A new compiled continuation is required before exporting
+the corrected commercial image; old pixels are not repainted.

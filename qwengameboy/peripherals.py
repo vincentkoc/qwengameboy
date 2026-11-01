@@ -247,7 +247,9 @@ class Peripherals:
                 self.lcd_first_line = bool(value & 128) and self.lcd_timing == "dmg"
                 self.ppu_hblank_at = 0
                 if value & 128:
-                    self.window_y_triggered = self.ly == self.mirror[0xFF4A]
+                    self.window_y_triggered = self.ly == self.mirror[0xFF4A] and (
+                        self.lcd_timing == "legacy" or bool(value & 32)
+                    )
                 self.update_stat()
         elif address == 0xFF46:
             self.mirror[address] = value
@@ -828,7 +830,13 @@ class Peripherals:
                 self.frame_cycles.append(self.cycle)
                 self.window_line = 0
                 self.frame_pixels = bytearray(160 * 144)
-            if self.ly < 144 and self.ly == m[0xFF4A]:
+            if (
+                self.ly < 144
+                and self.ly == m[0xFF4A]
+                and (not precise or m[0xFF40] & 32)
+            ):
+                # DMG WY comparison requires window enable; a match already
+                # latched while enabled survives a later disable.
                 self.window_y_triggered = True
             if precise and self.ly == 0 and not self.stat_line and m[0xFF41] & 32:
                 self.interrupt(1, "ppu")

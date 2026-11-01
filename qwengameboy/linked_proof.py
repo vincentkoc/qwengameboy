@@ -156,6 +156,7 @@ def main():
                 "linked_actions.py",
                 "async_link.py",
                 "machine.py",
+                "peripherals.py",
                 "native_runtime.py",
                 "feedback.py",
                 "feedback_tape.py",
