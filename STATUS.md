@@ -2388,3 +2388,28 @@ under proper color-ID priority. That is diagnostic evidence, not a substitute
 for independently replaying dynamic video timing: capture 23 also has a
 separate ten-pixel line discrepancy. All original commercial failures remain
 recorded, and full-animation/verified-clip qualification remains open.
+
+The observer-only compiled replay now completes 36,467 additional records to
+326,681 total / 1,675,116 T. Setup/execution/save are 8.688091 / 956.566076 /
+2.240652 s, recorded separately. At the first failing capture, all 8,192 VRAM
+bytes, 160 OAM bytes and eight display registers equal the C boundary state;
+the emitted image equals the immutable original capture. All 33 differing
+pixels have the collapsed-palette/behind-BG pattern. This does not resolve the
+separate line-10 discrepancy or establish equal C raster timing.
+
+## Independent PPU replay from generated writes
+
+A separate SameBoy checker now consumes only emitted bus-write attempts and
+elapsed T-cycles. It never runs the C CPU or supplies pixels, read answers,
+DMA results or state to the compiled machine. Callback identities, clocks and
+pixels remain explicit; matching images are never searched for. Admission is
+currently post-firmware reset entry, with bounded callback storage and strict
+phase ordering. Prepared commercial snapshots are not yet admitted.
+
+Two actual original homebrew cases each compare startup white and a complete
+computed palette-priority frame to this independent PPU. End/start execute
+35,513 / 35,512 checked records and replay 199 generated writes each, preserving
+the independent CPU's initial registers. Both full images match by normal
+callback ordinal. Two actual plus 13 parser cases pass in 35.64 s; the final
+capacity/lifetime/admission/parser and existing callback/CPU/serial selection
+passes 31 cases in 53.98 s. SAMEBOY_REFERENCE.md records clocks and hashes.

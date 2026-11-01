@@ -150,3 +150,10 @@ The existing MIT-attributed TIMA/TMA reload-write bodies are also reused in
 valid original cartridges for full independent CPU/timer boundary comparisons.
 The pinned SameBoy TIMA-cancellation IF discrepancy is characterized explicitly;
 neither upstream source nor production timer behavior is modified to hide it.
+
+The original SameBoy adapter also supports a bounded PPU-only trace checker.
+It calls the unchanged pinned Core's peripheral clock and memory-write APIs,
+disables CPU stepping for that context, and records callback pixels/metadata.
+This is independent validation driven by generated bus writes, separate from
+both the scalar CPU oracle and the production host PPU. Upstream sources and
+their retained Expat notice remain unchanged.

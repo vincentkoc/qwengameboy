@@ -258,3 +258,39 @@ CPU/phase SHA-256:
 The two independent cases and four unchanged hardware-observation regressions
 report five passes and one guarded expected failure in 29.14 s. This qualifies
 the stated sampled boundaries; sub-T write edges remain outside the claim.
+
+## PPU-only generated-bus replay
+
+`SameBoyPPUTrace` is a separate reset-entry peripheral checker. It decodes
+emitted W1/W2 address/value families and generated interrupt acknowledgements,
+then applies those bus attempts at their recorded T-cycles to pinned SameBoy.
+Blocked attempts are retained so the independent PPU applies its own access
+rules. Host PPU events, DMA result bytes, read answers and pixels are excluded.
+`GB_advance_cycles` advances peripherals; `GB_run` is disabled in this mode.
+No oracle output enters the compiled machine.
+
+The checker reports every callback's type, LCD-enable/startup flags, time and
+pixels. It neither searches for matching images nor equates callback clocks
+with host capture clocks. It currently accepts explicit post-firmware reset
+entry only; it does not import a prepared CPU or RAM snapshot. Bounded callback
+storage fails on overflow. Malformed, reordered, orphan and partial generated
+writes fail before any C state advances; a checker cannot replay twice.
+
+An original collapsed-palette priority cartridge supplies two actual emitted
+frames in each bus profile: startup white, then the computed object/BG image.
+All CPU/access retirements pass independently. The PPU-only checker consumes
+199 generated writes, executes no CPU instruction, retains the initial CPU
+registers and matches both complete frames by normal-callback ordinal. End/
+start execute 35,513 / 35,512 records over 143,696 / 143,692 T. Callback times
+are 68,911/139,135 T and 68,907/139,131 T; these are reported independently,
+not claimed equal to host VBlank edges.
+
+Generated-write SHA-256, end/start:
+`573d4fbde1cc0a849d35d2bea1932097d09738a82d0710fa373cf9c0332d7150` /
+`05df90c27071ccbd60e637a3c04e444fbf9a936b57188984d2f431044ba6c9db`.
+Frame hashes are `46e2096b907947368d310929303a04005b39c4a278e3a7de2225c355b4522694`
+and `1c84b6d12564a32ed4e68aca35263032ed2094dac0127f110c6a36d19e1c4fa6`.
+The two actual cases plus 13 parser cases pass in 35.64 s. The final capacity,
+lifetime, admission, parser, callback and existing CPU/serial selection reports
+31 passes in 53.98 s. This qualifies the checker and original stable frames;
+commercial prepared animation and dynamic raster edges remain separate gates.

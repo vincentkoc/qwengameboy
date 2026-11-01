@@ -5,12 +5,19 @@
 #define GB_INTERNAL
 #endif
 #include "gb.h"
+#include "timing.h"
+#include "display.h"
 #include <stdlib.h>
 #include <string.h>
 
 _Static_assert(GB_VBLANK_TYPE_NORMAL_FRAME==0 && GB_VBLANK_TYPE_LCD_OFF==1 &&
                GB_VBLANK_TYPE_ARTIFICIAL==2 && GB_VBLANK_TYPE_REPEAT==3 &&
                GB_VBLANK_TYPE_SKIPPED_FRAME==4,"unexpected callback enum layout");
+
+struct qgb_ppu_frame {
+    uint64_t cycle,type,lcd_enabled,startup_pending;
+    uint8_t pixels[160*144];
+};
 
 struct qgb_sameboy {
     GB_gameboy_t gb;
@@ -21,6 +28,9 @@ struct qgb_sameboy {
     unsigned last_frame_type;
     bool last_frame_lcd_enabled,last_frame_startup_pending;
     bool outgoing;
+    struct qgb_ppu_frame *ppu_frames;
+    unsigned ppu_capacity,ppu_count;
+    bool ppu_overflow;
 };
 static uint32_t rgb(GB_gameboy_t *g,uint8_t r,uint8_t green,uint8_t b){
     (void)g;(void)green;(void)b;return r;
@@ -31,6 +41,14 @@ static void vblank(GB_gameboy_t *g,GB_vblank_type_t type){
     if((unsigned)type<5)p->frame_types[type]++;
     p->last_frame_lcd_enabled=!!(g->io_registers[GB_IO_LCDC]&GB_LCDC_ENABLE);
     p->last_frame_startup_pending=g->frame_skip_state==GB_FRAMESKIP_LCD_TURNED_ON;
+    if(p->ppu_frames) {
+        if(p->ppu_count==p->ppu_capacity){p->ppu_overflow=true;return;}
+        struct qgb_ppu_frame *f=&p->ppu_frames[p->ppu_count++];
+        f->cycle=p->clocks/2;f->type=type;
+        f->lcd_enabled=p->last_frame_lcd_enabled;
+        f->startup_pending=p->last_frame_startup_pending;
+        for(unsigned i=0;i<160*144;i++)f->pixels[i]=(255-p->pixels[i])/85;
+    }
 }
 static void bit_start(GB_gameboy_t *g,bool bit){
     ((struct qgb_sameboy *)GB_get_user_data(g))->outgoing=bit;
@@ -73,7 +91,8 @@ void qgb_sameboy_connect(void *left,void *right){
     struct qgb_sameboy *a=left,*b=right;a->peer=b;b->peer=a;
 }
 unsigned qgb_sameboy_step(void *context){
-    struct qgb_sameboy *p=context;unsigned cycles=GB_run(&p->gb);p->clocks+=cycles;return cycles;
+    struct qgb_sameboy *p=context;if(p->ppu_frames)return 0;
+    unsigned cycles=GB_run(&p->gb);p->clocks+=cycles;return cycles;
 }
 void qgb_sameboy_stats(void *context,uint64_t *out){
     struct qgb_sameboy *p=context;out[0]=p->clocks;out[1]=p->frames;out[2]=p->edges;
@@ -115,7 +134,38 @@ void qgb_sameboy_pixels(void *context,uint8_t *out){
 void qgb_sameboy_destroy(void *context){
     struct qgb_sameboy *p=context;
     if(p->peer)p->peer->peer=NULL;
-    GB_free(&p->gb);free(p);
+    GB_free(&p->gb);free(p->ppu_frames);free(p);
+}
+
+/* Independent PPU-only trace checking. GB_run is never called in this mode.
+   Only caller-supplied guest bus writes and elapsed T-cycles enter the oracle;
+   host-rendered pixels, DMA results, CPU registers and read answers do not. */
+int qgb_sameboy_ppu_begin(void *context,unsigned capacity){
+    struct qgb_sameboy *p=context;
+    if(p->peer || p->clocks || p->frames || p->ppu_frames || !capacity || capacity>4096)return -1;
+    p->ppu_frames=calloc(capacity,sizeof(*p->ppu_frames));
+    if(!p->ppu_frames)return -2;
+    p->ppu_capacity=capacity;return 0;
+}
+int qgb_sameboy_ppu_advance(void *context,unsigned cycles){
+    struct qgb_sameboy *p=context;
+    if(!p->ppu_frames || p->peer || cycles>4194304)return -1;
+    for(unsigned i=0;i<cycles;i++) {
+        p->clocks+=2;GB_advance_cycles(&p->gb,1);GB_display_sync(&p->gb);
+    }
+    return p->ppu_overflow?-2:0;
+}
+int qgb_sameboy_ppu_write(void *context,uint16_t address,uint8_t value){
+    struct qgb_sameboy *p=context;
+    if(!p->ppu_frames || p->peer)return -1;
+    GB_display_sync(&p->gb);GB_write_memory(&p->gb,address,value);return p->ppu_overflow?-2:0;
+}
+int qgb_sameboy_ppu_frame(void *context,unsigned index,uint64_t *metadata,uint8_t *pixels){
+    struct qgb_sameboy *p=context;
+    if(!p->ppu_frames || index>=p->ppu_count || p->ppu_overflow)return -1;
+    struct qgb_ppu_frame *f=&p->ppu_frames[index];
+    metadata[0]=f->cycle;metadata[1]=f->type;metadata[2]=f->lcd_enabled;metadata[3]=f->startup_pending;
+    memcpy(pixels,f->pixels,160*144);return 0;
 }
 
 /* Legitimate battery-backed cartridge input, only before any guest execution.
@@ -153,8 +203,6 @@ int qgb_sameboy_pair(void *left,void *right,uint64_t interval,unsigned limit,uin
 }
 
 /* Test-only peripheral observation: IE=0 and genuine guest HALT. No CPU retires. */
-#include "timing.h"
-#include "display.h"
 int qgb_sameboy_halted_ppu_trace(void *context,unsigned count,uint8_t *out){
     struct qgb_sameboy *p=context;
     if(p->peer || !p->gb.halted || p->gb.stopped || p->gb.interrupt_enable || !count || count>4096)return -1;
