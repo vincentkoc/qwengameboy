@@ -74,6 +74,8 @@ rejects a corrupted CPU result, and compares the original homebrew's full frame
 to the pinned C renderer. Oracle execution is outside benchmark timing.
 
 ```sh
+python -m qwengameboy compile --output CPU_WEIGHTS \
+  --rom-size 0x100000 --mapper mbc3 --timed-writes --dmg-io
 python -m qwengameboy.mergedproof --language LANGUAGE_DIR \
   --cpu CPU_WEIGHTS --work PRIVATE_PROOF_DIR
 ```

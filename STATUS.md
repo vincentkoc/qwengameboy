@@ -2771,3 +2771,17 @@ The supplied circuit must pass full-memory/1 MiB MBC3/phased-I/O admission befor
 learned loading. The original public checkpoint upload continues; commercial
 assets and generated proof files remain outside Git. Broker usage most recently
 reports USD 1.25 estimated / USD 3 reserved for the sole task-owned instance.
+
+## Actual pretrained combined-file action smoke
+
+A 1,951,565,892-byte combined bf16 bundle was saved and freshly loaded locally.
+Its SHA-256 is
+`768cf9a9545c5948cad56e89d2f75e971a0ba244e8062c6f31d53e5a68ec6aa3`.
+The pinned pretrained language bank generated `RIGHT` for one frame. Its internal
+full-memory emitted CPU consumed that button edge and stored joypad nibble 14.
+All seven retirements and their read/write phases match independent replay:
+303 CPU forwards, 64 T cycles, 595 language tokens. Raw CPU tokens remain outside
+the language context. The LCD remains off in this short smoke; no completed
+frame is claimed. Other local project jobs were active, so this is functional
+evidence only, not an isolated latency result. The full-frame runner will
+measure native-kernel setup and total setup separately from the timed workload.

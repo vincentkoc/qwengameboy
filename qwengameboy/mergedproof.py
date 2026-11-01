@@ -9,6 +9,7 @@ import copy
 import ctypes
 import hashlib
 import json
+import os
 import platform
 import resource
 import subprocess
@@ -23,6 +24,7 @@ from . import checkpoint, core
 from .core_validate import compare, oracle
 from .idle_cache import same_state
 from .merged import MergedQwenSM83
+from .native_backend import library
 from .phase_reference import PhaseBus
 from .player import observe
 from .playerframeproof import expected_frame, program
@@ -78,10 +80,12 @@ def c_frame(image, work):
 
 
 def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
+    setup_start, setup_cpu_start = time.perf_counter(), time.process_time()
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(threads)
     _, verify_time = measured(lambda: verify_model(language_path))
+    _, native_setup = measured(library)
     with open(cpu_path, "rb") as source:
         cpu_sha256 = hashlib.file_digest(source, "sha256").hexdigest()
     weights, circuit_load = measured(lambda: checkpoint.load(cpu_path))
@@ -114,12 +118,14 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
 
     gc.collect()
     model, bundle_load = measured(lambda: MergedQwenSM83.load(str(bundle)))
-    tokenizer = AutoTokenizer.from_pretrained(
-        language_path, local_files_only=True, trust_remote_code=False
+    tokenizer, tokenizer_setup = measured(
+        lambda: AutoTokenizer.from_pretrained(
+            language_path, local_files_only=True, trust_remote_code=False
+        )
     )
     image = program().ljust(1 << 20, b"\0")
     machine, machine_setup = measured(lambda: model.attach(image, timing="reads"))
-    load_average_before = list(__import__("os").getloadavg())
+    load_average_before = list(os.getloadavg())
     initial_inputs = machine.input_trace.copy()
     spans, edges = [], {}
 
@@ -129,6 +135,11 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
         spans.append((start, len(machine.input_trace), cycle))
 
     _, preparation = measured(lambda: [instruction() for _ in range(3)])
+    setup_total = {
+        "wall_seconds": time.perf_counter() - setup_start,
+        "cpu_seconds": time.process_time() - setup_cpu_start,
+        "scope": "run function through prepared input boundary, including bundle construction; excludes Python imports",
+    }
     assert machine.commits[-1][core.FIELDS.index(core.STATUS)] % 256 & 8
     messages = [
         {
@@ -315,19 +326,28 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
         "torch_version": torch.__version__,
         "transformers_version": transformers.__version__,
         "platform": platform.platform(),
-        "load_average_after": list(__import__("os").getloadavg()),
+        "load_average_after": list(os.getloadavg()),
         "load_average_before": load_average_before,
+        "logical_cpu_count": os.cpu_count(),
+        "cpu_affinity_count": len(os.sched_getaffinity(0))
+        if hasattr(os, "sched_getaffinity")
+        else None,
+        "cpu_capability": torch.backends.cpu.get_cpu_capability(),
         "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         * (1 if platform.system() == "Darwin" else 1024),
         "peak_rss_after_timed_frames_bytes": peak_rss_after_timed_frames,
+        "peak_rss_scope": "process high-water; includes setup and retained output logits; final peak also includes fresh loader and independent models",
         "setup": {
+            "total": setup_total,
             "circuit_checkpoint_load": circuit_load,
+            "native_kernel_compile_and_load": native_setup,
             "pinned_language_file_verify": verify_time,
             "language_source_load": source_load,
             "language_quantization": quantization_time,
             "bundle_save_and_hash": bundle_save,
             "bundle_load_and_hash": bundle_load,
             "machine_initialize": machine_setup,
+            "tokenizer_load": tokenizer_setup,
             "guest_preinput": preparation,
             "runtime_snapshot_save": snapshot_save,
             "fresh_bundle_load": fresh_load,
