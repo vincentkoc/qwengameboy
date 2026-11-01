@@ -4278,3 +4278,26 @@ The task-owned lease is released with cleanup complete and no remaining
 resource. Broker usage attributes 1,182 seconds, estimated US$0.985 at its
 configured rate; this is an estimate rather than a provider invoice.
 [Measurements and exact evidence](docs/PERFORMANCE.md#isolated-full-memory-tima-measurements).
+
+## Quiescent token-to-packet CPU projection
+
+An opt-in adapter now derives canonical phase-packet coefficients and copies
+all emitted recurrent bits from a canonical one-tap field-token CPU. It runs
+neither CPU during conversion, rejects pending generated feedback and leaves
+host/controller adoption and historical attribution to separate admission.
+Legacy omitted false bus defaults are normalized without relaxing exact
+coefficient checks. RAM address/kind metadata separates duplicate ERAM labels.
+All 31 CPU-projection cases pass, including actual stock-HF greedy feedback
+and recurrent-bit comparison, both bus profiles and fresh disk continuation.
+
+The full 1 MiB MBC3 original-homebrew proof projects after 500 checked records,
+retains all 3,252 active recurrent matrices and matches both future CPU/access
+streams through 17,597 total records at T=70,736. Canonical phases, host and
+HALT delivery state agree. Every completed-frame pixel matches independent
+C/formula output. An existing saved packet bank independently matches the
+derived target identity and passes eight fresh-disk tail records through
+T=70,776. All recurrent bits agree at projection, frame and fresh tail.
+Continuation uses 632,649/102,642 field-token/packet logical forwards; local
+timings are contended functional evidence, with setup separated. This is not
+a commercial speedup, production-controller migration or new merged proof.
+[Contract, checks and exact private evidence](docs/PACKET_STATE.md).
