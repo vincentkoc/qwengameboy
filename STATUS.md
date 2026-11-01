@@ -41,7 +41,7 @@ not a hardware-completeness or commercial-compatibility claim.
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
   mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
-  peripherals 14. Serial-idle
+  peripherals 15. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
@@ -2470,3 +2470,26 @@ or OAM-corruption model. The existing BUS ABI still couples read/write access
 to public mode; a retained independent sample shows VRAM reads blocked while
 writes remain open before mode 3. Commercial runs keep their original profiles;
 no evolution frame or clip is reclassified by this new homebrew evidence.
+
+## Separate compiled PPU access gates
+
+The optional `split_bus=True` circuit and `compile --split-bus` now give VRAM
+and OAM writes their own permission bits. The host's DMG clock profile reports
+read/write gate edges independently; coefficients enforce them inside actual
+weights. The default circuit and active commercial runs keep the coupled ABI.
+Peripheral schema 15 records the choice; machine restore rejects a checkpoint
+with a different compiled ABI before numeric-state mutation.
+
+Eight actual read/write/recovery combinations match the independent scalar CPU.
+All four PPU gates match pinned CPU-disabled SameBoy at every T-cycle across
+140,449 samples. Admission completes ten cases in 15.12 s. Seven further
+scroll/object selections check startup, normal visible lines and frame-wrap
+edges in 7.62 s. Both actual full-frame guests and 64-record exact disk
+continuations pass in 35.74 s, retaining every CPU/access comparison and all
+23,040 independent pixels. The small emitted checkpoint matches stock HF in
+both independent read/write denial directions (one case, 163.69 s). Three
+actual DMA denial/HRAM/restart cases pass in 9.89 s. Twenty-one unchanged
+coupled-bus, documented base/CB phase and DMA cases pass in 239.37 s; 42 clock,
+snapshot and legacy host cases pass in 17.85 s. The CLI rejects split access
+with omitted bus gates (one case, 2.90 s). DMA/PPU overlap, active STAT writes and OAM
+corruption remain separate fidelity gates.

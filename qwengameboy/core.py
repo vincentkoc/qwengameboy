@@ -137,6 +137,7 @@ def compile_core(
     timed_writes=False,
     dmg_io=False,
     bus_start=False,
+    split_bus=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
@@ -148,6 +149,8 @@ def compile_core(
         raise ValueError("timed writes require compiled fetch phases")
     if bus_start and not timed_writes:
         raise ValueError("start-of-M bus sampling requires compiled write phases")
+    if type(split_bus) is not bool or split_bus and not bus_control:
+        raise ValueError("split bus access requires compiled bus-control gates")
     from . import rom as packed_rom
 
     tables = {}
@@ -246,8 +249,14 @@ def compile_core(
         )
         restart = eq(bits, 0xFF46, name + ".restart") if write else one * 0
         dma = one - g.and_([state[BUS][0], one - hram - restart], name + ".dma")
-        vram = one - g.and_([state[BUS][1], eq(bits[13:], 4, name + ".vram.range")], name + ".vram")
-        oam = one - g.and_([state[BUS][2], eq(bits[8:], 0xFE, name + ".oam.range")], name + ".oam")
+        vram = one - g.and_(
+            [state[BUS][3 if split_bus and write else 1], eq(bits[13:], 4, name + ".vram.range")],
+            name + ".vram",
+        )
+        oam = one - g.and_(
+            [state[BUS][4 if split_bus and write else 2], eq(bits[8:], 0xFE, name + ".oam.range")],
+            name + ".oam",
+        )
         return g.and_([dma, vram, oam], name + ".allowed")
 
     def unused_io(bits, name):
@@ -1142,6 +1151,7 @@ def compile_core(
             "timed_writes": timed_writes,
             "dmg_io": dmg_io,
             "bus_start": bus_start,
+            "split_bus": split_bus,
         },
     )
 

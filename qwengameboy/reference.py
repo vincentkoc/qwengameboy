@@ -70,9 +70,10 @@ class Bus:
     def accessible(self, a, write=False):
         if self.control & 1 and not (0xFF80 <= a <= 0xFFFE or write and a == 0xFF46):
             return False
-        if self.control & 2 and 0x8000 <= a <= 0x9FFF:
+        vram, oam = (8, 16) if write and self.control & 128 else (2, 4)
+        if self.control & vram and 0x8000 <= a <= 0x9FFF:
             return False
-        return not (self.control & 4 and 0xFE00 <= a <= 0xFEFF)
+        return not (self.control & oam and 0xFE00 <= a <= 0xFEFF)
 
     def read(self, addr):
         a = addr & 0xFFFF

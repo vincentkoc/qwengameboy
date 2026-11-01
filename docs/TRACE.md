@@ -68,3 +68,30 @@ measured link proof and precise limitations.
 [READ_TIMING.md](READ_TIMING.md) defines the emitted read schedule and explicit
 PREPARE/SAMPLE inputs. Boundary and final-write modes retain the original record;
 the read-timed circuit adds two generated schedule tokens per instruction.
+
+## Optional split bus permissions
+
+`compile_core(..., bus_control=True, split_bus=True)` / `compile --split-bus`
+emits separate read/write permission gates. The existing BUS byte then uses:
+
+| Bit | Blocked access |
+| --- | --- |
+| 0 | DMA owns the bus, with existing HRAM/restart exceptions |
+| 1 | VRAM read |
+| 2 | OAM read |
+| 3 | VRAM write |
+| 4 | OAM write |
+| 7 | Split ABI marker for host/reference decoding |
+
+Bits 5/6 are zero. The marker does not select or execute guest instructions.
+Compiled coefficients route the appropriate permission bit to read/fetch or
+write gates; addresses and resulting memory operations remain in the model.
+BUS inputs must match the checkpoint's declared ABI. Default checkpoints keep
+the original coupled bits 1/2 for both reads and writes.
+
+With `lcd_timing="dmg"`, the split host profile distinguishes the early VRAM
+read gate, the OAM write opening before mode 3, the first LCD-on line and the
+line-153 OAM read edge. The host reports these signals as timestamped inputs;
+it never performs a CPU load or store on the model's behalf. Peripheral schema
+15 retains the ABI choice and machine restore rejects a different compiled
+profile before changing numeric state. Older host states migrate as coupled.

@@ -31,6 +31,9 @@ class Machine:
         lcd_startup="legacy",
         lcd_timing="legacy",
     ):
+        split_bus = compiled.tables.get("split_bus", False)
+        if type(split_bus) is not bool:
+            raise ValueError("invalid compiled split bus profile")
         if timing not in ("boundary", "mcycle", "reads"):
             raise ValueError("invalid bus timing")
         if bool(compiled.tables.get("timed_reads")) != (timing == "reads"):
@@ -93,6 +96,7 @@ class Machine:
             dma_timing=dma_timing,
             lcd_startup=lcd_startup,
             lcd_timing=lcd_timing,
+            split_bus=split_bus,
         )
         self.input_trace = []
         self.commits = []
@@ -530,6 +534,10 @@ class Machine:
 
             halt_io = HaltIO.from_snapshot(self, snapshot["halt_io"], snapshot["commits"])
         self.host.check_snapshot(snapshot["host"])
+        if snapshot["host"]["state"].get("split_bus", False) != bool(
+            self.compiled.tables.get("split_bus", False)
+        ):
+            raise ValueError("snapshot split bus profile differs from compiled gates")
         self.inference_epoch += 1
         self.memoized_instructions = snapshot.get("memoized_instructions", 0)
         self.memoized_forwards = snapshot.get("memoized_forwards", 0)

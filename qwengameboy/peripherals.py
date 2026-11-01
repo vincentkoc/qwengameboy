@@ -68,8 +68,11 @@ class Peripherals:
     lcd_timing: str = "legacy"
     lcd_first_line: bool = False
     ppu_hblank_at: int = 0
+    split_bus: bool = False
 
     def __post_init__(self):
+        if type(self.split_bus) is not bool:
+            raise ValueError("invalid split bus profile")
         if self.serial_timing not in ("fixed", "divider"):
             raise ValueError("invalid serial timing profile")
         if self.dma_timing not in ("legacy", "dmg"):
@@ -404,6 +407,28 @@ class Peripherals:
     def bus_flags(self):
         mode = self.mirror[0xFF41] & 3 if self.mirror[0xFF40] & 128 else 0
         dma = self.dma_index < 160 or self.dma_tail > 0 or self.dma_wait_active
+        if self.split_bus:
+            vr, vw = mode == 3, mode == 3
+            ore, ow = mode in (2, 3), mode in (2, 3)
+            if self.lcd_timing == "dmg" and self.mirror[0xFF40] & 128:
+                dot = self.lcd_dot
+                if self.ly < 144:
+                    offset = int(self.ly != 0)
+                    if self.lcd_first_line:
+                        ore = vr = vw = dot >= 80 and self.ppu_x < 160
+                        ow = dot >= 78 and self.ppu_x < 160
+                    else:
+                        ore = dot < 80 + offset or self.ppu_x < 160
+                        ow = 1 <= dot < 76 + offset or dot >= 80 + offset and self.ppu_x < 160
+                        if self.ly == 0 and dot == 0:
+                            ow = True
+                        vr = dot >= 76 + offset and self.ppu_x < 160
+                        vw = dot >= 80 + offset and self.ppu_x < 160
+                elif self.ly == 153 and dot == 457:
+                    ore, ow = True, False
+            return (
+                128 | int(dma) | (int(vr) << 1) | (int(ore) << 2) | (int(vw) << 3) | (int(ow) << 4)
+            )
         return int(dma) | (int(mode == 3) << 1) | (int(mode in (2, 3)) << 2)
 
     def dma_copy(self):
@@ -427,8 +452,12 @@ class Peripherals:
     def cpu_accessible(address, flags, write=False):
         if flags & 1 and not (0xFF80 <= address < 0xFFFF or write and address == 0xFF46):
             return False
+        vram, oam = (8, 16) if write and flags & 128 else (2, 4)
         return not (
-            flags & 2 and 0x8000 <= address < 0xA000 or flags & 4 and 0xFE00 <= address < 0xFF00
+            flags & vram
+            and 0x8000 <= address < 0xA000
+            or flags & oam
+            and 0xFE00 <= address < 0xFF00
         )
 
     def objects(self, y):
@@ -658,7 +687,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 14, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 15, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -681,11 +710,16 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        if snapshot["version"] >= 15:
+            if type(state.get("split_bus")) is not bool:
+                raise ValueError("invalid split bus profile")
+        elif state.get("split_bus", False) is not False:
+            raise ValueError("legacy snapshot cannot carry split bus gates")
         if snapshot["version"] >= 14:
             if state.get("lcd_timing") not in ("legacy", "dmg"):
                 raise ValueError("invalid LCD timing profile")
@@ -828,6 +862,7 @@ class Peripherals:
         self.__dict__.setdefault("lcd_timing", "legacy")
         self.__dict__.setdefault("lcd_first_line", False)
         self.__dict__.setdefault("ppu_hblank_at", 0)
+        self.__dict__.setdefault("split_bus", False)
 
 
 @dataclass

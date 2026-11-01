@@ -134,7 +134,13 @@ def test_declared_memory_seed_drives_independent_dma_and_ppu_without_cpu(sources
 
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
 @pytest.mark.parametrize("lcd_timing", ["legacy", "dmg"])
-def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus_start, lcd_timing):  # noqa: F811
+def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(
+    sources,  # noqa: F811
+    tmp_path,
+    bus_start,
+    lcd_timing,
+    split_bus=False,
+):
     data, expected = cartridge(0), expected_frame(0)
     compiled = core.compile_core(
         core.DEFAULT_PAGES + ((0xFE80, "ram"),),
@@ -146,6 +152,7 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus
         timed_writes=True,
         dmg_io=True,
         bus_start=bus_start,
+        split_bus=split_bus,
     )
     initial, memory = post_firmware()
     weights = emit(compiled)
@@ -205,6 +212,7 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(sources, tmp_path, bus
                 {
                     "bus_start": bus_start,
                     "lcd_timing": lcd_timing,
+                    "split_bus": split_bus,
                     **proof,
                     "instructions": result["instructions"],
                     "callbacks": [{k: v for k, v in f.items() if k != "pixels"} for f in callbacks],

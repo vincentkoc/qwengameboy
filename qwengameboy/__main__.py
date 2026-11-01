@@ -42,6 +42,9 @@ def main():
         action="store_true",
         help="sample at M-cycle beginnings; implies all compiled bus phases",
     )
+    compile_parser.add_argument(
+        "--split-bus", action="store_true", help="compile distinct PPU read/write access gates"
+    )
     run_parser = commands.add_parser("run", help="bounded execution; no ROM downloads")
     run_parser.add_argument("--checkpoint", type=Path, required=True)
     run_parser.add_argument("--rom", type=Path, required=True)
@@ -52,9 +55,13 @@ def main():
     start = time.perf_counter()
     if args.command == "compile":
         if (
-            args.timed_reads or args.timed_fetches or args.timed_writes or args.bus_start
+            args.timed_reads
+            or args.timed_fetches
+            or args.timed_writes
+            or args.bus_start
+            or args.split_bus
         ) and args.legacy_bus:
-            parser.error("timed reads require compiled bus gates")
+            parser.error("timed reads and split access require compiled bus gates")
         if args.output.exists():
             parser.error("output already exists; choose another path")
         compiled = core.compile_core(
@@ -71,12 +78,14 @@ def main():
             timed_writes=args.timed_writes or args.bus_start,
             dmg_io=args.dmg_io,
             bus_start=args.bus_start,
+            split_bus=args.split_bus,
         )
         weights = emit(compiled)
         checkpoint.save(weights, args.output)
         report = {
             "backend": "sparse emitted tensors",
             "bus_sampling": "start-of-M" if args.bus_start else "end-of-M",
+            "bus_permissions": "split read/write" if args.split_bus else "coupled read/write",
             "graph": compiled.graph.stats(),
             **weights.capacity(),
             "checkpoint_bytes": args.output.stat().st_size,
