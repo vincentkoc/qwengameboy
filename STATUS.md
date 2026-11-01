@@ -3363,3 +3363,28 @@ live intervals and reuse policies make these progress costs, not a matched
 before/after benchmark. The real copyright screen is retained with an explicit
 CPU/access-only frame receipt; no independent boot pixel or boot-to-title claim
 is made here. The same state continues toward the next natural LCD-off boundary.
+
+## Independent pixels for the uninterrupted copyright frame
+
+The later `retained_ppu_check` binds the frozen frame-128 checkpoint to its
+successful CPU report, recomputing the complete CPU/phase trace hashes and
+checking ROM, retirement, clock and frame accounting. Its CPU-disabled pinned
+C PPU replays all 40,039 generated writes through T=9,835,060. The last enabled
+normal C frame at that fixed end clock matches all 23,040 actual host pixels.
+Selection never searches for a matching image. The final raw SHA-256 is
+`c0ac0a7d52158a432c9b081a2f64bd69eac7eb05f40c7ddf93dc7367608a4040`.
+
+Host/C capture clocks remain 9,830,496 / 9,830,495; C reports 129 normal
+callbacks while the legacy host reports 128 completed frames. The report
+explicitly rejects a timing-equivalence claim. Twelve original-fixture tests
+pass in 2.32 s, including changed CPU/phase bindings and a later mismatching
+frame that must not be skipped. Ruff passes. This is a final-image pixel
+proof supplement, not a new full peripheral, firmware or title qualification.
+
+The private `latest-compiled-boot.png/json` export uses the compiled snapshot's
+copyright pixels and records the declared uninterrupted post-firmware lineage.
+Its PNG SHA-256 is
+`58ab6e12791c19c03fd8d5e03d2e7a8d8eef508341598e76f40d7ddce7b2697f`.
+The original CPU-only receipt remains unchanged. The stronger merged overworld
+export and prepared-title evidence remain separate; boot-to-title, the full
+battle script and authentic trade continue independently.

@@ -187,3 +187,26 @@ row types remain exact. Incompressible arrays retain raw storage. Admission
 checks integer dimensions and size overflow, dtype/rank, exact output length,
 complete zlib termination and trailing data; v3 readers do not accept the new
 payload. Sparse weights and inner CPU/peripheral schemas do not change.
+## Retained uninterrupted copyright frame
+
+The uninterrupted cartridge route reaches 2,005,932 checked retirements,
+T=9,835,060 and 128 frames from its declared post-firmware entry. Actual
+firmware execution is not part of that entry contract. The retained visible
+image is the copyright screen, not the title screen.
+
+`retained_ppu_check` verifies the frozen successful CPU report against the
+snapshot's ROM, CPU/phase hashes, clocks, retirement counts and frame hashes.
+It independently replays the 40,039 generated writes into the pinned
+CPU-disabled SameBoy PPU. The last completed enabled C image at the fixed end
+clock matches the compiled snapshot's 23,040 pixel bytes exactly. No earlier
+matching image, inferred shift or reference pixel supplies the export.
+
+Raw host/C capture clocks are 9,830,496 / 9,830,495; normal callback/completion
+counts are 129 / 128. Pixel equality does not establish full timing or startup
+equivalence. Twelve original-fixture tests pass in 2.32 s; altered provenance,
+truncated pixels and a later nonmatching image reject. The private rolling
+boot PNG/receipt records these limits and the declared execution lineage.
+Its raw image SHA-256 is
+`c0ac0a7d52158a432c9b081a2f64bd69eac7eb05f40c7ddf93dc7367608a4040`.
+This strengthens the real copyright-frame proof while leaving uninterrupted
+boot-to-title as the next cartridge gate.
