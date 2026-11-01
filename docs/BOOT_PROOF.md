@@ -210,3 +210,31 @@ Its raw image SHA-256 is
 `c0ac0a7d52158a432c9b081a2f64bd69eac7eb05f40c7ddf93dc7367608a4040`.
 This strengthens the real copyright-frame proof while leaving uninterrupted
 boot-to-title as the next cartridge gate.
+
+## Independently checked Game Freak opening frame
+
+The frozen uninterrupted frame-512 state completes 8,410,496 checked CPU
+retirements at T=37,115,532. Its original host image fails the independent
+PPU check at 64 left-edge pixels, despite exactly equal capture clocks. The
+enabled-WY comparison fix is qualified separately with original fixtures and
+actual emitted homebrew; the old saved image remains diagnostic.
+
+A fresh actual continuation under commit
+`96d06a9812dbaa1962041d19cee16dbded64d373` executes 33,174 more checked
+retirements, reaching frame 514 and T=37,255,988. Its new opening-logo image
+matches every one of the independent CPU-disabled PPU's 23,040 pixels. Both
+last capture clocks are 37,251,411 T. The checker selects the final enabled
+normal callback at the fixed end clock, never by matching images.
+
+All 8,443,670 CPU records and 52,185,007 generated phase/clock rows also match
+the corresponding prefixes retained by the original longer continuation.
+CPU SHA-256 is
+`b1e64d37fdb8acfecf70da230adba482e9e9108ccf151acd5117b051418ae156`;
+phase SHA-256 is
+`86b4930b9a5f4bf7eacec86d488f42d7f7829f772e76e1191f76f69d1b91007a`.
+Raw pixels have SHA-256
+`94a0a6dba4d7cd257d842387f7d3c223a6770904f11f39bf31f0b46639e0e712`.
+The new private boot-progress export records the exact source checkpoint,
+source/report hashes, renderer revision and reference-free game-state lineage.
+The prior copyright export is retained. This is the Game Freak opening, with
+no hardware-firmware, verified title or full timing-equivalence claim.

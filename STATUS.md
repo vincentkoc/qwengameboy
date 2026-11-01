@@ -3749,3 +3749,24 @@ New boot/paired reports include the host-peripheral source hash. Ruff and diff
 checks pass. Arbitrary mid-line WY rescheduling and a full FIFO remain outside
 this qualification. A new compiled continuation is required before exporting
 the corrected commercial image; old pixels are not repainted.
+
+The fresh continuation now passes that gate. From the frozen frame-512 state,
+33,174 further actual retirements produce frame 514 at T=37,255,988, totaling
+8,443,670 independently checked records. All 23,040 Game Freak opening pixels
+match the CPU-disabled pinned PPU; both final capture clocks are 37,251,411 T.
+Raw frame SHA-256:
+`94a0a6dba4d7cd257d842387f7d3c223a6770904f11f39bf31f0b46639e0e712`.
+The new CPU prefix and all 52,185,007 generated phase/clock rows also exactly
+match the original unmodified continuation at the same retained prefixes.
+Thus this exercised renderer correction leaves CPU execution unchanged.
+
+Execution source is `96d06a9812dbaa1962041d19cee16dbded64d373`; setup,
+checked execution and final snapshot save are separately 45.841916, 56.852591
+and 37.761596 s on the contended local host. These are correctness costs,
+not a matched performance result. The private boot-progress PNG/adjacent
+receipt are promoted, preserving the older copyright export and the separate
+post-evolution export. PNG SHA-256:
+`96685a1d17e5a701d6489f640cefde47fa960b5dfc53009cc3b2e909780075bc`.
+This is uninterrupted post-firmware-entry CPU lineage with a disclosed renderer
+revision, not hardware-firmware execution, title arrival or complete timing
+equivalence. Original longer boot, battle and paired controllers keep running.
