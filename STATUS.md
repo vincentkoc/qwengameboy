@@ -2555,6 +2555,15 @@ that checked state. The existing full-turn and paired Kadabra runs continue.
 A temporary generic GDN fixed-point screen preserves all numeric bits and
 complete traces on the same full-memory 512-record interval. Both steady CPU
 pairs improve (21.056188→19.677913 s, 22.200041→20.337907 s). Original full-memory
-programs, native replay/cache regressions and stock-HF qualification are running;
-production adoption is pending their results. Existing long-running jobs retain
-the kernel they loaded.
+programs retain all numeric bits and traces in eight further ABBA runs, with
+lower CPU time in both pairs for both programs. Boundary17 wall time increases
+under concurrent work, so this proves lower CPU work rather than a guaranteed
+elapsed-time gain. PERFORMANCE.md separates all setup and steady costs.
+
+The generic change is now retained: 40 native/cache/journal/tape checks pass in
+174.01 s, and the forced-GDN-recomputation/rewind/external-mutation regression
+passes in 4.90 s. Three stock-HF/literal-token/per-token checks pass in 410.62 s.
+Eight independent DMA/object/full-frame and DMG-clock exact disk-continuation
+checks pass in 132.40 s. Existing long-running jobs retain the kernel they
+loaded; later safe resumes use the qualified change. No opcode semantics or
+reference answers were added to the arithmetic backend.

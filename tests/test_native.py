@@ -92,6 +92,51 @@ def test_mlp_cache_matches_forced_recomputation_across_tokens_and_numeric_rewind
         advance(reused.next_token)
 
 
+def test_gdn_output_reuse_matches_forced_update_after_rewind_and_external_mutation():
+    weights = emit(compile_spike())
+    reused, forced = NativeExecutor(weights), NativeExecutor(weights)
+    fixed = 0
+
+    def advance(token):
+        nonlocal fixed
+        # Remove only the downstream proof. The other executor must execute
+        # the full recurrent update and output projection on every token.
+        for layer in forced.c_layers:
+            layer.maps[4].valid = 0
+        assert reused.forward(token) == forced.forward(token)
+        assert np.array_equal(
+            reused.capture_numeric_state()["numeric_bits"],
+            forced.capture_numeric_state()["numeric_bits"],
+        )
+        assert reused.position == forced.position
+        fixed += sum(layer.maps[4].valid == 2 for layer in reused.c_layers)
+        for left, right in zip(reused.c_layers, forced.c_layers, strict=True):
+            a, b = left.maps[4], right.maps[4]
+            assert np.array_equal(
+                np.ctypeslib.as_array(a.cached, shape=(a.height,)).view(np.uint32),
+                np.ctypeslib.as_array(b.cached, shape=(b.height,)).view(np.uint32),
+            )
+
+    for token in seed_tokens(HOME_BREW) + [STEP]:
+        advance(token)
+    saved = reused.snapshot()
+    for _ in range(64):
+        advance(reused.next_token)
+    for executor in (reused, forced):
+        executor.restore(saved)
+    for _ in range(16):
+        advance(reused.next_token)
+    for executor in (reused, forced):
+        # An out-of-band numeric mutation invalidates all derived proofs. It
+        # must not be concealed by an unchanged downstream source projection.
+        head = next(iter(executor.state[0]["recurrent"]))
+        executor.state[0]["recurrent"][head][0, 0] = np.float32(0.25)
+        executor.numeric_state_changed()
+    for _ in range(16):
+        advance(reused.next_token)
+    assert fixed > 0
+
+
 def test_in_place_numeric_replay_invalidates_derived_caches_without_losing_profile():
     weights = emit(compile_spike())
     replay, rebuilt = NativeExecutor(weights), NativeExecutor(weights)

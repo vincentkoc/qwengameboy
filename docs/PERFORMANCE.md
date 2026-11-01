@@ -1813,3 +1813,52 @@ One CPU pair improves and the other regresses. Existing project jobs remain
 active; wall times include scheduling contention. The candidate is rejected,
 its temporary library is removed and production keeps the qualified kernel.
 There is no new speed claim or further favorable-subset measurement.
+
+### Generic fixed-point GDN output reuse
+
+The next candidate retains a derived proof only when a complete recurrent
+transition leaves every state bit unchanged. Decaying or dense updates decline
+the proof; the single-row fast path compares all 128 float bits. Reuse also
+requires unchanged query/key/value, gate, decay and beta projections, settled
+convolution histories and an already valid output projection. Numeric restore,
+replay and rebinding invalidate it with the existing derived caches. No CPU
+operation, address, opcode or register is inspected.
+
+The same frozen full-memory source runs 16 physical warmup records / 627
+forwards and 512 measured records / 20,175 forwards in ABBA order. Every numeric
+bit, token, position, complete CPU/phase/input history and host/scalar state
+matches. Loading coefficients takes 1.288426 s, outside steady execution.
+
+| Backend / order | Construction / restore / warmup s | Steady wall / CPU s |
+|---|---|---|
+| original / 0 | 2.345060 / 19.481198 / 1.270876 | 22.486525 / 21.056188 |
+| candidate / 0 | 2.439998 / 12.288682 / 1.364575 | 21.446725 / 19.677913 |
+| candidate / 1 | 2.022079 / 18.021106 / 1.250270 | 22.322809 / 20.337907 |
+| original / 1 | 2.599185 / 19.595816 / 1.363233 | 25.242760 / 22.200041 |
+
+Both steady CPU pairs improve, by 6.55% and 8.39%. This earns broader
+qualification. The two original full-memory programs retain all numeric bits,
+tokens, positions and independent CPU traces in eight further runs. Compile /
+emission takes 10.957644 / 32.374652 s. Executor construction takes 2.113980 /
+1.770501 s before/after, outside the following reset, seed and steady timings.
+
+| Order / backend / program | Reset/ROM / seed s | Steady wall / CPU s |
+|---|---|---|
+| 0 / original / boundary17 | 0.804147 / 0.029032 | 0.662057 / 0.504556 |
+| 0 / original / store5 | 0.779330 / 0.029401 | 0.146806 / 0.138919 |
+| 0 / candidate / boundary17 | 1.150998 / 0.030816 | 0.798987 / 0.458844 |
+| 0 / candidate / store5 | 0.824383 / 0.029721 | 0.134967 / 0.129673 |
+| 1 / candidate / boundary17 | 0.772928 / 0.031613 | 0.705833 / 0.453779 |
+| 1 / candidate / store5 | 0.755114 / 0.041570 | 0.142167 / 0.127506 |
+| 1 / original / boundary17 | 0.822559 / 0.030149 | 0.597081 / 0.506023 |
+| 1 / original / store5 | 0.818307 / 0.032938 | 0.149692 / 0.134458 |
+
+CPU time improves in both pairs for both programs. Concurrent project jobs
+remain active; boundary17 wall time increases, so these measurements establish
+less CPU work rather than a guaranteed elapsed-time gain. The forced-GDN-output
+recomputation, numeric rewind and external-mutation regression passes in 4.90 s.
+Forty native/cache/journal/tape checks pass in 174.01 s. Three stock-HF,
+literal-token and every-replayed-token checks pass in 410.62 s. Eight independent
+DMA/object/full-frame and DMG-clock disk-continuation checks pass in 132.40 s.
+The candidate is retained. Existing long-running processes keep their loaded
+kernel; later safe resumes use the qualified change.

@@ -336,6 +336,11 @@ int qgb_forward(Model *m,int token) {
         }
         float *qkv=la->conv_cached;
         if(profiling){conv_calls+=la->conv_count;conv_hits+=la->conv_count-la->conv_pending_count;}
+        /* Validity 2 adds a derived proof: the previous GDN transition left
+           every recurrent bit unchanged. Reuse also needs identical source
+           projections and already settled convolution histories. Bind, restore
+           and numeric replay invalidate these flags through the usual caches. */
+        int gdn_stable=la->maps[4].valid==2 && !la->conv_pending_count && !projection->changed_rows;
         int pending=0;
         for(int ci=0;ci<la->conv_pending_count;ci++) {
             int i=la->conv_pending[ci];
@@ -375,6 +380,10 @@ int qgb_forward(Model *m,int token) {
         for(int vi=0;vi<la->count;vi++) {
             int i=la->active[vi];beta[i]=bf(1.0f/(1.0f+expf(-beta[i])));
         }
+        gdn_stable &= !la->maps[1].changed_rows && !la->maps[2].changed_rows && !la->maps[3].changed_rows;
+        int gdn_fixed=1;
+        if(gdn_stable){la->maps[4].changed_rows=0; if(profiling){la->maps[4].profile[0]++;la->maps[4].profile[1]++;}}
+        else {
         /* Only the downstream projection consumes this scratch vector. */
         if(la->maps[4].nused < nv*128) {
             for(int j=0;j<la->maps[4].nused;j++)out[la->maps[4].used[j]]=0.0f;
@@ -387,6 +396,7 @@ int qgb_forward(Model *m,int token) {
             float a=aa[v]+la->dt[v];
             float decay=delta_decay(la->decay_cache?&la->decay_cache[v]:NULL,a,la->a_log[v]);
             if(decay!=1.0f) {
+                gdn_fixed=0;
                 if(m->journal)for(int i=0;i<16384;i++)journal_float(m->journal,state+i,state[i]*decay);
                 else for(int i=0;i<16384;i++)state[i]*=decay;
             }
@@ -398,11 +408,16 @@ int qgb_forward(Model *m,int token) {
                 float inv=1.0f/sqrtf(sum(tmp,128)+1e-6f);
                 for(int j=0;j<128;j++)k[j]=keys[j]*inv;
                 if(kn==1 && k[row]==1.0f) {
+                    /* Compare all row bits, including signed zero; dense or
+                       decaying transitions conservatively decline reuse. */
+                    float previous_row[128];memcpy(previous_row,state+row*128,sizeof(previous_row));
                     if(m->journal)for(int j=0;j<128;j++) {
                         float *target=state+row*128+j;
                         journal_float(m->journal,target,*target+(values[j]-*target)*beta[v]);
                     } else for(int j=0;j<128;j++)state[row*128+j]+=(values[j]-state[row*128+j])*beta[v];
+                    if(memcmp(previous_row,state+row*128,sizeof(previous_row)))gdn_fixed=0;
                 } else {
+                    gdn_fixed=0;
                     float diff[128]={0};
                     for(int i=0;i<128;i++)for(int j=0;j<128;j++)diff[j]+=state[i*128+j]*k[i];
                     for(int j=0;j<128;j++)diff[j]=(values[j]-diff[j])*beta[v];
@@ -425,6 +440,8 @@ int qgb_forward(Model *m,int token) {
         }
         if(profiling)gdn_ns+=now_ns()-stage;
         mat(&la->maps[4],out,NULL,scratch);
+        la->maps[4].valid=gdn_fixed?2:1;
+        }
         norm_valid&=residual_reduced(x,&la->maps[4],h,&residual_safe,&reduction);
         if(profiling)stage=now_ns();
         norm_reduced(x,la->norm2,y,h,m->eps,tmp,la->maps+5,2,&inverse,&norm_valid,&reduction);
