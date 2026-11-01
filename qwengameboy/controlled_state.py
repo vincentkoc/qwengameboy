@@ -11,6 +11,7 @@ import re
 from . import core
 from .action_script import ActionScript, snapshot_boundary
 from .bootstate import check_document
+from .checked_copy import replace_cpu
 from .current_sample_boot import FORMAT as COEFFICIENT_FORMAT
 from .current_sample_boot import checked_lineage as checked_coefficient_lineage
 from .current_sample_state import project as project_coefficients
@@ -196,8 +197,7 @@ def project_document(weights, document):
     ActionScript.restore(snapshot_boundary(machine), document["controller"])
     intermediate, coefficient = project_coefficients(weights, machine["cpu"])
     packet, target, protocol = project_protocol(compact(weights), intermediate.snapshot())
-    result = copy.deepcopy(document)
-    result["machine"]["cpu"] = target.snapshot()
+    result = replace_cpu(document, {id(machine["cpu"]): target.snapshot()})
     for binding in (result["controller"], result["controller"]["pending"]):
         if binding is not None:
             original = list(binding["binding"])
@@ -279,6 +279,10 @@ def main():
         Path(__file__).with_name(name)
         for name in (
             "controlled_state.py",
+            "checked_copy.py",
+            "history.py",
+            "packed_history.py",
+            "peripherals.py",
             "action_script.py",
             "player.py",
             "current_sample_boot.py",

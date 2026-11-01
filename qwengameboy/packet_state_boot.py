@@ -10,6 +10,7 @@ import re
 
 from . import core
 from .bootstate import check_document
+from .checked_copy import replace_cpu
 from .current_sample_boot import checked_lineage
 from .packet_state import project
 from .trace_hash import cpu_trace, phase_trace
@@ -108,9 +109,8 @@ def project_document(weights, document, *, compact_address_gates=True):
     weights, target, receipt = project(
         weights, machine["cpu"], compact_address_gates=compact_address_gates
     )
-    result = copy.deepcopy(document)
+    result = replace_cpu(document, {id(machine["cpu"]): target.snapshot()})
     result.pop("coefficient_lineage", None)
-    result["machine"]["cpu"] = target.snapshot()
     result["protocol_lineage"] = {
         "format": FORMAT,
         "prefix_model_hash": receipt["source_model_hash"],
@@ -175,6 +175,24 @@ def main():
             return hashlib.file_digest(handle, "sha256").hexdigest()
 
     torch.set_num_threads(1)
+    source_paths = [
+        Path(__file__).with_name(name)
+        for name in (
+            "packet_state_boot.py",
+            "packet_state.py",
+            "current_sample_boot.py",
+            "current_sample_weights.py",
+            "bootstate.py",
+            "checkpoint.py",
+            "trace_hash.py",
+            "checked_copy.py",
+            "history.py",
+            "packed_history.py",
+            "peripherals.py",
+        )
+    ]
+    source_hashes = {path.name: digest(path) for path in source_paths}
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     before = [digest(path) for path in paths[:3]]
     weights, document = project_document(
         checkpoint.load(paths[0]), checkpoint.load_snapshot(paths[1])
@@ -185,15 +203,15 @@ def main():
     check_artifact(existing, weights)
     if NativeFeedbackExecutor(existing).model_hash != ledger["active_model_hash"]:
         raise ValueError("existing packet bank differs from the canonical derived destination")
-    if [digest(path) for path in paths[:3]] != before:
-        raise ValueError("source files changed during protocol projection")
+    if [digest(path) for path in paths[:3]] != before or {
+        path.name: digest(path) for path in source_paths
+    } != source_hashes:
+        raise ValueError("source files or implementation changed during protocol projection")
     paths[3].parent.mkdir(parents=True, exist_ok=True)
     checkpoint.save_snapshot(document, paths[3])
     report = {
         "format": "qwengameboy.checked-packet-projection.v1",
-        "execution_commit": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True
-        ).strip(),
+        "execution_commit": commit,
         "source_weights_sha256": before[0],
         "source_state_sha256": before[1],
         "packet_weights_sha256": before[2],
@@ -205,18 +223,7 @@ def main():
         "cpu_execution": False,
         "controller_migration": False,
         "proof_status": "checked state conversion; future actual execution requires independent validation",
-        "source_sha256": {
-            name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-            for name in (
-                "packet_state_boot.py",
-                "packet_state.py",
-                "current_sample_boot.py",
-                "current_sample_weights.py",
-                "bootstate.py",
-                "checkpoint.py",
-                "trace_hash.py",
-            )
-        },
+        "source_sha256": source_hashes,
     }
     write_private(paths[4], (json.dumps(report, indent=2) + "\n").encode())
     print(json.dumps({"boundary": ledger["boundary"], "cpu_execution": False}), flush=True)

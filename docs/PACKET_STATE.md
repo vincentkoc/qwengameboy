@@ -384,3 +384,43 @@ Functional wall/CPU samples include independent checking and full-history report
 hashing under contention; they establish no isolated speedup or game FPS.
 Input and implementation hashes are checked before and after execution. Future
 commercial qualification must retain its own exact checked counts and scope.
+
+
+## Verified full-memory script and uninterrupted boundary
+
+At `4fffbff`, both physical four-tap token and one-tap packet CPUs independently
+check4,096 new records and eight fresh-loader records from the immutable
+9,608,066-record battle prefix. All future CPU/access checks, canonical trace
+arrays, inputs, full host/reference state and active recurrent bits agree at
+three quiescent gates. All31 recorded implementation hashes match that published
+checkpoint. The saved continuation has9,612,162 records; the fresh checked tail
+reaches9,612,170 at T=50,742,512. Frame723 and controller index90/114 remain
+unchanged. This particular window stays in HALT; it proves no new completed
+frame, action, wake or full battle. Historical action bindings remain intact.
+
+The same4,096-record interval uses151,552 versus24,576 physical forwards,
+without numeric replay. Cached packet-bank loading, both restores and initial
+comparison take309.976880 s wall/293.686617 s CPU; imports, preliminary snapshot
+verification and source-bank loading are excluded. Source physical continuation
+takes135.266239/129.263706 s, packet23.160007/22.211255 s. These contended
+functional samples include independent checking and complete-history report
+hashing; they establish no isolated commercial speedup or FPS. Private proof
+and saved continuation SHA-256 values are respectively
+`9038745ab6dcdbbe2a32a314ea7dc01248610247630f98db645b353f45de8efc`,
+`d1df71c7f37423ffc8d6982259906014489b1b27a05243fedb1ed86f2923233c`.
+
+Separately preserved uninterrupted field-token and packet boot snapshots align
+at18,402,454 checked retirements, T=81,019,492 and frame1131. Their complete
+independent CPU/access state, exact canonical CPU/phase arrays, inputs, full host
+and other non-CPU machine state agree. Every bit in all3,252 active recurrent
+heads agrees, not just selected guest registers. Protocol scratch histories,
+physical positions, HALT delivery adapters and reuse counters remain distinct.
+The comparison executes neither CPU and changes neither running worker.
+Its eight recorded checker source hashes match `4fffbff`. It establishes
+neither a new independent pixel/title gate nor old/new timing equivalence.
+
+The token and packet snapshot SHA-256 values are respectively
+`ced035c0fdadaa34a1796f6f056b7b6e7b38ab6639a17a3b1f0194de659bbee1`,
+`0a9c63ab52c9bed3e72f298b840707f788758b548cf1e84663a85f1d051f9d44`;
+the private comparison report is
+`b008d8ec2dc80763eb5332ad8f496cbc03358a65cfd2cabb0fdb3a6f462e56c2`.

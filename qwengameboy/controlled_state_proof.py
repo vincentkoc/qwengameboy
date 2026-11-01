@@ -199,6 +199,7 @@ def main():
     before = [digest(path) for path in paths]
     names = (
         "controlled_state_proof.py",
+        "checked_copy.py",
         "controlled_state.py",
         "action_script.py",
         "player.py",

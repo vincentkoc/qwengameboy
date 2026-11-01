@@ -2777,3 +2777,43 @@ the earlier token proof is
 The new runtime's 23 source hashes match `ece8b52`. The initial cartridge
 state is compiled, with its four/one-tap and field/packet transitions explicitly
 attributed. All commercial inputs and proof images remain private.
+
+
+## Checked-document projection copying
+
+Two reversed-order local pairs compare the original full document deepcopy
+followed by CPU replacement with an isolated copy that skips the discarded CPU
+and shares only structurally immutable history rows. The immutable full-memory
+source retains9,608,066 checked records,24,296,097 input events and61,423,361
+canonical phase rows. Both methods receive the same pre-created replacement
+placeholder. Every retained value, container type and numeric array bit agrees;
+inputs and candidate source bytes remain unchanged. Four alias/cycle/mutation/
+discarded-CPU cases pass in0.25 s, including two peers.
+
+| Pair / order | Copy path | Wall s | Process CPU s |
+| --- | --- | ---: | ---: |
+| 1 / first | deepcopy then replace | 184.885384 | 173.938023 |
+| 1 / second | immutable rows | 17.681053 | 16.981472 |
+| 2 / first | immutable rows | 17.875901 | 17.175049 |
+| 2 / second | deepcopy then replace | 186.551613 | 179.186078 |
+
+Mean copy wall time falls185.718499→17.778477 s (90.4272%); process CPU falls
+176.562051→17.078261 s (90.3273%). These are contended Darwin arm64/Python3.13.18
+copy-only setup measurements. Imports/loading, replacement CPU construction,
+equality checking and GC are outside timing. They measure neither complete
+projection latency nor inference speedup, game FPS or isolated variance.
+Mutable containers remain independent; mutable cross-history aliases and cycles
+retain their internal relationships. Replacement CPU snapshots are explicitly
+owned by the caller. CPU coefficients, execution and checkpoint formats do not
+change in this experiment.
+
+The candidate was measured as uncommitted bytes, SHA-256
+`45de3bb9cb433f9bcced74d0101d8a351770515d5a9c2592545027b9345ce625`,
+against the source/base implementation at `4fffbff`. The private report explicitly
+separates launch provenance from the later unused exporter commit observed at
+completion; report SHA-256 is
+`f5ed8abae0b725335bdcb7b2bd9692e7235e5b792835a827bd0224db650281f2`.
+Single, paired and scripted projectors now use these measured helper bytes.
+All74 projection/continuation cases pass in708.22 s, two actual full-frame C
+replay/export cases pass in101.39 s and four fresh-loader proof cases pass in
+37.22 s. These contended test durations are correctness evidence.

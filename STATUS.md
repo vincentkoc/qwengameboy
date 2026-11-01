@@ -4488,3 +4488,44 @@ Ruff and whitespace checks pass. This closes an export provenance gap before
 the eventual compiled-title check; no new commercial pixels are claimed.
 The full-memory scripted physical qualification and matched copy-only setup
 measurements continue separately. [Contract](docs/FRAME_PROOF.md#retained-frame-execution-ancestry).
+
+
+## Qualified scripted packet state and faster projection copies
+
+The full-memory scripted physical qualification passes at `4fffbff`:4,096
+new records per bank plus eight fresh-loader records. Both independent CPU/
+access streams, canonical trace arrays, full host/reference state and every
+active recurrent bit agree; all31 recorded implementation hashes match that
+published checkpoint. The saved packet state has9,612,162 records, with the
+fresh tail reaching9,612,170/T=50,742,512. This window stays in HALT at
+frame723/controller90 of114. It establishes no new frame, wake, completed
+action or full battle. Actual forwards are151,552→24,576 without numeric replay;
+setup and contended functional checking remain separate.
+
+The uninterrupted field-token and packet workers also reach an identical
+preserved boundary:18,402,454 retirements/T=81,019,492/frame1131. Complete CPU/
+access state, exact CPU/phase arrays, inputs, full host/non-CPU machine state
+and all3,252 active recurrent heads agree. Protocol scratch histories, physical
+positions, HALT adapters and reuse counters remain distinct. The checker runs
+neither CPU and preserves both workers; this adds no independent title/pixel
+gate. [Exact scopes and hashes](docs/PACKET_STATE.md#verified-full-memory-script-and-uninterrupted-boundary).
+
+Single, paired and scripted protocol projection now use the measured isolated
+copy helper: immutable history rows may be shared, mutable containers/aliases
+remain isolated, and discarded source CPU arrays are not copied. Canonical
+weights, CPU execution and safe formats are unchanged. Two reversed-order
+copy-only pairs on the same immutable full-memory source reduce mean wall
+185.718499→17.778477 s and CPU176.562051→17.078261 s; all retained values,
+container types and array bits agree. These are setup-copy measurements,
+without a complete-projection, inference speedup, FPS or isolated-variance
+claim. Projection CLIs now capture commit/implementation hashes before
+conversion and reject changed inputs or implementation. New helper dependencies
+are included in receipts. [Raw pairs and limits](docs/PERFORMANCE.md#checked-document-projection-copying).
+
+Projection/continuation checks:74 passed in708.22 s. Both actual full-frame C replay/
+export cases pass in101.39 s; four fresh-loader proof cases pass in37.22 s.
+The private progress receipt retains exact artifacts and execution attribution.
+Next: publish this copy-path adoption, continue the qualified packet battle,
+and check the uninterrupted boot's eventual title at the fixed saved clock.
+All original workers remain preserved; cable migration waits for its current
+bounded worker to finish.

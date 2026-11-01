@@ -7,6 +7,7 @@ its two model identities, with its original binding retained for admission.
 
 import copy
 
+from .checked_copy import replace_cpu
 from .current_sample_linked import check_boundary, check_controller_history
 from .current_sample_linked import checked_lineage as checked_coefficient_lineage
 from .packet_state import project
@@ -142,16 +143,14 @@ def project_document(weights, document, *, compact_address_gates=True):
             or document["cursors"][i] != len(machine["inputs"])
         ):
             raise ValueError("paired protocol projection requires two quiescent checked boundaries")
-    result = copy.deepcopy(document)
-    result.pop("coefficient_lineage", None)
-    peers, target_weights = [], None
+    peers, target_weights, projected_cpus = [], None, []
     for i, machine in enumerate(document["linked"]["machines"]):
         bank, target, receipt = project(
             weights, machine["cpu"], compact_address_gates=compact_address_gates
         )
         if target_weights is None:
             target_weights = bank
-        result["linked"]["machines"][i]["cpu"] = target.snapshot()
+        projected_cpus.append(target.snapshot())
         peers.append(
             {
                 "format": PEER_FORMAT,
@@ -173,6 +172,10 @@ def project_document(weights, document, *, compact_address_gates=True):
                 "projection": receipt,
             }
         )
+    result = replace_cpu(document, {id(m["cpu"]): None for m in document["linked"]["machines"]})
+    result.pop("coefficient_lineage", None)
+    for machine, cpu in zip(result["linked"]["machines"], projected_cpus, strict=True):
+        machine["cpu"] = cpu
     if peers[0]["active_model_hash"] != peers[1]["active_model_hash"]:
         raise ValueError("paired protocol projection derived different destination identities")
     if "controller" in result:
@@ -238,6 +241,27 @@ def main():
             return hashlib.file_digest(handle, "sha256").hexdigest()
 
     torch.set_num_threads(1)
+    source_paths = [
+        Path(__file__).with_name(name)
+        for name in (
+            "packet_state_linked.py",
+            "packet_state_boot.py",
+            "packet_state.py",
+            "current_sample_linked.py",
+            "current_sample_boot.py",
+            "current_sample_weights.py",
+            "linked_validation.py",
+            "linked_actions.py",
+            "checkpoint.py",
+            "trace_hash.py",
+            "checked_copy.py",
+            "history.py",
+            "packed_history.py",
+            "peripherals.py",
+        )
+    ]
+    source_hashes = {path.name: digest(path) for path in source_paths}
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     before = [digest(path) for path in paths[:3]]
     weights, document = project_document(
         checkpoint.load(paths[0]), checkpoint.load_snapshot(paths[1])
@@ -248,15 +272,15 @@ def main():
     target = NativeFeedbackExecutor(existing).model_hash
     if any(peer["active_model_hash"] != target for peer in ledger["peers"]):
         raise ValueError("existing packet bank differs from the canonical derived destination")
-    if [digest(path) for path in paths[:3]] != before:
-        raise ValueError("source files changed during paired protocol projection")
+    if [digest(path) for path in paths[:3]] != before or {
+        path.name: digest(path) for path in source_paths
+    } != source_hashes:
+        raise ValueError("source files or implementation changed during paired protocol projection")
     paths[3].parent.mkdir(parents=True, exist_ok=True)
     checkpoint.save_snapshot(document, paths[3])
     report = {
         "format": "qwengameboy.checked-linked-packet-projection.v1",
-        "execution_commit": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True
-        ).strip(),
+        "execution_commit": commit,
         "source_weights_sha256": before[0],
         "source_state_sha256": before[1],
         "packet_weights_sha256": before[2],
@@ -268,21 +292,7 @@ def main():
         "scheduler_cable_host_reference_unchanged": True,
         "controller_model_rebinding": ledger["controller_model_rebinding"],
         "proof_status": "checked paired state conversion; future actual execution needs independent validation",
-        "source_sha256": {
-            name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-            for name in (
-                "packet_state_linked.py",
-                "packet_state_boot.py",
-                "packet_state.py",
-                "current_sample_linked.py",
-                "current_sample_boot.py",
-                "current_sample_weights.py",
-                "linked_validation.py",
-                "linked_actions.py",
-                "checkpoint.py",
-                "trace_hash.py",
-            )
-        },
+        "source_sha256": source_hashes,
     }
     write_private(paths[4], (json.dumps(report, indent=2) + "\n").encode())
     print(

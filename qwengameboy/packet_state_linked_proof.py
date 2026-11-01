@@ -336,6 +336,7 @@ def main():
             name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
             for name in (
                 "packet_state_linked_proof.py",
+                "checked_copy.py",
                 "packet_state_proof.py",
                 "packet_state_linked.py",
                 "packet_state.py",
