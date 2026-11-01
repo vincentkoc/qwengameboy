@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import re
+import subprocess
 from pathlib import Path
 
 from . import checkpoint
@@ -38,7 +40,61 @@ def validate_snapshot(saved, report):
         or hashlib.sha256(host["last_frame"]).hexdigest() != host["frame_hashes"][-1]
     ):
         raise ValueError("retained PPU checked CPU/phase/frame provenance differs")
+    from .controlled_state import checked_lineage as checked_controller_lineage
+    from .current_sample_boot import checked_lineage
+    from .packet_state_boot import checked_protocol_lineage
+
+    for name, admit in (
+        ("coefficient_lineage", checked_lineage),
+        ("protocol_lineage", checked_protocol_lineage),
+        ("controller_lineage", checked_controller_lineage),
+    ):
+        lineage = admit(saved)
+        if json.dumps(lineage, sort_keys=True) != json.dumps(report.get(name), sort_keys=True):
+            raise ValueError("retained PPU model lineage differs from the CPU report")
     return machine
+
+
+def validate_implementation(report):
+    """Verify recorded runtime bytes against their declared local Git commit."""
+    hashes = report.get("runtime_source_sha256")
+    if hashes is None:
+        return {"status": "runtime source hashes absent from historical CPU report"}
+    commit = report.get("execution_commit")
+    if (
+        not isinstance(commit, str)
+        or not re.fullmatch(r"[0-9a-f]{40}", commit)
+        or not isinstance(hashes, dict)
+        or not hashes
+    ):
+        raise ValueError("retained PPU execution implementation identity is invalid")
+    repo = Path(__file__).resolve().parents[1]
+    for name, digest in hashes.items():
+        if (
+            not isinstance(name, str)
+            or not re.fullmatch(r"[A-Za-z0-9_]+\.(py|c)", name)
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        ):
+            raise ValueError("retained PPU execution source identity is invalid")
+        try:
+            data = subprocess.check_output(
+                ["git", "show", f"{commit}:qwengameboy/{name}"],
+                cwd=repo,
+                stderr=subprocess.DEVNULL,
+            )
+        except subprocess.CalledProcessError as error:
+            raise ValueError(
+                "retained PPU execution source is unavailable at its commit"
+            ) from error
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError("retained PPU execution source differs from its declared commit")
+    return {
+        "status": "all recorded runtime source hashes verified against execution commit",
+        "execution_commit": commit,
+        "verified_files": len(hashes),
+        "source_sha256": hashes,
+    }
 
 
 def compare_final_frame(host, callbacks):
@@ -73,6 +129,7 @@ def compare(snapshot_path, report_path, sources):
     saved = checkpoint.load_snapshot(snapshot_path)
     report = json.loads(report_path.read_text())
     machine = validate_snapshot(saved, report)
+    implementation = validate_implementation(report)
     host = machine["host"]["state"]
     checker = SameBoyPPUTrace(
         machine["program"],
@@ -94,6 +151,13 @@ def compare(snapshot_path, report_path, sources):
         "source_checkpoint_sha256": hashes[0],
         "cpu_report_sha256": hashes[1],
         "execution_commit": report["execution_commit"],
+        "source_checkpoint_commit": report["execution_commit"],
+        "execution_implementation": implementation,
+        "model_lineage": {
+            key: saved[key]
+            for key in ("coefficient_lineage", "protocol_lineage", "controller_lineage")
+            if key in saved
+        },
         "sameboy_revision": REVISION,
         "checked_records": saved["checked_commits"],
         "end_cycle": host["cycle"],
@@ -107,6 +171,9 @@ def compare(snapshot_path, report_path, sources):
                 "sameboy_ppu.py",
                 "sameboy_reference.py",
                 "trace_hash.py",
+                "controlled_state.py",
+                "current_sample_boot.py",
+                "packet_state_boot.py",
             )
         },
         "scope": "independent CPU-disabled PPU, driven only by actual emitted bus writes; "

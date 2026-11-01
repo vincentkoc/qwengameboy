@@ -4473,3 +4473,18 @@ The accelerated uninterrupted boot is now executing from frame1118 under the
 published scripted-admission checkpoint, retaining its original lineage and
 private VBlank captures. A frozen later battle state is undergoing projection;
 all original jobs continue unchanged. [Proof command](docs/PACKET_STATE.md#physical-script-continuation-proof).
+
+
+## Retained-frame ancestry admission
+
+The retained-frame exporter now validates all supported model-transition
+ledgers and their agreement with the CPU report before independent PPU replay.
+It preserves active ancestry and the actual CPU execution commit in the image
+receipt. Recorded runtime hashes must match the declared local Git commit;
+missing historical hashes remain explicitly missing evidence. Twenty-one
+existing/rejection cases pass in3.00 s, and two genuine homebrew script-ledger
+admission cases pass in25.59 s using disclosed synthetic pixel metadata.
+Ruff and whitespace checks pass. This closes an export provenance gap before
+the eventual compiled-title check; no new commercial pixels are claimed.
+The full-memory scripted physical qualification and matched copy-only setup
+measurements continue separately. [Contract](docs/FRAME_PROOF.md#retained-frame-execution-ancestry).

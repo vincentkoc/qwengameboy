@@ -752,3 +752,24 @@ move selection, before damage calculation; this is continuous attack resolution,
 not compiled menu selection or cold boot. C VBlank and emitted LY=0 button
 deadlines retain their disclosed clock difference. The frame/provenance export
 is private. [Counts, hashes and the next menu-input gate](../STATUS.md#continuous-prepared-battle-resolution).
+
+
+## Retained-frame execution ancestry
+
+The retained final-frame checker now admits coefficient, protocol and scripted
+model-transition ledgers before independent PPU replay. Each admitted ledger
+must also equal the CPU report's ledger after JSON normalization. Extra,
+missing or invalid ancestry cannot disappear during export. The output retains
+all active ledgers and the actual CPU execution commit separately from the
+verification implementation hashes.
+
+When the CPU report records runtime source hashes, every recorded file must
+match its declared local Git commit. Unknown commits/files, malformed names or
+hashes, and changed bytes reject. Historical reports without these hashes keep
+an explicit missing-evidence status. No source provenance is inferred from the
+current checkout. Twenty-one existing and rejection cases pass in3.00 s; two
+genuine original-homebrew scripted-lineage admission cases pass in25.59 s.
+Those two tests use synthetic pixel metadata and establish admission only;
+the existing actual full-frame C proofs remain separate. Final pixels are still
+selected at the fixed checked clock, with capture-clock/ordinal differences
+retained. This change supplies no new title, startup, animation or timing claim.
