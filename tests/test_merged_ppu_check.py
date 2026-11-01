@@ -90,6 +90,15 @@ def test_v2_coefficient_lineage_disagreement_rejects(changed):
         validate_documents(source, prefix, saved, report)
 
 
+@pytest.mark.parametrize("changed", ["prefix", "snapshot", "report"])
+def test_v2_protocol_lineage_disagreement_rejects(changed):
+    source, prefix, saved, report, _, _ = fixture()
+    report["format"] = "qwengameboy.merged-cartridge-proof.v2"
+    {"prefix": prefix, "snapshot": saved, "report": report}[changed]["protocol_lineage"] = {}
+    with pytest.raises(ValueError, match="lineage"):
+        validate_documents(source, prefix, saved, report)
+
+
 @pytest.mark.parametrize("change", [None, "prefix", "snapshot", "raw", "execution"])
 def test_frozen_metric_correction_and_snapshot_hashes(change):
     hashes = ["source", "prefix", "snapshot", "corrected", "raw"]

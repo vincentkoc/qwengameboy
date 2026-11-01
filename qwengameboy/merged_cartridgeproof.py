@@ -172,6 +172,7 @@ def run(
     machine, attach = measured(lambda: model.attach(data, timing="reads"))
     reference, restore = measured(lambda: restore_validated(machine, data, source))
     coefficient_lineage = getattr(machine, "coefficient_lineage", None)
+    protocol_lineage = getattr(machine, "protocol_lineage", None)
     if file_hash(source) != source_sha:
         raise ValueError("source checkpoint changed while restoring")
     prefix = len(machine.commits)
@@ -283,6 +284,7 @@ def run(
         assert list(m.phase_tokens[phase_prefix:]) == list(expected["phase_tokens"][phase_prefix:])
         assert list(m.input_trace[input_prefix:]) == list(expected["inputs"][input_prefix:])
         assert getattr(m, "coefficient_lineage", None) == coefficient_lineage
+        assert getattr(m, "protocol_lineage", None) == protocol_lineage
 
     model.restore(saved)
     assert torch.equal(model([tokenizer.eos_token_id]).view(torch.uint8), logits.view(torch.uint8))
@@ -347,6 +349,7 @@ def run(
         "source_preparation": source_preparation,
         "initial_condition_lineage": "inherited validated compiled source; no new uninterrupted boot claim",
         "coefficient_lineage": coefficient_lineage,
+        "protocol_lineage": protocol_lineage,
         "execution_commit": execution_commit,
         "source_hashes": {
             name: file_hash(Path(__file__).with_name(name))
@@ -355,6 +358,9 @@ def run(
                 "mergedproof.py",
                 "merged.py",
                 "bootstate.py",
+                "current_sample_boot.py",
+                "packet_state_boot.py",
+                "packet_state.py",
                 "peripherals.py",
                 "machine.py",
                 "native_backend.py",

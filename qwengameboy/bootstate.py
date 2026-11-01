@@ -44,6 +44,8 @@ def save_validated(machine, reference, data, path, controller=None):
     }
     if getattr(machine, "coefficient_lineage", None) is not None:
         document["coefficient_lineage"] = copy.deepcopy(machine.coefficient_lineage)
+    if getattr(machine, "protocol_lineage", None) is not None:
+        document["protocol_lineage"] = copy.deepcopy(machine.protocol_lineage)
     if controller is not None:
         if controller.machine is not machine:
             raise ValueError("controller belongs to a different machine")
@@ -78,6 +80,9 @@ def restore_validated(machine, data, path, *, include_controller=False):
     from .current_sample_boot import checked_lineage
 
     lineage = checked_lineage(document)
+    from .packet_state_boot import checked_protocol_lineage
+
+    protocol_lineage = checked_protocol_lineage(document)
     if "controller" in document and not include_controller:
         raise ValueError("snapshot contains an action script; use --continue-actions")
     bus = PhaseBus(
@@ -88,4 +93,5 @@ def restore_validated(machine, data, path, *, include_controller=False):
     reference = CPU(bus=bus, **document["cpu"])
     machine.restore(document["machine"])
     machine.coefficient_lineage = lineage
+    machine.protocol_lineage = protocol_lineage
     return (reference, document.get("controller")) if include_controller else reference

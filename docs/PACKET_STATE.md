@@ -12,6 +12,9 @@ numeric check. Compiler RAM-bank address/kind metadata distinguishes legacy
 duplicate ERAM labels. Every active recurrent matrix must be accounted for on
 both sides, with matching storage-channel signatures and bitwise contents.
 The target coefficients are derived here, rather than supplied by a caller.
+Admission also compares the full config, layer count and stored tensor key set;
+native model identity alone is insufficient. An inserted final-attention
+coefficient cannot slip past a backend that normally elides that blank layer.
 
 All recurrent bits, source position and next token survive. The destination's
 one-tap input histories start at zero because the next forward overwrites them
@@ -77,3 +80,50 @@ Execution is 0.667729/0.474403 s with independent checking outside those timers.
 These are contended local functional measurements, not an isolated speedup,
 commercial FPS or learned-model benchmark. The private report SHA-256 is
 `5dc22b6f445fb506232097503b09a8b6c7102e42792ded917af303aadeecd84a`.
+Its 23 runtime hashes match implementation checkpoint
+`6fcf4ebe8abb067258a6741b5c4dbf135e8898a8`. Subsequent admission hardening adds
+config/unused-coefficient rejection without changing generated arithmetic.
+
+## Checked boot and merged runtime admission
+
+`packet_state_boot.project_document` separately requires a completely checked
+CPU/reference/host boundary, with empty decoder, no pending events and zero
+read elapsed time. It refuses existing action controllers and prior protocol
+transitions. It preserves the host, reference, program and historical trace.
+Any earlier four-to-one-tap coefficient ledger moves verbatim into the new
+protocol ledger; its original model identity and checked prefix remain valid.
+The new boundary binds the source/target identities, source position, clock,
+checked record count and CPU/phase prefix hashes. Old attribution is unchanged.
+
+Private boot restoration validates this ledger before machine mutation and
+preserves it in later saved checkpoints and reports. Combined-model snapshots,
+fresh-loader restores and retained independent PPU proof checks also preserve
+and admit the protocol ledger. A newly created target-bound controller is
+allowed; existing source-bound completed actions are never rewritten. Ordinary
+old-model numeric restore still rejects, and this API does not migrate paired
+schedulers or any learned cache across different bundles.
+
+The CLI retains both coefficient banks and the source state. It derives the
+destination, checks every coefficient/config field against the existing packet
+bank, verifies immutable input-file hashes and requires fresh private outputs:
+
+```sh
+python -m qwengameboy.packet_state_boot \
+  --source-weights checkpoints/dmg-1m-phased-ram-one-tap.safetensors \
+  --source-state "$PRIVATE_SOURCE_STATE" \
+  --packet-weights checkpoints/dmg-1m-phase-packet-one-tap.safetensors \
+  --output-state "$PRIVATE_PACKET_STATE" \
+  --private-report "$PRIVATE_PROJECTION_REPORT"
+```
+
+Thirty-four checked protocol cases pass, including actual four-tap source
+execution before a chained transition, fresh disk continuation and invalid
+prefix/model/phase/controller rejection before mutation. Four actual tiny
+random-Qwen runtime cases pass language/CPU cache rewind, safe disk and fresh
+combined-bundle continuation; these are not pretrained qualification. Eight
+additional strict-artifact rejection cases pass across both bus profiles.
+Existing boot/merged-lineage regressions pass (43 passed, one skipped), as do
+47 cartridge/PPU verification cases including three new protocol-ledger guards.
+Existing continuous jobs keep their loaded protocols. Conversion alone does
+not establish commercial future execution, a new merged pretrained gate or
+an isolated speedup.

@@ -392,6 +392,11 @@ class MergedQwenSM83(nn.Module):
 
             result["coefficient_lineage"] = copy.deepcopy(self.machine.coefficient_lineage)
             checked_lineage(result)
+        if getattr(self.machine, "protocol_lineage", None) is not None:
+            from .packet_state_boot import checked_protocol_lineage
+
+            result["protocol_lineage"] = copy.deepcopy(self.machine.protocol_lineage)
+            checked_protocol_lineage(result)
         return result
 
     def restore(self, snapshot):
@@ -406,6 +411,9 @@ class MergedQwenSM83(nn.Module):
         from .current_sample_boot import checked_lineage
 
         lineage = checked_lineage(snapshot)
+        from .packet_state_boot import checked_protocol_lineage
+
+        protocol_lineage = checked_protocol_lineage(snapshot)
         cache = None
         if snapshot["language_cache"] is not None:
             cache = DynamicCache(config=self.language.config)
@@ -417,6 +425,7 @@ class MergedQwenSM83(nn.Module):
                 layer.__dict__.update(_unpack(saved["fields"], self.language.device))
         self.machine.restore(snapshot["machine"])
         self.machine.coefficient_lineage = lineage
+        self.machine.protocol_lineage = protocol_lineage
         self.language_cache = cache
         self.language_ids = snapshot["language_ids"].copy()
         self.last_response = snapshot["last_response"]

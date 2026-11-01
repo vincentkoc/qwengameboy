@@ -255,6 +255,8 @@ def validate(
 
     if getattr(machine, "coefficient_lineage", None) is not None:
         report["coefficient_lineage"] = machine.coefficient_lineage
+    if getattr(machine, "protocol_lineage", None) is not None:
+        report["protocol_lineage"] = machine.protocol_lineage
     if forward_tape is not None:
         report["session_forward_tape"] = {
             name: getattr(forward_tape, name)
@@ -489,6 +491,10 @@ def main():
                 "packed_history.py",
                 "trace_hash.py",
                 "checkpoint.py",
+                "bootstate.py",
+                "current_sample_boot.py",
+                "packet_state_boot.py",
+                "packet_state.py",
                 "forward_tape.py",
                 "halt_io.py",
                 "halt_tima.py",

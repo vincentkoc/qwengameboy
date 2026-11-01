@@ -9,12 +9,13 @@ import hashlib
 import json
 
 import numpy as np
+import torch
 
 from . import core
 from .current_sample_weights import compact
 from .feedback import NativeFeedbackExecutor
 from .native_backend import NativeExecutor
-from .sparse_weights import TensorCircuit, emit
+from .sparse_weights import Coordinates, TensorCircuit, emit
 from .vendor.q35.ir import Head
 
 FLAGS = (
@@ -26,6 +27,44 @@ FLAGS = (
     "bus_start",
     "split_bus",
 )
+
+
+def check_artifact(weights, canonical):
+    """Check metadata/config and every stored coefficient, including unused keys."""
+
+    # Early banks omit optional false bus flags. Normalize only those defaults;
+    # every numeric coefficient must still match the fresh emission below.
+    def metadata(value):
+        return json.dumps(dict(value, **{k: value.get(k, False) for k in FLAGS}), sort_keys=True)
+
+    if metadata(canonical.machine) != metadata(weights.machine):
+        raise ValueError("packet projection machine metadata differs from canonical emission")
+    if (
+        json.dumps(weights.config, sort_keys=True) != json.dumps(canonical.config, sort_keys=True)
+        or type(weights.chip_layers) is not int
+        or weights.chip_layers != canonical.chip_layers
+        or weights.weights.keys() != canonical.weights.keys()
+    ):
+        raise ValueError("packet projection configuration differs from canonical emission")
+    for name, expected in canonical.weights.items():
+        actual = weights.weights[name]
+        if isinstance(expected, Coordinates):
+            equal = (
+                isinstance(actual, Coordinates)
+                and actual.shape == expected.shape
+                and actual.data == expected.data
+            )
+        else:
+            equal = (
+                isinstance(actual, torch.Tensor)
+                and actual.dtype == expected.dtype
+                and actual.shape == expected.shape
+                and torch.equal(actual, expected)
+            )
+        if not equal:
+            raise ValueError(
+                f"packet projection coefficients differ from canonical emission: {name}"
+            )
 
 
 def heads(compiled):
@@ -139,13 +178,7 @@ def project(weights, saved, *, compact_address_gates=True):
     source_compiled = core.compile_core(**options)
     canonical = compact(emit(source_compiled))
 
-    # Early banks omit optional false bus flags. Normalize only those defaults;
-    # every numeric coefficient must still match the fresh emission below.
-    def metadata(value):
-        return json.dumps(dict(value, **{k: value.get(k, False) for k in FLAGS}), sort_keys=True)
-
-    if metadata(canonical.machine) != metadata(tables):
-        raise ValueError("packet projection machine metadata differs from canonical emission")
+    check_artifact(weights, canonical)
     source, expected = NativeExecutor(weights), NativeExecutor(canonical)
     if source.model_hash != expected.model_hash:
         raise ValueError("packet projection coefficients differ from canonical emission")

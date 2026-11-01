@@ -47,6 +47,14 @@ def validate_documents(source, prefix, saved, report):
             checked_lineage(prefix) == checked_lineage(saved) == report.get("coefficient_lineage")
         ):
             raise ValueError("merged PPU coefficient lineage differs")
+        from .packet_state_boot import checked_protocol_lineage
+
+        if not (
+            checked_protocol_lineage(prefix)
+            == checked_protocol_lineage(saved)
+            == report.get("protocol_lineage")
+        ):
+            raise ValueError("merged PPU protocol lineage differs")
     for key in ("commits", "phase_tokens", "inputs"):
         before, after = original[key], machine[key]
         if len(after) < len(before) or any(

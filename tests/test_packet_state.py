@@ -231,6 +231,29 @@ def test_legacy_missing_false_bus_flags_keep_exact_coefficient_validation(circui
     assert target.position == source.backend.position
 
 
+@pytest.mark.parametrize("damage", ["epsilon", "layers", "inert", "extra"])
+def test_full_artifact_admission_includes_config_and_inert_coefficients(circuit, damage):
+    source, _, _, _, _ = prepared(circuit, "arithmetic")
+    weights = circuit[1]
+    if damage == "epsilon":
+        changed = replace(weights, config=dict(weights.config, rms_norm_eps=0.5))
+    elif damage == "layers":
+        changed = replace(weights, chip_layers=True)
+    else:
+        tensors = dict(weights.weights)
+        if damage == "extra":
+            tensors["unused"] = tensors["model.norm.weight"]
+        else:
+            name = f"model.layers.{weights.chip_layers}.input_layernorm.weight"
+            # The stock loader normally creates the blank final attention
+            # layer. An injected coefficient must not be ignored by native.
+            tensors[name] = tensors.get(name, tensors["model.norm.weight"]).clone()
+            tensors[name][0] += 1
+        changed = replace(weights, weights=tensors)
+    with pytest.raises(ValueError, match="configuration|coefficients"):
+        project(changed, source.backend.snapshot())
+
+
 def test_projected_packet_actual_stock_hf_greedy_feedback_and_recurrence():
     import torch
     from transformers.cache_utils import DynamicCache

@@ -4301,3 +4301,24 @@ Continuation uses 632,649/102,642 field-token/packet logical forwards; local
 timings are contended functional evidence, with setup separated. This is not
 a commercial speedup, production-controller migration or new merged proof.
 [Contract, checks and exact private evidence](docs/PACKET_STATE.md).
+
+## Checked protocol lineage admission
+
+The separate boot adapter admits complete checked CPU/reference/host boundaries,
+retains any earlier coefficient ledger verbatim, binds both identities and
+CPU/phase prefix hashes, and refuses existing controller migration. Ordinary
+old-model restoration still rejects. Boot reports and combined-model
+snapshot/restore/retained-PPU checks preserve and validate protocol lineage
+before destination mutation. The CLI reuses an existing packet bank only after
+checking its canonical metadata/config and every stored coefficient; source
+files remain immutable and private outputs must be fresh.
+
+Thirty-four new checked-boundary cases and four tiny random-Qwen runtime/cache
+cases pass across both bus profiles. The latter are not pretrained evidence.
+Eight strict-artifact rejection cases cover config, layer count and inserted
+unused coefficients. Existing boot/merged-lineage checks pass (43 passed,
+one skipped), and 47 cartridge/PPU verifier cases pass, including three new
+protocol guards. The initial combined CPU/lineage selection passes 65 cases
+in 262.25 s; the merged/verifier selection passes 51 in 35.58 s. Ruff passes.
+This prepares explicit future adoption without changing any live controller
+or claiming a new commercial/merged execution result.
