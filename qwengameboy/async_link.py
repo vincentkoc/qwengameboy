@@ -125,16 +125,7 @@ class PhasedLinkedMachines:
             else:
                 state["stage"] = "prepare"
         elif stage == "prepare":
-            self.command(i, k.PREPARE)
-            reads = [m.phase_output(f, m.read_offsets) for f in (k.READ_TIME, k.READ2_TIME)]
-            if reads[1] and (not reads[0] or reads[1] != reads[0] + 4):
-                raise RuntimeError("invalid asynchronous second read schedule")
-            writes = [m.phase_output(f, m.write_offsets) for f in (k.WRITE_TIME, k.WRITE2_TIME)]
-            ack = m.backend.next_token
-            if ack // 256 not in (k.PHASE_ACK, k.NO_ACK):
-                raise RuntimeError("invalid asynchronous IRQ acknowledge")
-            m.phase_tokens.append((now, ack))
-            m.backend.forward(ack)
+            reads, writes, ack = m.phase_schedule()
             if ack // 256 == k.PHASE_ACK:
                 m.host.write(0xFF0F, ack % 256)
             state["queue"] = [

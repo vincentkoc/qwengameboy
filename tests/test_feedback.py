@@ -20,7 +20,7 @@ PROGRAM = bytes(
 )
 
 
-def compile_core(feedback):
+def compile_core(feedback, phase_feedback=False):
     return core.compile_core(
         ((0, "rom"), (0xC000, "ram")),
         bus_control=True,
@@ -28,13 +28,14 @@ def compile_core(feedback):
         timed_fetches=True,
         timed_writes=True,
         feedback=feedback,
+        phase_feedback=phase_feedback,
     )
 
 
-@pytest.fixture(scope="module")
-def emitted():
+@pytest.fixture(scope="module", params=[False, True], ids=["field-phases", "vector-phases"])
+def emitted(request):
     torch.set_num_threads(1)
-    compiled = compile_core(True)
+    compiled = compile_core(True, phase_feedback=request.param)
     return compiled, emit(compiled)[0]
 
 
@@ -89,7 +90,8 @@ def test_actual_stock_hf_vector_feedback_matches_independent_cpu_and_token_basel
     assert machine.input_trace == baseline.input_trace
     assert machine.host.snapshot() == baseline.host.snapshot()
     # One generated vector commit replaces 27 serialized register/trace forwards.
-    assert baseline.backend.position - machine.backend.stock.position == 27 * 9
+    saved_per_record = 31 if compiled.tables.get("phase_feedback") else 27
+    assert baseline.backend.position - machine.backend.stock.position == saved_per_record * 9
 
 
 @pytest.mark.parametrize("backend", [Executor, NativeFeedbackExecutor])

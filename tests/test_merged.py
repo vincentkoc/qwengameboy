@@ -13,7 +13,7 @@ from qwengameboy.player import Action, ActionRun
 from qwengameboy.sparse_weights import emit
 
 
-@pytest.fixture(scope="module", params=[False, True], ids=["token", "vector"])
+@pytest.fixture(scope="module", params=[False, True, "phase"], ids=["token", "vector", "phase-vector"])
 def combined(tmp_path_factory, request):
     torch.set_num_threads(1)
     torch.manual_seed(713)
@@ -42,6 +42,7 @@ def combined(tmp_path_factory, request):
                     "timed_fetches": True,
                     "timed_writes": True,
                     "feedback": True,
+                    "phase_feedback": request.param == "phase",
                 }
                 if request.param
                 else {}

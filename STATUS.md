@@ -29,6 +29,17 @@ not a hardware-completeness or commercial-compatibility claim.
 
 ## CPU and memory evidence
 
+- New opt-in emitted phase packets (`feedback=True, phase_feedback=True`)
+  reduce PREPARE/ACK from six physical forwards to two without host CPU
+  semantics. The generated ACK embedding retains the IF-head update. Small
+  stock-HF/NumPy/native cases: 5 pass, 102.69 s; independent control/IRQ cases:
+  32 pass, 34.38 s; pending-phase safe disk/fresh-weight continuation: 2 pass,
+  17.88 s; paired clock/cable cases: 26 pass, 65.57 s; merged untrained fixtures:
+  9 pass, 27.85 s. Both bus sampling profiles are covered. Full-memory latency
+  and actual pretrained full-frame execution of this new opt-in protocol remain
+  the next gate. Existing checkpoints and commercial continuations retain their
+  protocols. [Protocol and corrected prototype limit](docs/VECTOR_FEEDBACK.md).
+
 - M1: independent scalar SM83 semantics and explicit trace contract. Pinned
   Peanut-GB C checks agree on tested base/CB cases and 2,000 random ALU/DAA cases.
 - M2: the initial 21-instruction emitted-weight free run matches stock HF,

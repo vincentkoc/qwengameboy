@@ -140,6 +140,7 @@ def compile_core(
     bus_start=False,
     split_bus=False,
     feedback=False,
+    phase_feedback=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
@@ -155,6 +156,8 @@ def compile_core(
         raise ValueError("split bus access requires compiled bus-control gates")
     if type(feedback) is not bool or feedback and not timed_writes:
         raise ValueError("vector feedback requires compiled fetch/read/write phases")
+    if type(phase_feedback) is not bool or phase_feedback and not feedback:
+        raise ValueError("phase feedback requires explicit vector feedback")
     from . import rom as packed_rom
 
     tables = {}
@@ -1073,7 +1076,9 @@ def compile_core(
         )
         prepare = g.token_feature("PREPARE", lambda t: int(t == PREPARE))
         cases += [
-            ([prepare], const(READ_TIME, family_bits) + first_time),
+            ([prepare], const(0, family_bits) + const(FEEDBACK))
+            if phase_feedback
+            else ([prepare], const(READ_TIME, family_bits) + first_time),
             ([fam[READ_TIME]], const(READ2_TIME, family_bits) + second_time),
         ]
     if timed_writes:
@@ -1154,11 +1159,37 @@ def compile_core(
     code = [g.ffn([(2, b, one), (-1, one, one)], f"output.signed{i}") for i, b in enumerate(bits)]
     feedback_projections = None
     if feedback:
-        inputs = {next(iter(e.terms)): one for e in (fam[0], commit, packet)}
+        cpu_mode = one - prepare if phase_feedback else one
+        inputs = {next(iter(fam[0].terms)): cpu_mode}
+        inputs.update({next(iter(e.terms)): cpu_mode for e in (commit, packet)})
+        if phase_feedback:
+            # The generated input must consume the emitted ACK, including its
+            # IF-head write. A phase packet is not a register-commit packet.
+            inputs[next(iter(fam[PHASE_ACK].terms))] = g.and_(
+                [prepare, service], "feedback.phase.ack.active"
+            )
+            inputs[next(iter(fam[NO_ACK].terms))] = g.and_(
+                [prepare, one - service], "feedback.phase.noack.active"
+            )
+            inputs.update(
+                {
+                    next(iter(feature.terms)): g.and_(
+                        [prepare, service, bit], f"feedback.phase.payload{i}"
+                    )
+                    for i, (feature, bit) in enumerate(zip(val, acknowledged))
+                }
+            )
         for field, features in packet_values.items():
             # Ordinary field serialization leaves the second write address last.
             source = M2LO if field == MLO else M2HI if field == MHI else field
-            inputs.update({next(iter(e.terms)): b for e, b in zip(features, out[source])})
+            inputs.update(
+                {
+                    next(iter(e.terms)): g.and_([cpu_mode, b], f"feedback.cpu.{field}.{i}")
+                    if phase_feedback
+                    else b
+                    for i, (e, b) in enumerate(zip(features, out[source]))
+                }
+            )
         trace = []
         for field in FIELDS:
             if field in (MVAL, M2VAL):
@@ -1175,6 +1206,30 @@ def compile_core(
             else:
                 family = const(field, family_bits)
             trace.extend(family + out[field])
+        if phase_feedback:
+            for family, value in (
+                (READ_TIME, first_time),
+                (READ2_TIME, second_time),
+                (WRITE_TIME, first_when),
+                (WRITE2_TIME, second_when),
+            ):
+                trace.extend(const(family, family_bits) + value)
+            ack_family = g.select_bits(
+                [
+                    ([service], const(PHASE_ACK, family_bits)),
+                    ([one - service], const(NO_ACK, family_bits)),
+                ],
+                family_bits,
+                "feedback.phase.ack",
+            )
+            trace.extend(
+                ack_family
+                + [
+                    g.and_([service, bit], f"feedback.phase.ack{i}")
+                    for i, bit in enumerate(acknowledged)
+                ]
+            )
+            trace.extend(const(CONTROL, family_bits) + [prepare] + const(0, 7))
         feedback_projections = {"command": FEEDBACK, "inputs": inputs, "trace": trace}
     g.reschedule()
     return Compiled(
@@ -1198,6 +1253,7 @@ def compile_core(
             "bus_start": bus_start,
             "split_bus": split_bus,
             **({"feedback_command": FEEDBACK} if feedback else {}),
+            **({"phase_feedback": True} if phase_feedback else {}),
         },
         feedback=feedback_projections,
     )

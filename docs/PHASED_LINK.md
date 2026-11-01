@@ -405,3 +405,10 @@ reference-prepared VBlank loader also passes actual vector execution and disk
 continuation. Together with explicit-backend/nonphased misuse guards, this
 selection passes ten cases in 156.45 s. These are API/CLI qualifications, not a
 new commercial boot or trade result.
+
+Opt-in emitted phase packets also pass the same 26 paired clock/cable cases
+across both bus profiles in 65.57 s. The shared `phase_schedule()` interface
+consumes compiler-generated timings and exact ACK embeddings, retaining the
+canonical phase trace and early host IRQ acknowledgement. Physical, literal
+and atomic replay remain equal to independent CPU/access checks. This small
+homebrew qualification does not establish full-memory speed or commercial trade.

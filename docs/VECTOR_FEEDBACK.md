@@ -193,6 +193,32 @@ qualification, contention, raw pairs and remaining limits are recorded in
 [PERFORMANCE.md](PERFORMANCE.md). This standalone result does not admit replay
 inside the combined-model port.
 
+## Emitted phase packets
+
+The additional opt-in `compile_core(..., feedback=True, phase_feedback=True)`
+routes PREPARE through the existing generated-vector projections. Four timing
+fields and the early IRQ acknowledgement retain their canonical trace tokens.
+The generated input is the exact ACK/NO_ACK embedding, including the IRQ IF-head
+write; it is distinct from a CPU register-commit packet. A generated mode word
+rejects cross-use. The host reads the emitted schedule and supplies peripheral
+events, without computing CPU instructions or constructing register feedback.
+
+This reduces PREPARE/ACK from six physical forwards to two. The nine-instruction
+stock-HF/NumPy/native proof therefore saves another 36 forwards, with literal
+journal replay checked at each step. Five stock/vector cases pass in 102.69 s.
+Thirty-two control, IRQ, HALT/STOP, schedule and exact ACK-embedding cases pass in
+34.38 s across both bus profiles; two pending-phase disk/fresh-weight cases pass
+in 17.88 s. Twenty-six paired clock/cable cases pass in 65.57 s, including literal
+and atomic replay. Nine merged-model fixture cases pass in 27.85 s, preserving
+language state and CPU state across their respective phases. Those language
+fixtures are untrained. The new protocol has no full-memory latency, actual
+pretrained full-frame or commercial execution result yet. Default checkpoints
+and the ongoing cartridge jobs retain their existing protocols.
+
+An independent EI-delay case caught an early prototype that consumed a NOP-like
+input instead of the emitted ACK and lost the IF-head update. The projection was
+corrected before the reported checks. No native kernel changes were needed.
+
 ## Owned combined-model replay
 
 The distinct `MergedFeedbackTape(model)` adapter now attaches only to an owned

@@ -15,6 +15,7 @@ from . import core
 from .circuit import COMMIT, HALT, STEP, TRAP
 from .machine import Machine
 from .native_backend import NativeExecutor, NumericWrites, c, fp
+from .peripherals import Event
 
 
 @dataclass(frozen=True)
@@ -184,6 +185,35 @@ class FeedbackMachine(Machine):
             return self._commit_instruction(advance)
         return super().instruction(advance)
 
+    def phase_schedule(self):
+        if not self.compiled.tables.get("phase_feedback"):
+            return super().phase_schedule()
+        if self.backend.next_token != core.FEEDBACK:
+            self.inject([Event(self.host.cycle, -3, core.PREPARE, "compiled-read-phase")])
+        if self.backend.next_token != core.FEEDBACK:
+            raise RuntimeError("missing emitted phase feedback packet")
+        record = words(self.backend.feedback_trace, 6)
+        if len(record) != len(core.FIELDS) + 6 or record[-1] != core.CONTROL * 256 + 1:
+            raise RuntimeError("invalid emitted phase feedback mode")
+        phase = record[len(core.FIELDS) : -1]
+        for token, family, allowed in zip(
+            phase[:4],
+            (core.READ_TIME, core.READ2_TIME, core.WRITE_TIME, core.WRITE2_TIME),
+            (self.read_offsets, self.read_offsets, self.write_offsets, self.write_offsets),
+        ):
+            if token // 256 != family or token % 256 not in allowed:
+                raise RuntimeError("invalid emitted phase feedback schedule")
+        reads, writes = [t % 256 for t in phase[:2]], [t % 256 for t in phase[2:4]]
+        if reads[1] and (not reads[0] or reads[1] != reads[0] + 4):
+            raise RuntimeError("invalid emitted phase feedback second read")
+        ack = phase[4]
+        if ack // 256 not in (core.PHASE_ACK, core.NO_ACK):
+            raise RuntimeError("invalid emitted phase feedback IRQ acknowledge")
+        self.phase_tokens.extend((self.host.cycle, token) for token in phase)
+        if self.backend.forward(core.FEEDBACK) != STEP:
+            raise RuntimeError("invalid emitted phase feedback continuation")
+        return reads, writes, ack
+
     def _read_record(self):
         if self.decoder:
             raise RuntimeError("serialized partial records cannot enter vector feedback")
@@ -194,6 +224,10 @@ class FeedbackMachine(Machine):
         if self.backend.next_token != core.FEEDBACK:
             raise RuntimeError("missing emitted vector feedback command")
         record = words(self.backend.feedback_trace, 6)
+        if self.compiled.tables.get("phase_feedback"):
+            if len(record) != len(core.FIELDS) + 6 or record[-1] != core.CONTROL * 256:
+                raise RuntimeError("invalid emitted CPU feedback mode")
+            record = record[: len(core.FIELDS)]
         if len(record) != len(core.FIELDS):
             raise RuntimeError("invalid emitted feedback trace width")
         for expected, value in zip(core.FIELDS, record):

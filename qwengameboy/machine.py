@@ -465,28 +465,9 @@ class Machine:
         self.phase_attempts = []
         if self.compiled.tables.get("timed_fetches"):
             self.prepare_fetches()
-        self.inject([Event(self.host.cycle, -3, k.PREPARE, "compiled-read-phase")])
-        times = []
-        for family in (k.READ_TIME, k.READ2_TIME):
-            output = self.backend.next_token
-            if output // 256 != family or output % 256 not in self.read_offsets:
-                raise RuntimeError("invalid compiled read schedule")
-            self.phase_tokens.append((self.host.cycle, output))
-            times.append(output % 256)
-            self.backend.forward(output)
-        if times[1] and (not times[0] or times[1] != times[0] + 4):
-            raise RuntimeError("invalid compiled second read schedule")
-        writes = []
-        if self.compiled.tables.get("timed_writes"):
-            for family in (k.WRITE_TIME, k.WRITE2_TIME):
-                writes.append(self.phase_output(family, self.write_offsets))
-            ack = self.backend.next_token
-            if ack // 256 not in (k.PHASE_ACK, k.NO_ACK):
-                raise RuntimeError("invalid compiled early IRQ acknowledge")
-            self.phase_tokens.append((self.host.cycle, ack))
-            self.backend.forward(ack)
-            if ack // 256 == k.PHASE_ACK:
-                self.host.write(0xFF0F, ack % 256)
+        times, writes, ack = self.phase_schedule()
+        if ack is not None and ack // 256 == k.PHASE_ACK:
+            self.host.write(0xFF0F, ack % 256)
         for when, command in zip(times, (k.SAMPLE, k.SAMPLE2)):
             if not when:
                 continue
@@ -508,6 +489,30 @@ class Machine:
                 self.host.write(address, value)
                 self.inject(self.host.events[offset:])
                 self.phase_writes.append((flag, address, value))
+
+    def phase_schedule(self):
+        """Return the emitted timing fields and optional early IRQ acknowledgment."""
+        self.inject([Event(self.host.cycle, -3, k.PREPARE, "compiled-read-phase")])
+        times = []
+        for family in (k.READ_TIME, k.READ2_TIME):
+            output = self.backend.next_token
+            if output // 256 != family or output % 256 not in self.read_offsets:
+                raise RuntimeError("invalid compiled read schedule")
+            self.phase_tokens.append((self.host.cycle, output))
+            times.append(output % 256)
+            self.backend.forward(output)
+        if times[1] and (not times[0] or times[1] != times[0] + 4):
+            raise RuntimeError("invalid compiled second read schedule")
+        writes, ack = [], None
+        if self.compiled.tables.get("timed_writes"):
+            for family in (k.WRITE_TIME, k.WRITE2_TIME):
+                writes.append(self.phase_output(family, self.write_offsets))
+            ack = self.backend.next_token
+            if ack // 256 not in (k.PHASE_ACK, k.NO_ACK):
+                raise RuntimeError("invalid compiled early IRQ acknowledge")
+            self.phase_tokens.append((self.host.cycle, ack))
+            self.backend.forward(ack)
+        return times, writes, ack
 
     def read_phase(self, when, command):
         if when < self.read_elapsed:

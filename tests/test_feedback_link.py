@@ -18,7 +18,11 @@ from qwengameboy.phase_reference import PhaseBus
 from qwengameboy.sparse_weights import emit
 
 
-@pytest.fixture(scope="module", params=[False, True], ids=["end-of-M", "start-of-M"])
+@pytest.fixture(
+    scope="module",
+    params=[(False, False), (True, False), (False, True), (True, True)],
+    ids=["end-field", "start-field", "end-packet", "start-packet"],
+)
 def vector(request):
     compiled = core.compile_core(
         bus_control=True,
@@ -27,7 +31,8 @@ def vector(request):
         timed_writes=True,
         dmg_io=True,
         feedback=True,
-        bus_start=request.param,
+        bus_start=request.param[0],
+        phase_feedback=request.param[1],
     )
     return compiled, emit(compiled)
 
