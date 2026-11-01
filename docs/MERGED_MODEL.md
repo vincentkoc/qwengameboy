@@ -278,9 +278,68 @@ binds source, runtime, cartridge and combined-file hashes and separates setup,
 generation/bridge, CPU execution, snapshot and independent replay costs.
 
 This extends integration checking to an already validated compiled commercial
-boundary. Inherited reference preparation must stay visible. The initial
-commercial acceptance is pending; the nine focused runner tests pass. It adds
+boundary. Inherited reference preparation must stay visible. The actual
+commercial continuation acceptance passes at source `3c349e4`; STATUS.md records
+the 32,355 checked retirements, 28 exact stock vectors and measured costs. It adds
 no independent commercial PPU pixel qualification, cold boot, autonomous play,
 completed battle or trade claim. Active commercial jobs make its local timings
 contended functional measurements. Existing homebrew and commercial exports
 remain unchanged.
+
+## Matched report comparison
+
+Run the original homebrew proof separately with each pinned full-memory CPU file
+on the same otherwise idle machine, using the same learned checkpoint and thread
+count. Keep source compilation/emission outside those frame intervals:
+
+```sh
+QGB_PRIVATE=/path/to/private/output
+python -m qwengameboy.mergedproof --language checkpoints/language \
+  --cpu checkpoints/token.safetensors --work "$QGB_PRIVATE/token" --threads 4
+python -m qwengameboy.mergedproof --language checkpoints/language \
+  --cpu checkpoints/vector.safetensors --work "$QGB_PRIVATE/vector" --threads 4
+python -m qwengameboy.merged_compare --token "$QGB_PRIVATE/token/proof.json" \
+  --vector "$QGB_PRIVATE/vector/proof.json" --contention 'describe observed workloads' \
+  --report "$QGB_PRIVATE/comparison.json"
+```
+
+Set `QGB_PRIVATE` to existing private storage outside the checkout. Report
+inputs and comparison output must stay there. The comparison runs no inference.
+It requires matching runtime/source/environment fields, learned token prefixes,
+actions, canonical CPU traces, observations and image hashes. Both proofs must
+retain all 5,928 independent instruction/access checks and 28 exact stock-language
+vectors. Each frame must save exactly 27 physical forwards per retirement.
+Setup, decisions, frame wall/CPU costs and peak process RSS stay separate.
+Eleven focused comparison tests pass in 2.79 s. The tool does not infer isolation
+from matching environment fields or turn short homebrew measurements into game
+FPS. The operator must disclose contention, and a sequential pair does not
+establish run-to-run variance.
+
+
+## Commercial continuation evidence boundary
+
+The frozen compiled source contains 570,088 independently checked retirements
+at T=2,728,476 and frame 32. Its SHA-256 is
+`00910539b3d724aeb68077bb94ff9573af58502a8db7c51da7cc17d336b56f23`.
+It already inherits reference preparation for a normal evolution. Restoring its
+numeric CPU state does not pass the separately saved scalar checker state into
+the model. The retained combined bf16 file is the existing qualified bundle,
+SHA-256 `53724db373232fa278bbd105f4df15d878cb840ce7ac91f7d449bb0132e6acc1`.
+No commercial input was sent to the remote benchmark lease.
+
+The two guided actions complete frames 33/34 with exact CPU/access replay and
+stock learned logits, preserving both state banks and disk continuation. The
+new saved combined runtime has 602,435 records at T=2,868,924; eight further
+records qualify rewind/fresh-loader continuation. Its SHA-256 is
+`b7ec21f54be6a0caccdf9ed37282205237f24dbe0bf7bd467fd65e6b9a16b84b`.
+The actual private compiled PNG is visibly an overworld frame, SHA-256
+`fcbab1c932d6e25d39574299fca930dc7ad96a074609f309fcbd1ab0aaa3a650`.
+The host PPU is disclosed; these integration checks add no independent commercial
+pixel-fidelity qualification or new boot, strategy, completed battle/trade result.
+
+The initial report's cycle-interval field shadows the start clock. Keep that raw
+report (SHA-256 `1b8ffc7384fedfad560689dd65e50479c932347ac913c6eabf3d0cac67f81ba5`)
+and its explicit clock-corrected derivative. Summed saved retirement clocks give
+70,224 T for each frame and exactly reach the saved host clock. The source fix
+adds an independent retirement-clock audit outside the timed path; no measured
+inference cost or executed CPU record is replaced by a reference result.

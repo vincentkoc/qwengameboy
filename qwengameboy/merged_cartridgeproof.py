@@ -77,6 +77,17 @@ def replay_tail(reference, machine, prefix, spans, edges):
     return len(spans)
 
 
+def frame_clocks(machine, records, cycle):
+    """Audit reported elapsed host clocks against every physical retirement."""
+    elapsed = machine.host.cycle - cycle
+    retired = sum(
+        record[core.FIELDS.index(core.CYCLES)] % 256 for record in machine.commits[records:]
+    )
+    if elapsed != retired:
+        raise ValueError("frame clock interval differs from retired CPU clocks")
+    return elapsed
+
+
 def run(bundle, language, manifest, name, source, work, source_preparation, *, turns=2, threads=4):
     if (
         type(turns) is not int
@@ -92,6 +103,7 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         raise ValueError("use an empty private work directory separate from the source checkpoint")
     work.mkdir(parents=True, mode=0o700, exist_ok=True)
     work.chmod(0o700)
+    execution_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     torch.set_num_threads(threads)
     start = time.perf_counter(), time.process_time()
     source_sha = file_hash(source)
@@ -174,7 +186,7 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         decisions.append(decision)
         language_cache = [_pack(vars(layer)) for layer in model.language_cache.layers]
         records, position = len(machine.commits), model.executor.position
-        cycle, frames = machine.host.cycle, machine.host.completed_frames
+        frame_start_cycle, frames = machine.host.cycle, machine.host.completed_frames
         wall, cpu = time.perf_counter(), time.process_time()
         for _ in range(18000):
             offset, cycle = len(machine.input_trace), machine.host.cycle
@@ -191,8 +203,8 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
             "physical_cpu_forwards": model.executor.position - position,
             "frame_sha256": hashlib.sha256(machine.host.last_frame).hexdigest(),
             "completed_frames": machine.host.completed_frames,
-            "t_cycles": machine.host.cycle - cycle,
         }
+        execution["t_cycles"] = frame_clocks(machine, records, frame_start_cycle)
         assert machine.host.completed_frames == frames + 1
         execution["instructions_per_wall_second"] = (
             execution["instructions"] / execution["wall_seconds"]
@@ -260,9 +272,7 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         "source_checkpoint": str(source),
         "source_preparation": source_preparation,
         "initial_condition_lineage": "inherited validated compiled source; no new uninterrupted boot claim",
-        "execution_commit": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True
-        ).strip(),
+        "execution_commit": execution_commit,
         "source_hashes": {
             name: file_hash(Path(__file__).with_name(name))
             for name in (

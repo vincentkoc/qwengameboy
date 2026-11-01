@@ -7,7 +7,7 @@ import pytest
 from qwengameboy import core
 from qwengameboy.core_validate import compare, oracle
 from qwengameboy.machine import Machine
-from qwengameboy.merged_cartridgeproof import exact_tree, replay_tail, run
+from qwengameboy.merged_cartridgeproof import exact_tree, frame_clocks, replay_tail, run
 from qwengameboy.phase_reference import PhaseBus
 from qwengameboy.sparse_weights import emit
 
@@ -31,6 +31,7 @@ def test_new_retirement_replay_starts_from_checked_prefix_and_obeys_explicit_wak
         reference.bus.finish(fields[core.CYCLES])
     assert reference.pc == 4 and reference.cycles > 0
     spans, edges = [], {}
+    start_cycle = machine.host.cycle
     for i in range(5):
         if i == 1:
             start = len(machine.input_trace)
@@ -40,6 +41,9 @@ def test_new_retirement_replay_starts_from_checked_prefix_and_obeys_explicit_wak
         machine.instruction()
         spans.append((start, len(machine.input_trace), cycle))
     assert machine.host.mirror[0xC000] == 14
+    assert frame_clocks(machine, 2, start_cycle) == machine.host.cycle - start_cycle
+    with pytest.raises(ValueError, match="retired CPU clocks"):
+        frame_clocks(machine, 2, start_cycle - 4)
     assert replay_tail(copy.deepcopy(reference), machine, 2, spans, edges) == 5
     with pytest.raises(ValueError, match="every new retirement"):
         replay_tail(copy.deepcopy(reference), machine, 2, spans[:-1], edges)

@@ -3139,8 +3139,48 @@ combined loader must preserve CPU bits, host state and language logits.
 
 Nine focused tests pass in 12.26 s, including actual emitted tail replay from a
 nonzero checked prefix, explicit STOP wake, corrupted results/edge clocks and
-cache-bit changes. Ruff passes. This tests the harness; the actual commercial
-combined-model acceptance is pending. Its source retains the disclosed
+cache-bit changes. Ruff passes. This tests the initial harness; actual commercial
+combined-model acceptance now passes as recorded below. Its source retains the disclosed
 reference-prepared normal-evolution lineage. Existing continuous jobs and
 meaningful commercial exports remain preserved. Timings under their contention
 are functional evidence, not an isolated latency benchmark.
+
+
+## Actual merged pretrained cartridge continuation
+
+Published source `3c349e4` passes two guided RIGHT/1 actions from the frozen,
+validated compiled post-evolution state at 570,088 records, T=2,728,476 and
+frame 32. Frames 33 and 34 execute 16,125 / 16,222 physical retirements and
+600,862 / 604,181 CPU forwards, each spanning 70,224 T. All 32,355 new records
+and accesses, including eight subsequent continuation records, match independent
+replay. All 28 pretrained logit vectors match stock bytes. Language cache bytes,
+all CPU numeric bits/position and host state survive CPU phases, safe disk
+rewind and a fresh combined-file loader.
+
+Setup is 15.568666 s wall / 13.213330 s process CPU, excluding imports and prior
+compilation. Decisions take 41.142854 / 46.556585 s wall; compiled frames take
+414.039565 / 441.291196 s wall and 400.418472 / 426.476235 s process CPU. These
+local CPU-only measurements overlap the three preserved commercial jobs.
+Peak RSS after frames is 4,627,021,824 bytes; final peak 8,787,558,400 bytes also
+includes fresh-loader and independent stock checks. No isolated speedup follows.
+
+The raw runner report accidentally used each final instruction's clock as the
+frame start. Its invalid 8-T interval fields are retained unchanged in that raw
+report. A separate corrected report derives 70,224 T per frame from saved actual
+retirement bytes; their sum exactly matches the saved host clock delta. Its
+SHA-256 is `052dfc867873255538c38a1c69ab0997901b4bedd47add0d737bdca9db0228aa`.
+The runner now keeps the frame start separately and audits it against retirement
+clocks. Both runner/comparison selections pass 20 tests in 14.07 s; Ruff passes.
+Execution itself, measured wall/CPU costs and pixels were not changed or rerun.
+
+The new CPU trace is
+`d1252d02952d026fa6c6c1e74e8605c6cd63dda912601e31c368a1e84185821a`;
+the visible frame is
+`068f2592cdcb2bb053550e8a003413469ee14e65dc551149272ca92a75d7d18a`.
+All runtime hashes match source `3c349e4`. The source keeps its disclosed
+reference-prepared normal-evolution lineage; this is not cold boot or autonomous
+strategy. The host uses DMG LCD timing, legacy DMA/STAT and end-of-M bus sampling.
+There is no new independent commercial pixel-fidelity claim. The meaningful
+compiled PNG, safe continuation and both reports remain private; earlier
+independently pixel-checked exports are preserved. Clean matched merged homebrew
+benchmark evidence is being collected before publishing its comparison.
