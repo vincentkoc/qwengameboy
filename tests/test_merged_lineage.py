@@ -133,3 +133,24 @@ def test_malformed_lineage_rejects_before_combined_machine_mutation(projected, m
     monkeypatch.setattr(model.machine, "restore", forbidden)
     with pytest.raises(ValueError, match="lineage"):
         model.restore(snapshot)
+
+
+def test_combined_snapshot_cannot_silently_discard_unsupported_script_history(
+    projected, monkeypatch
+):
+    model, _, _, _ = projected
+    model([1, 2])
+    snapshot = model.snapshot()
+    position, ids = model.machine.backend.position, model.language_ids.copy()
+    model.machine.controller_lineage = {"format": "unsupported-script-history"}
+    with pytest.raises(ValueError, match="scripted model transitions"):
+        model.snapshot()
+    snapshot["controller_lineage"] = model.machine.controller_lineage
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("unsupported script history reached CPU mutation")
+
+    monkeypatch.setattr(model.machine, "restore", forbidden)
+    with pytest.raises(ValueError, match="scripted model transitions"):
+        model.restore(snapshot)
+    assert model.machine.backend.position == position and model.language_ids == ids

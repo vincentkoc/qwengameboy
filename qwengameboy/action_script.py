@@ -17,7 +17,7 @@ def parse_actions(data):
     return tuple(Action.parse(json.dumps(value)) for value in data)
 
 
-def snapshot_boundary(machine):
+def snapshot_boundary(machine, *, controller_history=None):
     """Read-only controller admission view; no execution or button methods."""
     host, cpu = machine["host"]["state"], machine["cpu"]
     # This read-only view has no execution or button methods. Reuse the real
@@ -31,12 +31,13 @@ def snapshot_boundary(machine):
         ),
         commits=machine["commits"],
         input_trace=machine["inputs"],
+        controller_history=controller_history,
     )
 
 
-def completed_snapshot_actions(machine, saved):
+def completed_snapshot_actions(machine, saved, *, controller_history=None):
     """Inspect metadata only; require a script covering its whole prepared run."""
-    boundary = snapshot_boundary(machine)
+    boundary = snapshot_boundary(machine, controller_history=controller_history)
     script = ActionScript.restore(boundary, saved)
     if not script.done or script.start_frames != 0:
         raise ValueError("comparison requires a completed script beginning at the prepared source")
@@ -150,7 +151,12 @@ class ActionScript:
         ):
             raise ValueError("inconsistent checked action script progress")
         frame = start
-        for action, record in zip(script.actions[:index], saved["completed"], strict=True):
+        history = getattr(machine, "controller_history", None)
+        if history is not None and (not isinstance(history, list) or len(history) > index):
+            raise ValueError("inconsistent certified controller history")
+        for i, (action, record) in enumerate(
+            zip(script.actions[:index], saved["completed"], strict=True)
+        ):
             if (
                 record["version"] != 1
                 or Action.parse(json.dumps(record["action"])) != action
@@ -159,7 +165,11 @@ class ActionScript:
                 or type(record["instructions"]) is not int
                 or record["instructions"] < 1
                 or len(record["binding"]) != 5
-                or record["binding"][0] != machine.backend.model_hash
+                or (
+                    record != history[i]
+                    if history is not None and i < len(history)
+                    else record["binding"][0] != machine.backend.model_hash
+                )
                 or record["binding"][3] != frame + action.frames
                 or record["binding"][4] != action.mask
             ):

@@ -365,6 +365,8 @@ class MergedQwenSM83(nn.Module):
         return model
 
     def snapshot(self):
+        if getattr(self.machine, "controller_lineage", None) is not None:
+            raise ValueError("merged snapshots do not support retained scripted model transitions")
         if self.bundle_hash is None or self.machine is None:
             raise ValueError("save/load the combined model before checkpointing")
         cache = (
@@ -400,6 +402,8 @@ class MergedQwenSM83(nn.Module):
         return result
 
     def restore(self, snapshot):
+        if snapshot.get("controller_lineage") is not None:
+            raise ValueError("merged snapshots do not support retained scripted model transitions")
         if (
             snapshot["format"] != FORMAT
             or snapshot["bundle_hash"] != self.bundle_hash

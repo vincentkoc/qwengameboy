@@ -4436,3 +4436,27 @@ correctly; all seven source hashes match `bb86ee2`. This is preparation for an
 accelerated uninterrupted compiled continuation, with the original process
 preserved. No title or new boot-pixel claim follows from conversion.
 [Exact scope, measurements and artifact hashes](docs/PACKET_STATE.md#verified-private-paired-continuation).
+
+
+## Scripted packet continuation admission
+
+The explicit four-tap-script → zero-execution one-tap intermediate → packet
+adapter now retains completed historical action bindings verbatim. Only the
+current controller and pending action identities change; their deadlines,
+instruction counts and all checked CPU/phase/input prefixes remain anchored.
+Receipt, history and instruction-accounting damage rejects before restore.
+Future safe snapshots and independent frame replay/export retain the ledger.
+Combined-model restore explicitly rejects this unsupported script lineage.
+
+All10 new original-homebrew cases pass across both bus profiles, including
+actual checked CPU futures, every active recurrent bit, pending deadlines,
+fresh disk continuation, immutable/no-forward conversion and17 damage variants
+per profile. Existing compatibility passes75/one skipped in204.23 s, plus
+12 action/frame cases in130.85 s and14 combined-lineage cases in60.12 s.
+Both original and migrated actual full-frame C replay/export cases pass in
+80.32 s with every final pixel equal. Ruff and whitespace checks pass.
+This prepares later commercial battle continuation without rewriting past
+model attribution. No new commercial battle, title or trade claim is added.
+The uninterrupted no-input packet boot continuation is the next actual gate;
+all original long-running workers and checkpoints remain preserved.
+[Contract and reproduction](docs/PACKET_STATE.md#checked-script-migration).

@@ -306,3 +306,49 @@ projected state and private report SHA-256 values are respectively
 This preserves the uninterrupted compiled post-firmware lineage; conversion
 alone establishes no title or new pixel gate and the original boot process
 continues unchanged.
+
+
+## Checked script migration
+
+`controlled_state` projects an original checked four-tap field-token script
+through a zero-execution one-tap intermediate into the canonical one-tap
+packet bank. Projection executes neither CPU and leaves host, reference,
+input and historical trace state unchanged. Completed action records retain
+their original model bindings verbatim. Only the current script and pending
+action receive the destination identity; pending frame deadlines and counted
+instructions remain intact. The explicit controller lineage stores all three
+identities, both projection receipts, the original controller and checked
+CPU/phase prefix hashes. Ordinary cross-model restoration remains forbidden.
+
+Admission checks the original controller against its original boundary and
+requires every later instruction and completed action to match the active
+packet lineage. Invalid receipts, historical bindings, pending deadlines and
+instruction accounting reject before machine restore. Fresh safe snapshots
+retain this contract. Appending later actions is supported. Combined-model
+restoration currently rejects this script ledger explicitly; it cannot omit
+or silently reattribute the history.
+
+Ten new original-homebrew cases cover both bus profiles, actual future CPU/
+access/reference comparisons, full recurrent bits, pending and completed
+controllers, fresh disk continuation, immutable conversion inputs, no CPU
+execution during projection and17 damaged-ledger variants per profile.
+Scoped runtimes are44.03,47.87 and37.78 s. Existing action/frame cases pass
+12/12 in130.85 s, combined-lineage cases14/14 in60.12 s, and boot/protocol/
+frame compatibility cases75 passed/one skipped in204.23 s. Two further actual
+full-frame C replay/export cases pass in80.32 s: original and migrated script.
+Every final pixel agrees; the exported receipt binds the mixed historical
+model lineage to the checked state and independent comparison. These are
+original-homebrew tests, without a new commercial battle or title claim.
+
+```sh
+python -m qwengameboy.controlled_state \
+  --source-weights checkpoints/dmg-1m-phased-ram.safetensors \
+  --source-state "$PRIVATE/immutable-script-source.safetensors" \
+  --packet-weights checkpoints/dmg-1m-phase-packet-one-tap.safetensors \
+  --output-state "$PRIVATE/script-packet-initial.safetensors" \
+  --private-report "$PRIVATE/script-packet-projection.json"
+```
+
+Choose fresh private outputs. The CLI verifies the existing packet bank
+against the derived coefficients and checks immutable input and implementation
+hashes. Conversion alone does not qualify future commercial execution.

@@ -204,7 +204,12 @@ def test_transition_arguments_reject_before_replaying_a_reference():
         compare_frame(b"", {}, {}, None, transitions=((0xC000, 1, 1),))
 
 
-def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(tmp_path):
+@pytest.mark.parametrize(
+    "project_script", [False, True], ids=["original-model", "checked-packet-transition"]
+)
+def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(
+    tmp_path, project_script
+):
     data = bytearray(original_cartridge())
     # Poll JOYP through guest writes: the pinned C oracle refreshes its
     # selected keys on writes, not reads, so a static selection cannot check
@@ -245,6 +250,21 @@ def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(tmp_p
     first = validate(m, data, 40000, reference=ref, idle_cache=True, controller=script)
     assert first["stop_reason"] == "action_script_complete" and m.host.completed_frames == 2
     prefix = tuple(m.commits)
+    history = None
+    runner = {"idle_cache": True}
+    if project_script:
+        from qwengameboy.bootstate import restore_validated, save_validated
+        from qwengameboy.controlled_state import project_document
+        from qwengameboy.native_runtime import native_machine, native_tape
+
+        save_validated(m, ref, data, path, script)
+        packet, projected = project_document(emit(c), checkpoint.load_snapshot(path))
+        history = projected["controller_lineage"]["source_controller"]["completed"]
+        checkpoint.save_snapshot(projected, path)
+        m = native_machine(checkpoint.descriptor(packet), packet, data)
+        ref, saved_script = restore_validated(m, data, path, include_controller=True)
+        script = ActionScript.restore(m, saved_script)
+        runner = {"forward_tape": native_tape(m, atomic=True)}
     script = script.append_actions(actions[1:])
     result = validate(
         m,
@@ -252,14 +272,19 @@ def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(tmp_p
         40000,
         reference=ref,
         save_path=path,
-        idle_cache=True,
         controller=script,
+        **runner,
     )
     assert result["stop_reason"] == "action_script_complete" and script.done
     assert tuple(m.commits[: len(prefix)]) == prefix
     assert m.host.mirror[0xC001] == ref.bus.ram[0xC001] == 42
     checked = checkpoint.load_snapshot(path)
-    assert completed_snapshot_actions(checked["machine"], checked["controller"]) == script.actions
+    assert (
+        completed_snapshot_actions(
+            checked["machine"], checked["controller"], controller_history=history
+        )
+        == script.actions
+    )
     play = ReferencePlay.replay(data, source["recipe"])
     try:
         before = play.summary()
@@ -305,6 +330,8 @@ def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(tmp_p
     document = export_frame(*args, commit="script-test", require_nonuniform=True)
     assert image.read_bytes() == png(m.host.last_frame)
     assert document["proof_status"]["input_replay"]["actions"] == actions
+    if project_script:
+        assert document["controller_lineage"] == checked["controller_lineage"]
     expected_image = image.read_bytes()
     comparison["input_replay"]["actions"][0]["buttons"] = []
     comparison_path.write_text(json.dumps(comparison))

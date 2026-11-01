@@ -45,9 +45,24 @@ def prepare_frame(
     source, checked = (checkpoint.load_snapshot(p) for p in (source_path, checked_path))
     report, comparison = (json.loads(p.read_text()) for p in (report_path, comparison_path))
     host = checked["machine"]["host"]["state"]
+    from .controlled_state import checked_lineage as checked_controller_lineage
+
+    lineage = checked_controller_lineage(checked)
+    if lineage is not None and any(
+        json.dumps(value.get("controller_lineage"), sort_keys=True)
+        != json.dumps(lineage, sort_keys=True)
+        for value in (report, comparison)
+    ):
+        raise ValueError("compiled-frame scripted model lineage provenance mismatch")
     script_replay = None
     if "controller" in checked:
-        actions = completed_snapshot_actions(checked["machine"], checked["controller"])
+        actions = completed_snapshot_actions(
+            checked["machine"],
+            checked["controller"],
+            controller_history=lineage["source_controller"]["completed"]
+            if lineage is not None
+            else None,
+        )
         script_replay = {
             "mode": "completed_action_script",
             "actions": [{"buttons": list(a.buttons), "frames": a.frames} for a in actions],
@@ -223,6 +238,8 @@ def prepare_frame(
             else []
         ),
     }
+    if lineage is not None:
+        document["controller_lineage"] = lineage
     return document, encoded
 
 

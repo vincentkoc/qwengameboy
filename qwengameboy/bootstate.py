@@ -46,6 +46,10 @@ def save_validated(machine, reference, data, path, controller=None):
         document["coefficient_lineage"] = copy.deepcopy(machine.coefficient_lineage)
     if getattr(machine, "protocol_lineage", None) is not None:
         document["protocol_lineage"] = copy.deepcopy(machine.protocol_lineage)
+    if getattr(machine, "controller_lineage", None) is not None:
+        if controller is None:
+            raise ValueError("script model lineage requires its retained checked controller")
+        document["controller_lineage"] = copy.deepcopy(machine.controller_lineage)
     if controller is not None:
         if controller.machine is not machine:
             raise ValueError("controller belongs to a different machine")
@@ -77,12 +81,17 @@ def check_document(document, data):
 def restore_validated(machine, data, path, *, include_controller=False):
     document = checkpoint.load_snapshot(private_path(path))
     check_document(document, data)
+    if document["machine"]["cpu"]["model_hash"] != machine.backend.model_hash:
+        raise ValueError("incompatible checked snapshot model identity")
     from .current_sample_boot import checked_lineage
 
     lineage = checked_lineage(document)
     from .packet_state_boot import checked_protocol_lineage
 
     protocol_lineage = checked_protocol_lineage(document)
+    from .controlled_state import checked_lineage as checked_controller_lineage
+
+    controller_lineage = checked_controller_lineage(document)
     if "controller" in document and not include_controller:
         raise ValueError("snapshot contains an action script; use --continue-actions")
     bus = PhaseBus(
@@ -94,4 +103,10 @@ def restore_validated(machine, data, path, *, include_controller=False):
     machine.restore(document["machine"])
     machine.coefficient_lineage = lineage
     machine.protocol_lineage = protocol_lineage
+    machine.controller_lineage = controller_lineage
+    machine.controller_history = (
+        copy.deepcopy(controller_lineage["source_controller"]["completed"])
+        if controller_lineage is not None
+        else None
+    )
     return (reference, document.get("controller")) if include_controller else reference

@@ -257,6 +257,8 @@ def validate(
         report["coefficient_lineage"] = machine.coefficient_lineage
     if getattr(machine, "protocol_lineage", None) is not None:
         report["protocol_lineage"] = machine.protocol_lineage
+    if getattr(machine, "controller_lineage", None) is not None:
+        report["controller_lineage"] = machine.controller_lineage
     if forward_tape is not None:
         report["session_forward_tape"] = {
             name: getattr(forward_tape, name)
@@ -502,6 +504,7 @@ def main():
                 "tensor_kernel.c",
                 "frame_capture.py",
                 "action_script.py",
+                "controlled_state.py",
                 "player.py",
             )
         },

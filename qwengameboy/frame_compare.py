@@ -71,10 +71,19 @@ def compare_frame(
     if visible_vblanks and (completed_script or "controller" in checked):
         raise ValueError("visible VBlank comparison requires released buttons, not a script")
     actions = None
+    from .controlled_state import checked_lineage as checked_controller_lineage
+
+    lineage = checked_controller_lineage(checked)
     if "controller" in checked:
         if not completed_script:
             raise ValueError("scripted snapshots require explicit --completed-script comparison")
-        actions = completed_snapshot_actions(checked["machine"], checked["controller"])
+        actions = completed_snapshot_actions(
+            checked["machine"],
+            checked["controller"],
+            controller_history=lineage["source_controller"]["completed"]
+            if lineage is not None
+            else None,
+        )
     elif completed_script:
         raise ValueError("completed-script comparison requires a checked action script")
     elif checked.get("machine") and (
@@ -222,6 +231,8 @@ def compare_frame(
     }
     if capture:
         result["captured_frames"] = capture.result()
+    if lineage is not None:
+        result["controller_lineage"] = lineage
     return result
 
 
