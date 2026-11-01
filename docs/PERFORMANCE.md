@@ -2382,3 +2382,52 @@ all 5,291 CPU coefficient tensors remain byte-equal, totaling 446,026,320 bytes.
 The exact CPU's payload/state is not quantized. See
 [MERGED_MODEL.md](MERGED_MODEL.md) for retained hashes and limits. The passing
 two-decision fixture does not establish broad quantized gameplay quality.
+
+
+## Isolated one-tap full-memory comparison
+
+The guarded one-tap coefficient transformation runs the same five original
+1 MiB MBC3/DMG programs through the same native tensor kernel. Two reversed-order
+pairs check 39,532 CPU retirements/access schedules and four full frames outside
+measured execution. No numeric instruction replay or language bank is enabled.
+The four/one-tap variants retain identical canonical CPU/phase/input/host and
+position results, newest history samples and all recurrent/generated-buffer bits.
+Removed history prefixes are explicitly outside the target representation.
+
+| Program | Records/run | Four-tap mean CPU s | One-tap mean CPU s |
+| --- | ---: | ---: | ---: |
+| boundary17 | 17 | 0.564875010 | 0.456026415 |
+| store5 | 5 | 0.147877760 | 0.121427790 |
+| branch512 | 512 | 12.052929697 | 10.553052782 |
+| halt512 | 512 | 10.105981772 | 8.925747722 |
+| striped-frame | 8,837 | 243.303495967 | 202.195000448 |
+
+Full-frame mean process CPU falls 243.303495967→202.195000448 s
+(**16.895974%**); wall falls 243.324446385→202.212779589 s
+(**16.895823%**). Physical forwards stay at 352,182 per frame in both variants.
+All 23,040 pixels in every frame match independent pinned C and the original
+coordinate formula; raw-frame SHA-256 is
+`314045a8a5d6ea1661e9f7b261576167a39f973a5a32a4bf9edc3bde224ae5c9`.
+
+| Trial | Width | Frame wall s | Frame CPU s | ROM/seed setup wall s |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 4 | 243.195855066 | 243.174320252 | 2.157420874 |
+| 1 | 1 | 201.977322850 | 201.959160813 | 2.109075000 |
+| 2 | 1 | 202.448236329 | 202.430840083 | 2.106958020 |
+| 2 | 4 | 243.453037704 | 243.432671682 | 2.207087208 |
+
+Separate setup: coefficient load 1.547521888 s, transformation 0.025829758 s,
+native compile/load 0.887473424 s wall. Initial coefficient compilation/emission
+are separate retained preparation: token 10.698912485/31.012848229 s wall.
+The matched benchmark uses a cached checkpoint; no compiler runs inside timing.
+
+The task-owned isolated CPU lease has 8 logical CPUs, 16 GiB, AVX512 and no GPU.
+Runtime: Linux x86-64, Python 3.13.15, NumPy 2.5.4, Torch 2.15.0+cpu. No other
+test or inference job runs on that lease; occasional read-only monitoring and
+Linux system activity remain. The process high-water mark is 2,924,216 KiB
+with both variants retained, not a per-variant memory comparison. This is two
+pairs on one machine, with no broad variance, merged-model, cartridge-FPS or
+compounded-speedup claim. Actual pretrained merged qualification is separate.
+
+Raw comparison SHA-256: `cacf89d4104b540c0d9a0690b4304f1236f4423b8018d82a5976c463f5fe29a1`.
+Reproduce with the opt-in command in [CURRENT_SAMPLE.md](CURRENT_SAMPLE.md).

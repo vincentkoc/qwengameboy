@@ -3956,3 +3956,35 @@ bits match the four-tap execution. Ruff and diff checks pass. This API does not
 migrate machines, action controllers, learned caches or historical attribution;
 no active commercial job uses it. Full-memory and actual learned-model gates
 remain prerequisites for operational adoption.
+
+## Isolated one-tap full-memory result
+
+Twenty actual-weight runs pass 39,532 independent CPU/access checks and four
+complete original homebrew frames, all 23,040 pixels each against pinned C
+and a coordinate formula. Same five programs, two reversed-order pairs, no
+instruction replay, setup separate. Mean full-frame process CPU falls
+243.303495967→202.195000448 s (16.895974%); wall
+243.324446385→202.212779589 s (16.895823%). Physical forwards remain 352,182
+per frame. All canonical traces, inputs, host, positions and shared newest-
+history/recurrent/generated-buffer bits agree. The admitted numeric model
+identities also match the privately retained original/transformed local banks.
+
+This is a dedicated task-owned 8-vCPU/16-GiB AVX512 CPU lease, not game FPS or
+a merged-model result. Actual pretrained four/one-tap proofs now run sequentially
+on the same lease. [All means, frame runs and setup](docs/PERFORMANCE.md#isolated-one-tap-full-memory-comparison).
+
+A separate local diagnostic projects the frozen compiled Red frame514 CPU
+state at 8,443,670 records, then checks 256 actual new records per variant
+against independent scalar CPU/access timing. Canonical traces/inputs/host/
+positions and projected numeric bits agree through T=37,258,572. The immutable
+source and all live jobs remain unchanged. Source host schema20 is admitted
+under current schema21 in both diagnostic continuations; no historical pixel
+correction or new frame claim is made. The private raw receipt is retained;
+adjacent metadata explicitly distinguishes original and admitted host schemas.
+
+The prior paired budget completes at T=11,140,728 with 1,880,798/1,855,459
+checked peer records, 24 cable edges and 8/58 ordinary actions completed.
+The same controller resumes for another bounded budget with its existing
+four-tap weights; checkpoint cadence becomes 262,144 records. This remains
+a cable/controller prefix, not a compiled trade. Boot and menu-turn runs
+continue on their original coefficients.

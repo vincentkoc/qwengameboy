@@ -31,20 +31,23 @@ Sparse NumPy execution agrees after every prompt/generated token: recurrent
 matrices and the newest history sample have identical bits. Native execution
 also agrees for original, compacted and freshly loaded compacted weights.
 
-This is the bounded instruction/memory spike, not full-memory qualification or
-a latency result. Native scheduling now settles each width-one history immediately while
+The initial result above is the bounded stock-HF instruction/memory spike.
+Native scheduling now settles each width-one history immediately while
 retaining its exact numeric write/journal. Other widths retain their existing
 arithmetic. This is tensor-shape dispatch, with no guest-opcode decoding.
 Cross-width snapshots have different model hashes and must reject. There is no
 automatic default change or commercial-state migration;
-active boot, battle and cable controllers retain their current weights. Full-memory frame and actual pretrained merged-runtime qualification remain
-required before any production adoption.
-
+active boot, battle and cable controllers retain their current weights.
+Actual pretrained merged-runtime qualification remains required before
+operational adoption.
 
 Both bus profiles pass all 1,002 valid base/CB first retirements and 22 illegal
 opcode traps. Control/IRQ/HALT/STOP, pending-phase disk/fresh-weight restoration,
 actual stock HF vector execution, signed-zero state and literal numeric replay
-also pass. This does not yet establish full-memory or merged frame performance.
+also pass. A separate full-memory comparison now passes all four frames and
+39,532 CPU/access records with 16.895974% lower mean frame process CPU; see
+[exact measurements and limits](PERFORMANCE.md#isolated-one-tap-full-memory-comparison).
+Actual pretrained merged-frame performance remains pending.
 
 The matched comparison is reproducible with the original full-memory bank:
 
@@ -81,5 +84,7 @@ the projection. Ordinary cross-width restoration remains incompatible.
 This is a CPU-state API, not an automatic machine or controller migration.
 Past trace attribution must remain with its source coefficients. Existing
 controller model bindings must never be rewritten to disguise that lineage.
-No active commercial state has been migrated; full-memory and actual pretrained
-qualification still precede operational adoption.
+A separate frozen compiled Red-state diagnostic also checks 256 new records
+per variant against independent CPU/access timing, retaining all shared numeric
+bits. It makes no new frame claim. No live commercial state has been migrated;
+actual pretrained qualification still precedes operational adoption.
