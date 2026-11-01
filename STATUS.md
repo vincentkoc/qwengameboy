@@ -2368,3 +2368,23 @@ is retained and checked against the maintained kernel. Uninterrupted boot,
 full-turn battle and the original paired controller continue without restart.
 The continuous evolution final frame is checked; 15 intermediate captures still
 differ from the C renderer, so full-animation and verified-clip gates stay open.
+
+## Independently checked palette-priority oracle limit
+
+An original alternating-BG/behind-object cartridge isolates palette collisions
+without commercial assets. Four actual emitted cases cover end/start bus
+profiles and distinct/collapsed BG palettes. Every scalar CPU/access record,
+all 23,040 SameBoy/formula pixels and the guest marker agree. End/start execute
+17,957 / 17,956 records over 73,472 / 73,468 T, each including a complete new
+70,224-T display interval. All four pass in 56.94 s; FRAME_PROOF.md records
+separate setup/execution costs, hashes and physical/reused forwarding.
+
+The unchanged older Peanut renderer has exactly 32 extra object pixels only
+when raw BG IDs 0 and 1 map to the same shade. Its mapped-shade priority check
+loses a distinction retained by SameBoy, the formula and the host PPU. This is
+an independently reproduced oracle limitation. Read-only commercial boundary
+memory diagnostics also reproduce the emitted images at captures 16 and 24
+under proper color-ID priority. That is diagnostic evidence, not a substitute
+for independently replaying dynamic video timing: capture 23 also has a
+separate ten-pixel line discrepancy. All original commercial failures remain
+recorded, and full-animation/verified-clip qualification remains open.

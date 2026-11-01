@@ -486,6 +486,37 @@ The tests take 21.97 s together under concurrent local work. Each complete
 LY=0 interval is 70,224 T; initial declaration/enable times are not equated
 with SameBoy's startup cycle boundaries. No gameplay FPS is inferred.
 
+## Palette collisions and an older renderer limit
+
+`tests/test_palette_priority.py` supplies an original 32 KiB cartridge with
+alternating raw BG color IDs 1/0 and an opaque color-2 object behind BG.
+Its guest writes every tile, OAM entry, palette and marker. With distinct
+palette shades, both C renderers agree. With BGP=0, both BG IDs map to white,
+but ID 1 still hides the object. This follows the
+[documented color-index priority rule](https://raw.githubusercontent.com/gbdev/pandocs/master/src/OAM.md).
+
+Both actual emitted bus profiles compare every CPU/access retirement against
+the scalar reference and every full-frame pixel against pinned SameBoy and
+the coordinate formula. The older unmodified Peanut renderer disagrees at
+exactly 32 pixels in the collapsed-palette case: it tests mapped BG shade
+against `bg_palette[0]`, losing the distinction between raw IDs 0 and 1.
+The distinct-shade control has zero differences. No production rule is
+changed to reproduce this oracle error; its existing commercial comparisons
+retain their original results.
+
+| Bus / BGP | Checked records / T | Setup / execution s | Physical / reused forwards |
+|---|---|---|---|
+| end / E4 | 17,957 / 73,472 | 5.628914 / 6.040282 | 17,015 / 649,350 |
+| end / 00 | 17,957 / 73,472 | 5.156418 / 6.575518 | 17,015 / 649,350 |
+| start / E4 | 17,956 / 73,468 | 5.040844 / 6.884334 | 17,015 / 649,313 |
+| start / 00 | 17,956 / 73,468 | 5.660783 / 6.741129 | 17,015 / 649,313 |
+
+Each generated LCD-enable-to-LY=0 interval is exactly 70,224 T. Frame SHA-256
+is `ffba6fe30510e15c7ec68e3a663a361ae09b6bea13b26e558be782c4abf30648`
+for E4 and `1c84b6d12564a32ed4e68aca35263032ed2094dac0127f110c6a36d19e1c4fa6`
+for 00 in both profiles. Four cases pass in 56.94 s. These are stable full-frame
+homebrew proofs, separate from commercial animation timing or a complete FIFO.
+
 End-of-M CPU / phase hashes:
 `30c8f0098eaf929dd56b61f45dfe5ace191982558c82c6b60667814c0a49dc12` /
 `042ebbbb3e0b52826df6b12ee67e02bf60c4efdb553b29768b33447934080bba`.
