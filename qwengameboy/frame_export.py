@@ -12,6 +12,7 @@ from .action_script import completed_snapshot_actions
 from .bootstate import FORMAT, private_path
 from .frame_timing import power_epoch_frames
 from .reference_play import png, write_private
+from .trace_hash import cpu_trace, phase_trace
 
 
 def digest(path):
@@ -61,12 +62,8 @@ def prepare_frame(
             raise ValueError("compiled-frame action-script provenance mismatch")
     frame = bytes(host["last_frame"])
     frame_hash = hashlib.sha256(frame).hexdigest()
-    trace = hashlib.sha256()
-    for record in checked["machine"]["commits"]:
-        trace.update(b"".join(t.to_bytes(2, "little") for t in record))
-    phases = hashlib.sha256()
-    for cycle, token in checked["machine"]["phase_tokens"]:
-        phases.update(cycle.to_bytes(8, "little") + token.to_bytes(2, "little"))
+    trace, _ = cpu_trace(checked["machine"]["commits"])
+    phases = phase_trace(checked["machine"]["phase_tokens"])
     intervals = host["completed_frames"] - 1
     power_alignment = None
     if comparison.get("input_replay", {}).get("mode") == "released_buttons_visible_vblanks":
@@ -111,8 +108,8 @@ def prepare_frame(
         or checked["checked_commits"] != len(checked["machine"]["commits"])
         or report["instructions"] != checked["checked_commits"]
         or comparison["checked_instructions"] != checked["checked_commits"]
-        or report["trace_sha256"] != trace.hexdigest()
-        or report["phase_trace_sha256"] != phases.hexdigest()
+        or report["trace_sha256"] != trace
+        or report["phase_trace_sha256"] != phases
         or report["memoized_instructions"] != checked["machine"]["memoized_instructions"]
         or report["memoized_forward_tokens"] != checked["machine"]["memoized_forwards"]
         or report["actual_forward_tokens"]

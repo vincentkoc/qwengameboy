@@ -3853,3 +3853,29 @@ independent C replay plus provenance-bound PNG export. Five targeted CLI/size/
 binding guards pass in 1.78 s. The prior ten-case frame/action/private-boot
 regression selection passes in 94.02 s. Runtime reports now bind controller
 and action-runner source hashes. Ruff and diff checks pass.
+
+## Faster proof export and active menu-input continuation
+
+Frame export reuses bounded exact CPU/phase hash functions instead of scalar
+iteration. Two reversed-order complete export pairs on the immutable battle
+endpoint produce identical PNG bytes and provenance (apart from timestamp).
+Mean wall time falls 50.295299→26.153763 s (48.00%); process CPU falls
+48.923793→25.112712 s (48.67%). Both snapshot reads and all checks are included;
+imports, equality comparison and GC are excluded. This is a contended local
+export measurement, with no inference/frame-throughput claim. Seventeen trace/
+history cases pass in 2.83 s; four independent frame/export/tamper cases pass
+in 81.33 s. [Raw pairs](docs/PERFORMANCE.md#provenance-bound-frame-export).
+
+The compiled next-menu plan appends to the completed controller at the same
+5,933,954-record source. Its first 4,096 records all pass scalar/access checks;
+5,938,050 cumulative records, T=32,551,668. Native instrumentation measures
+165,797 physical forwards: 147.556912 s inside a 150.063553 s checked execution,
+with 36.255825 s setup and 33.039468 s final save. Native overlapping stages
+include 45.340526 s sparse projections, 33.110720 s convolution, 21.027290 s
+normalization and 9.253047 s gated-delta arithmetic. Profiling adds overhead;
+these contended diagnostic values are not steady-state game throughput.
+The unchanged pending press/deadline resumes without profiling for a larger
+budget. The completed peripheral-20 source is admitted under schema 21 at this
+explicit continuation boundary; CPU coefficients/recurrent state are retained.
+Final menu-choice-to-turn pixels/markers remain pending, as do compiled title
+and authentic trade. Original boot and paired-cable jobs keep advancing.

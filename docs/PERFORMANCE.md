@@ -1,5 +1,35 @@
 # Emitted-tensor runtime acceleration
 
+## Provenance-bound frame export
+
+Prepared-frame export now uses the existing bounded, byte-exact trace hash
+functions, including direct packed-history blocks. It still checks the full
+CPU/phase prefix, every existing provenance field and independent comparison;
+it does not execute or replace CPU operations.
+
+Two reversed-order pairs run complete validation/encoding against the same
+immutable 5,933,954-record battle endpoint. The prior exporter is pinned at
+`2b00bf7a91130d722aedb88c2f4bf6fa6e8d1064`. Each call includes both snapshot
+reads and every proof check. Framework/source preparation, equality comparison
+and GC are outside timing; no output files are rewritten. Every PNG byte and
+every returned provenance field agree, excluding only the creation timestamp.
+Input and candidate-source hashes remain unchanged throughout.
+
+| Pair / order | Trace hashing | Complete prepare wall s | Process CPU s |
+|---|---|---:|---:|
+| 1 / first | scalar | 49.260720 | 48.335915 |
+| 1 / second | batched | 26.392773 | 25.563254 |
+| 2 / first | batched | 25.914754 | 24.662170 |
+| 2 / second | scalar | 51.329879 | 49.511671 |
+
+Mean wall time falls 50.295299→26.153763 s (48.00%); process CPU falls
+48.923793→25.112712 s (48.67%). These are contended local Darwin arm64 setup/
+export costs, Python 3.13.18, with existing commercial continuations and tests
+active. Two pairs establish neither isolated variance nor inference/game FPS.
+The private comparison report retains source/state hashes and all raw values.
+Trace/history cases: 17 pass in 2.83 s. Frame/C replay/export/tamper cases:
+4 pass in 81.33 s. Ruff and diff checks pass.
+
 ## Retained-event loader batches
 
 The snapshot reader now converts validated numeric event headers through
