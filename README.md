@@ -2,10 +2,12 @@
 
 A direct SM83 circuit compiled into Qwen3.5-compatible neural weights.
 
-**Working compiled SM83 core and staged host peripherals; no Pokémon demo yet.** The
-standalone emitted model free-runs original homebrew and recurrent memory operations,
-checked against an independent scalar oracle. Stock Hugging Face checkpoint
-save/load reproduces the same generated trace. No emulator runs inside RISC-V.
+**Verified compiled SM83 and merged pretrained-Qwen proofs; menu-selected Pokémon
+turns, uninterrupted title and serial trade gates remain pending.** The standalone emitted model
+free-runs original homebrew and recurrent memory operations, checked against an
+independent scalar oracle. Stock Hugging Face checkpoint save/load reproduces
+the same generated trace. No emulator runs inside RISC-V. Private bounded
+commercial frames and learned actions are checked; ROMs and assets are excluded.
 
 ```sh
 uv sync --frozen --python 3.13

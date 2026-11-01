@@ -1,5 +1,23 @@
 # Status
 
+## Current priority and remaining gates
+
+Merged pretrained integration is verified: frozen Qwen3.5-0.8B text layers,
+selective int8 learned MLP weights and exact emitted full-memory CPU buffers run
+inside one loadable routed model. Real learned actions, returned observations,
+checked commercial opening frames and fresh continuation pass; language logits
+are lossy under int8 while the CPU remains exact. This uses an explicit custom
+runtime and disclosed host PPU. Prepared prefixes remain attributed explicitly.
+[Integration boundary and evidence](docs/MERGED_MODEL.md).
+
+The active gates are a continuous menu-selected battle turn, uninterrupted
+compiled post-firmware entry to title, and the full two-instance serial trade.
+They remain pending; ROM inputs are verified and available. Existing jobs and
+latest checked prefixes are preserved. Faster packet execution and lossless
+history storage support those continuations; storage measurements establish no
+new inference speedup or game FPS. The chronological evidence below and private
+progress receipt retain exact checkpoints, measurements and limitations.
+
 ## Current implementation
 
 The standalone SM83 CPU executes actual emitted Qwen3.5-compatible weights.
@@ -4628,3 +4646,22 @@ common instruction boundary. Next: actual packet differential continuation and
 fresh-loader checks from this later source, then onward compiled cable execution.
 The independent battle and uninterrupted boot continue at frame750/T=52,670,632
 and frame1170/T=84,214,184 respectively; their final gates remain pending.
+
+## Latest paired packet continuation
+
+The later cable prefix passes actual token/packet physical qualification under
+`46770fc`:4,096 combined peer records per variant plus eight fresh-loader
+records, with CPU/access/input/phase/scheduler/cable/controller, complete host/
+reference state and every active recurrent bit exact at three shared gates.
+All37 source hashes match the execution checkpoint. Both peer recurrent hashes
+change during the interval. Actual forwards total170,474→43,498; no numeric
+replay is used, and this is not an isolated speedup/FPS measurement.
+
+Final checked counts[2,538,420,2,512,661] share T=15,759,984; cable edges remain24
+and controller index11/deadline16,014,060. No new byte, pixel or completed trade
+is claimed. Onward compiled execution is running from the actual saved later
+packet source, with all58 actions, HALT-TIMA coalescing, exact atomic replay and
+packed histories/events. The original serial worker remains active. The README
+and status overview now distinguish verified merged/bounded cartridge results
+from pending continuous battle/title/trade gates.
+[Exact costs, source/snapshot hashes and limits](docs/PACKET_STATE.md#latest-completed-cable-prefix).

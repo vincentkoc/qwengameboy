@@ -430,3 +430,37 @@ before setup and qualification. It rejects changed implementation bytes or
 cartridge-manifest bytes before writing the final proof receipt. The dependency
 manifest includes exact packed event storage. Existing proof bodies and their
 historical attribution remain unchanged.
+
+## Latest completed cable prefix
+
+A later completed parallel field-token run retains[2,536,368,2,510,609] checked
+records/T=15,738,704/controller11 of58. All18 original execution-source hashes
+match its declared`0fce040` checkpoint. An immutable source is migrated without
+CPU/reference execution under`84f3e7a`, retaining deadline16,014,060, all actions
+and history; both peers are already at genuine instruction boundaries. Existing
+one-tap coefficients match the derived target coefficient for coefficient.
+
+Actual paired token/packet qualification under`46770fc` then checks4,096 new
+combined peer records per variant, plus eight records per variant after fresh
+safe loading. Every CPU/access/input/phase/scheduler/cable/controller result,
+complete host/reference state and all active recurrent bits agree at three
+shared checked gates. Recurrent hashes change across the tested interval; this
+is a continuation of the later game state. Numeric replay is disabled. All37
+runtime hashes match the published execution checkpoint, captured before work.
+
+Token forwards are[85,237,85,237] versus[21,749,21,749] for packets. These counts
+establish neither isolated speedup nor game FPS. Source restore/preparation,
+projection/target setup and the combined two-stream functional check take
+7.846694,149.472702 and198.880916 wall seconds respectively; independent checks
+are included. Whole-process peak RSS is10,574,053,376 bytes. Final checked
+counts[2,538,420,2,512,661] share T=15,759,984. Cable edges stay24 and controller
+index11; there is no new byte, commercial pixel or completed trade claim.
+
+Private proof report SHA-256:
+`1668a168beb365152902539a6e8d195001348aa2f36fecf4f6fe45bc4cb58859`.
+The actual saved packet source precedes its fresh tail at[2,538,416,2,512,657],
+with SHA-256 `ce3b2ab895266f8bf25ec8dc1ac0e08e1cdac02c14bb81899e97ba1cfdfe89b2`.
+Onward checked execution resumes that saved source, preserving all58 actions,
+with HALT-TIMA coalescing, exact atomic replay and lossless CPU/phase/event
+storage. It does not roll back to the older qualified prefix. Other original
+workers remain preserved; complete trade validation remains pending.
