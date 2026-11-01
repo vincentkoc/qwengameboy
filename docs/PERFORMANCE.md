@@ -1620,3 +1620,93 @@ DMA/object full frames pass in 94.13 s, with every CPU/access/pixel hash and cou
 unchanged. Two independent reload-window cases retain exact results in 14.45 s
 (one pass / the existing tightly guarded TIMA-IF oracle discrepancy).
 The maintained source differs from the screened C only by an explanatory comment.
+
+
+### Busy-prefix cycle-replay screen
+
+The existing physically proved forward tape was also measured on the same
+307,557-record source with the qualified RMS kernel, 16 warmup records and
+512 measured records per run. Both arms use identical coefficients and native
+arithmetic; the tape adds no closures or reused forwards in this segment.
+All complete numeric/token/position/host/reference/history comparisons pass,
+and every CPU/access record remains checked.
+
+| Order / tape | Setup / warmup s | Steady wall / CPU s |
+|---|---|---|
+| 0 / False | 22.928597 / 0.660825 | 16.775125 / 16.372755 |
+| 0 / True | 12.315378 / 0.637464 | 20.383007 / 19.358924 |
+| 1 / True | 18.689846 / 0.638210 | 18.623992 / 18.029964 |
+| 1 / False | 15.695155 / 0.449960 | 17.470489 / 16.818739 |
+
+Every run executes 20,175 physical forwards and ends at T=1,992,396.
+Closure attempts, closed periods and reused forwards are zero in all four.
+Both steady CPU pairs regress, so this is rejected for the busy boot prefix.
+This does not negate the separately qualified HALT/idle use case.
+
+
+### Complete normalized-vector reuse within a forward
+
+Identical immutable normalization coefficients now share a binding-local
+pointer only when all their bits agree. Within a physical forward, an unchanged
+proved residual can reuse the existing normalized vector when the preceding
+normalization filled the entire output and its coefficient pointer agrees.
+Partial output support, changed coefficients or changed residual bits retain
+normal computation. The cache expires with the forward's arena; no recurrent
+state, checkpoint or guest CPU rule is added. This avoids the per-column checks
+of the earlier rejected normalization-reuse screen.
+
+Four alternating runs start at the same frozen 307,557-record full-memory boot
+source. Every full numeric bit, next token, position, host/reference state and
+complete CPU/phase/input history agrees after warmup and measurement. Every
+instruction and bus access is checked; there is no replay. Each run measures
+512 records / 20,175 physical forwards after 16 warmup records, ending at
+T=1,992,396. Conditions include concurrent project jobs.
+
+| Order / reuse | Setup / warmup s | Steady wall / CPU s |
+|---|---|---|
+| 0 / False | 19.565264 / 0.499065 | 15.154626 / 14.970733 |
+| 0 / True | 12.889521 / 0.452297 | 14.594143 / 14.452266 |
+| 1 / True | 15.191366 / 0.466345 | 14.566794 / 14.383580 |
+| 1 / False | 13.294450 / 0.459235 | 15.094322 / 14.880875 |
+
+The same original full-memory boundary/store programs also retain every numeric
+bit, next token, position, trace and independent count/cycle in all eight runs.
+Compile/emission: 7.718583 / 21.963334 s.
+
+| Backend | Executor construction wall / CPU s |
+|---|---|
+| original | 2.475996 / 1.690974 |
+| reused | 2.431794 / 1.637714 |
+
+| Order / backend / program | Reset/ROM / seed s | Steady wall / CPU s |
+|---|---|---|
+| 0 / original / boundary17 | 0.704132 / 0.025519 | 0.425809 / 0.412935 |
+| 0 / original / store5 | 0.686222 / 0.024932 | 0.122688 / 0.119349 |
+| 0 / reused / boundary17 | 1.034116 / 0.025057 | 0.417772 / 0.404577 |
+| 0 / reused / store5 | 0.699234 / 0.024642 | 0.117853 / 0.114711 |
+| 1 / reused / boundary17 | 0.691723 / 0.024631 | 0.423752 / 0.410601 |
+| 1 / reused / store5 | 0.692386 / 0.025168 | 0.121390 / 0.117512 |
+| 1 / original / boundary17 | 0.713700 / 0.027687 | 0.503542 / 0.480756 |
+| 1 / original / store5 | 0.807726 / 0.031043 | 0.156627 / 0.150376 |
+
+Both steady CPU pairs improve in the busy prefix and each original program.
+Reset/ROM costs remain mixed. The measurements are bounded raw observations,
+not an FPS estimate or a compounded ratio with earlier kernel improvements.
+
+
+Qualification for complete-vector reuse: 18 native/cache/journal/span cases
+pass in 16.90 s, six direct tensor-arithmetic cases in 5.49 s and one additional
+132-transition support/weight/reset/profiler case in 1.16 s. The original
+726-transition RMS case remains included. Three stock-HF/literal/every-replayed-
+token cases pass in 409.55 s. Six independent DMA/object frames pass in
+105.78 s with unchanged full hashes/counts; two additional literal DMA/C-renderer
+frames pass in 143.63 s. No dense full-capacity HF performance is implied.
+
+A subsequent temporary Z-projection prefix screen is rejected. Static shared
+prefixes compress 1,092,832 coefficient additions to 37,643 nodes across 168
+eligible Z projections, but that count is not an inference speed measurement.
+The baseline already recomputes only affected COO rows; prefix misses recompute
+all prefix nodes. Four alternating 512-record/20,175-forward runs keep complete
+numeric/token/position/host/reference/history states exact, yet steady CPU
+regresses 21.299127→21.597218 s and 21.118580→21.623898 s. Setup and warmup are
+separate in the private receipt. No prefix-candidate code is adopted.

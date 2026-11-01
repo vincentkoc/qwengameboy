@@ -231,3 +231,12 @@ original sum order, as do parent additions; no incremental subtraction or
 constant-norm assumption participates. The cache expires at forward return and
 adds no persisted state. Stock-HF/replay and exceptional-bit comparisons retain
 the exact arithmetic contract; PERFORMANCE.md records separate setup/inference.
+
+
+Complete normalized outputs can also be reused within that same physical
+forward. Eligibility requires an unchanged residual, a previously complete
+output vector and identical immutable normalization coefficient bits. Binding
+interns equal coefficient vectors; partial support or a coefficient change
+falls back to the original output arithmetic. The result is local scratch,
+never authoritative machine state. Profiler inverse-hit counts include these
+complete-output hits, preserving normalization-request accounting.

@@ -17,11 +17,21 @@ class Reduction(c.Structure):
         ("leaves", c.POINTER(c.c_int)),
         ("dirty", c.POINTER(c.c_uint8)),
         ("ready", c.c_int),
+        ("normalized_weights", c.POINTER(c.c_float)),
+        ("normalized_full", c.c_int),
     ]
 
 
 wrapper = """#include "tensor_kernel.c"
 void start_reduction(Reduction *r,int n){reduction_build(r,1,0,n);}
+int compare_norm_support(Reduction *r,Matrix *consumer,const float *x,float *weights,
+                         float *y,float *expected,int n,int *valid,float *inverse) {
+    float *scratch=calloc(n,sizeof(float));int raw_valid=0;float raw_inverse=0;
+    norm(x,weights,expected,n,1e-6f,scratch,consumer,1,&raw_inverse,&raw_valid);
+    norm_reduced(x,weights,y,n,1e-6f,scratch,consumer,1,inverse,valid,r);
+    free(scratch);
+    return memcmp(inverse,&raw_inverse,4) || memcmp(y,expected,n*4);
+}
 int compare_reduction(Reduction *r,Matrix *p,Matrix *consumer,const float *input,
                       float *x,float *original,float *weights,float *y,float *expected,
                       int n,int change,int *safe,int *valid,float *inverse) {
@@ -42,8 +52,7 @@ int compare_reduction(Reduction *r,Matrix *p,Matrix *consumer,const float *input
 """
 
 
-def test_changed_residuals_retain_original_rms_tree_bits(tmp_path):
-    d = tmp_path
+def reduction_library(d):
     (d / "proof.c").write_text(wrapper)
     subprocess.run(
         [
@@ -64,6 +73,11 @@ def test_changed_residuals_retain_original_rms_tree_bits(tmp_path):
     )
     lib = c.CDLL(str(d / "proof.dylib"))
     lib.start_reduction.argtypes = [c.POINTER(Reduction), c.c_int]
+    return lib
+
+
+def test_changed_residuals_retain_original_rms_tree_bits(tmp_path):
+    lib = reduction_library(tmp_path)
     run = lib.compare_reduction
     F = c.POINTER(c.c_float)
     I = c.POINTER(c.c_int)
@@ -156,3 +170,105 @@ def test_changed_residuals_retain_original_rms_tree_bits(tmp_path):
                 assert result == 0, (n, rows, step, result)
                 checked += 1
     assert checked == 726
+
+
+def test_full_normalized_reuse_preserves_partial_support_and_weight_changes(tmp_path):
+    lib = reduction_library(tmp_path)
+    run = lib.compare_norm_support
+    F = c.POINTER(c.c_float)
+    I = c.POINTER(c.c_int)
+    run.argtypes = [c.POINTER(Reduction), c.POINTER(Matrix)] + [F] * 4 + [c.c_int, I, F]
+    lib.qgb_profile.argtypes = [c.c_int]
+    lib.qgb_profile(1)
+    rng = np.random.default_rng(93814)
+    checked = 0
+    for n in (129, 3328, 7168):
+        supports = ([], [0, n - 1], [0, 7, 8, 127, 128, n // 2, n - 1], list(range(n)))
+        owners, consumers = [], []
+        for cols in supports:
+            owner = SimpleNamespace(
+                rows=np.arange(len(cols), dtype=np.int32),
+                cols=np.array(cols, np.int32),
+                values=np.ones(len(cols), np.float64),
+                shape=(n, n),
+            )
+            owners.append(owner)
+            consumers.append(matrix(owner))
+        for exceptional in (None, 0x80000000, 0x7F800000, 0x7FC01234):
+            arrays = [
+                np.zeros(n, np.float32),
+                np.zeros(n * 2, np.float32),
+                np.zeros(n, np.int32),
+                np.zeros(n * 2, np.uint8),
+            ]
+            reduction = Reduction(
+                fp(arrays[0]),
+                fp(arrays[1]),
+                arrays[2].ctypes.data_as(I),
+                arrays[3].ctypes.data_as(c.POINTER(c.c_uint8)),
+                0,
+            )
+            lib.start_reduction(c.byref(reduction), n)
+            x = rng.normal(size=n).astype(np.float32)
+            if exceptional is not None:
+                x.view(np.uint32)[n // 2] = exceptional
+            weights = [rng.normal(size=n).astype(np.float32) for _ in range(2)]
+            weights.append(weights[0].copy())  # Equal bits, distinct pointers.
+            y = rng.normal(size=n).astype(np.float32)
+            expected = y.copy()
+            valid, inverse = c.c_int(), c.c_float()
+            for support, weight in (
+                (3, 0),
+                (3, 0),
+                (1, 0),
+                (0, 1),
+                (1, 1),
+                (2, 1),
+                (3, 1),
+                (3, 2),
+                (2, 0),
+                (3, 0),
+            ):
+                assert (
+                    run(
+                        c.byref(reduction),
+                        c.byref(consumers[support]),
+                        fp(x),
+                        fp(weights[weight]),
+                        fp(y),
+                        fp(expected),
+                        n,
+                        c.byref(valid),
+                        c.byref(inverse),
+                    )
+                    == 0
+                )
+                checked += 1
+            # A fresh physical forward cannot reuse the preceding vector,
+            # even when the coefficient pointer and output buffer are equal.
+            reduction.ready = valid.value = 0
+            lib.start_reduction(c.byref(reduction), n)
+            x[:] = rng.normal(size=n).astype(np.float32)
+            assert (
+                run(
+                    c.byref(reduction),
+                    c.byref(consumers[3]),
+                    fp(x),
+                    fp(weights[0]),
+                    fp(y),
+                    fp(expected),
+                    n,
+                    c.byref(valid),
+                    c.byref(inverse),
+                )
+                == 0
+            )
+            checked += 1
+    assert checked == 132
+    totals = (c.c_uint64 * 9)()
+    lib.qgb_profile_totals.argtypes = [c.POINTER(c.c_uint64)]
+    lib.qgb_profile_totals(totals)
+    # Counterfactual and optimized paths each receive every request, including
+    # complete-output hits. Keep profiling comparable with the original path.
+    assert totals[7] + totals[8] == checked * 2
+    lib.qgb_profile(0)

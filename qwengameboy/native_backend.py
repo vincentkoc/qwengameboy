@@ -278,6 +278,13 @@ class NativeExecutor(Executor):
         self.numeric_epoch = getattr(self, "numeric_epoch", 0) + 1
         self.c_layers = (Layer * len(self.layers))()
         self.references = []
+        # Immutable coefficient vectors with equal bits can share an address.
+        # All owners remain in self.layers/self.norm for this binding.
+        shared_norms = {}
+
+        def norm_pointer(weights):
+            return fp(shared_norms.setdefault(weights.tobytes(), weights))
+
         self.convolutions = []
         self.state_dirty = False
         self.support_dirty = False
@@ -324,7 +331,10 @@ class NativeExecutor(Executor):
                         for n in names
                     ]
                 ),
-                *[fp(layer[n]) for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm")],
+                *[
+                    norm_pointer(layer[n]) if n in ("norm1", "norm2") else fp(layer[n])
+                    for n in ("norm1", "norm2", "conv", "a_log", "dt", "gated_norm")
+                ],
                 fp(state["history"]),
                 pointers,
                 active.ctypes.data_as(I),
@@ -351,7 +361,7 @@ class NativeExecutor(Executor):
             self.embedding.shape[0],
             self.eps,
             fp(self.embedding),
-            fp(self.norm),
+            norm_pointer(self.norm),
             head,
             self.c_layers,
             c.pointer(self.head_prefix) if self.head_prefix.count * 4 < head.n * 3 else None,

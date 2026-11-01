@@ -2139,3 +2139,29 @@ lossless packed histories. No uninterrupted compiled title is claimed yet.
 
 The four unchanged signed/unsigned window regressions also pass in 201.56 s,
 with their previous complete CPU/phase/frame hashes and counts.
+
+
+The native RMS path now reuses an entire normalized vector within a physical
+forward only when the residual is proved unchanged, the preceding output is
+complete and the immutable coefficient bits agree. Partial support or changed
+coefficients fall back. The cache adds no persisted state or CPU rule.
+Four full-memory busy runs remain bit/trace exact; steady CPU improves
+14.970733→14.452266 s and 14.880875→14.383580 s. Both original full-memory
+programs also improve in both trial orders; PERFORMANCE.md separates compile,
+construction, ROM/reset, seed, warmup and steady costs without compounding ratios.
+
+Qualification totals 25 native/arithmetic/cache cases across three selections,
+including 726 RMS and 132 support/weight/reset/profiler transitions. Three
+stock-HF/literal/every-replayed-token cases pass in 409.55 s. Six independent
+DMA/object frames pass in 105.78 s with unchanged hashes/counts; two additional
+literal DMA frames match the separate C renderer in 143.63 s. A temporary
+Z-prefix arithmetic candidate preserves all exact states but regresses both
+steady CPU pairs and is rejected. Existing commercial jobs load qualified
+changes at natural boundaries.
+
+The original checked evolution continuation also resumes from its prior
+28,070-record / three-frame state, without a later reference-prepared jump.
+Its next display intervals remain under scalar CPU/access checks. Independent
+pixel replay requires the recipe's original C adapter/exporter hashes; local
+history contains the exact source revision. No new screenshot or full-animation
+completion is claimed before that comparison passes.

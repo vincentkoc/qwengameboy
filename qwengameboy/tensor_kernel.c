@@ -216,7 +216,7 @@ static int residual(float *x,const Matrix *m,int n,int *safe) {
 /* Per-forward cache of the original sum tree, never an add/subtract delta.
    Changed residual bits invalidate ancestors of the refreshed squared value.
    The original helpers above remain arithmetic counterfactuals for tests. */
-typedef struct {float *squares,*values;int *leaves;uint8_t *dirty;int ready;} Reduction;
+typedef struct {float *squares,*values;int *leaves;uint8_t *dirty;int ready;const float *normalized_weights;int normalized_full;} Reduction;
 static void reduction_build(Reduction *r,int at,int offset,int n) {
     r->dirty[at]=1;
     if(n<=128){for(int i=offset;i<offset+n;i++)r->leaves[i]=at;return;}
@@ -233,6 +233,10 @@ static float reduction_value(Reduction *r,int at,int offset,int n) {
 
 static void norm_reduced(const float *x,const float *w,float *y,int n,float eps,float *scratch,
                  const Matrix *consumers,int count,float *inverse,int *valid,Reduction *r) {
+    /* The forward owns one y buffer. Reuse only a complete result for the
+       same immutable coefficients and an unchanged, exactly proved residual. */
+    if(*valid && r->normalized_full && r->normalized_weights==w){if(profiling)norm_hits++;return;}
+    r->normalized_full=0;
     if(!*valid) {
         if(!r->ready){for(int i=0;i<n;i++)r->squares[i]=x[i]*x[i];r->ready=1;}
         *inverse=1.0f/sqrtf(reduction_value(r,1,0,n)/(float)n+eps);*valid=1;
@@ -243,6 +247,7 @@ static void norm_reduced(const float *x,const float *w,float *y,int n,float eps,
        consumed by the next sparse projections need an output value. */
     int used=0;for(int m=0;m<count;m++)used+=consumers[m].nused;
     if(used>=n) {
+        r->normalized_full=1;r->normalized_weights=w;
         for(int i=0;i<n;i++)y[i]=bf((x[i]*inv)*(1.0f+w[i]));
     } else for(int m=0;m<count;m++)for(int j=0;j<consumers[m].nused;j++) {
         int i=consumers[m].used[j];y[i]=bf((x[i]*inv)*(1.0f+w[i]));
