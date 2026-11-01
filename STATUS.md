@@ -4589,3 +4589,21 @@ Four focused CLI provenance cases and both actual paired future/fresh-loader
 cases pass:6 passed,18 unrelated cases deselected in67.23 s. Ruff, CLI help and
 whitespace checks pass. This corrects attribution for future runs; it does not
 retroactively alter prior commercial execution or add a gameplay claim.
+
+The full-memory packed-event physical qualification passes:4,096 actual
+emitted records per representation plus eight fresh-loader records, with exact
+CPU/access/input/phase/full host/reference/controller and numeric CPU state.
+Both streams make24,576 physical forwards, plus48 for each fresh tail;
+there is no numeric replay or storage-induced CPU-forward reduction. All26
+implementation hashes match published`74f79d8`. Final9,616,266/T=50,758,896
+remains at frame723/controller90 in HALT, so no new gameplay/pixel gate is added.
+[Separated costs, hashes and scope](docs/PERFORMANCE.md#lossless-event-histories).
+
+Paired four-to-one-tap projection now reuses the tested copy helper rather than
+copying CPU arrays that it immediately replaces. All24 pending-phase/controller/
+cable/source-retention/no-execution/fresh-loader cases pass in136.69 s. The
+parallel commercial cable worker has exited cleanly at[2,536,368,2,510,609]
+checked records/T=15,738,704/controller11 of58. Its immutable latest source is
+retained for the next migration; action deadline16,014,060 and all completed
+bindings remain unchanged. This later prefix supersedes the earlier qualification
+source for onward execution; there is no new cable byte or completed trade claim.

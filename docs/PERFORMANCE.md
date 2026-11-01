@@ -2891,3 +2891,29 @@ Storage/snapshot/pending-peer/full-frame C replay/export checks:54 passed in
 alias check. CLI help, Ruff formatting/lint and whitespace checks pass.
 A separate full-memory actual-forward/fresh-loader comparison remains pending;
 these storage measurements alone establish no new commercial gameplay gate.
+
+The subsequent physical full-memory storage qualification also passes. Both
+actual emitted packet streams independently check4,096 new records, then eight
+more records after a fresh packed-file reload. CPU/access, input/phase, complete
+host/reference/controller state and all active numeric CPU bits agree. Each
+4,096-record stream makes24,576 physical forwards; each fresh tail makes48.
+No numeric forward replay is used. All26 execution-source hashes match published
+`74f79d8`, although the proof correctly retains its earlier launch base and
+then-uncommitted candidate hashes.
+
+Final state is9,616,266 checked records/T=50,758,896, frame723/controller90.
+The interval remains in HALT; it establishes no new frame, wake, completed
+battle, title or trade. Cached loading/two restores cost270.301607 wall s;
+conversion costs50.795211 s. Checked execution costs21.461406 s as lists and
+20.094199 s packed, including reference checks and complete-history report
+hashing; these single contended observations establish no speedup. Safe saving
+costs4.165710 s and fresh load/restore73.983287 s. Safe continuation SHA-256:
+`ae4f17aef561f747ecad2af3f8d83c0ba80019fd54fcfc11160bd1053e8b8823`.
+Private proof report SHA-256:
+`f4b5876a82c3ac7ce8139be479d3c8824b01b30fce6c1f484af38904c4524605`.
+
+Paired four-to-one-tap coefficient migration now also uses the tested isolated
+copy helper, discarding replaced CPU snapshots before copying other fields.
+Its24 pending-phase/controller/cable/fresh-reload cases pass in136.69 s,
+including explicit no-execution and source-retention guards. This adopts the
+measured copy path without claiming a newly measured whole-migration speedup.

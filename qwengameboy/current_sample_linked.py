@@ -9,6 +9,7 @@ import copy
 import hashlib
 from types import SimpleNamespace
 
+from .checked_copy import replace_cpu
 from .current_sample_boot import FORMAT as PEER_FORMAT
 from .current_sample_boot import checked_lineage as checked_peer_lineage
 from .current_sample_state import project
@@ -181,7 +182,9 @@ def project_document(weights, document):
     if "coefficient_lineage" in document:
         raise ValueError("paired projection requires an original coefficient lineage")
     check_boundary(document)
-    result = copy.deepcopy(document)
+    result = replace_cpu(
+        document, {id(source["cpu"]): None for source in document["linked"]["machines"]}
+    )
     peers = []
     for i, source in enumerate(document["linked"]["machines"]):
         target, receipt = project(weights, source["cpu"])
