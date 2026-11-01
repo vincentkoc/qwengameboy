@@ -78,10 +78,13 @@ def summary(driver):
         "cable_edges": driver.scheduler.link.edges,
         "validation": "every completed CPU record and independent bus access; unfinished records retained",
         "execution": "actual emitted weights; host PPU and bit cable disclosed",
-        "cpu_dispatch": "parallel isolated commit arithmetic; owning-thread clock/cable"
+        "cpu_dispatch": "parallel isolated phase/commit arithmetic; owning-thread hardware"
+        if hasattr(driver.scheduler, "parallel_phases")
+        else "parallel isolated commit arithmetic; owning-thread clock/cable"
         if hasattr(driver.scheduler, "parallel_commits")
         else "serial",
         "session_parallel_commit_batches": getattr(driver.scheduler, "parallel_commits", 0),
+        "session_parallel_phase_batches": getattr(driver.scheduler, "parallel_phases", 0),
         "coefficient_lineage": driver.coefficient_lineage,
         "protocol_lineage": driver.protocol_lineage,
         "commercial_frame_or_trade_gate": "not established by a bounded prefix",
@@ -99,7 +102,13 @@ def main():
     p.add_argument("--resume", type=Path)
     p.add_argument("--actions", type=Path)
     p.add_argument("--continue-actions", action="store_true")
-    p.add_argument(
+    dispatch = p.add_mutually_exclusive_group()
+    dispatch.add_argument(
+        "--parallel-phases",
+        action="store_true",
+        help="opt-in isolated tensor phase/commit dispatch; hardware inputs/writes stay owned",
+    )
+    dispatch.add_argument(
         "--parallel-cpu",
         action="store_true",
         help="opt-in two-worker isolated tensor commit dispatch; clock/cable remain serial",
@@ -219,10 +228,10 @@ def main():
         ]
         machines, references = map(list, zip(*pairs))
     scheduler_class = PhasedLinkedMachines
-    if args.parallel_cpu:
-        from .parallel_link import ParallelCommitMachines
+    if args.parallel_cpu or args.parallel_phases:
+        from .parallel_link import ParallelCommitMachines, ParallelPhaseMachines
 
-        scheduler_class = ParallelCommitMachines
+        scheduler_class = ParallelPhaseMachines if args.parallel_phases else ParallelCommitMachines
     driver = LinkedValidation(scheduler_class(*machines), references)
     if args.resume:
         driver.restore(saved)
@@ -291,7 +300,7 @@ def main():
                     flush=True,
                 )
     finally:
-        if args.parallel_cpu:
+        if args.parallel_cpu or args.parallel_phases:
             driver.scheduler.close()
     execution = time.perf_counter() - start - saves
     if last_saved != sum(driver.checked) - sum(prefix):

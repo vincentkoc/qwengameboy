@@ -4665,3 +4665,27 @@ packed histories/events. The original serial worker remains active. The README
 and status overview now distinguish verified merged/bounded cartridge results
 from pending continuous battle/title/trade gates.
 [Exact costs, source/snapshot hashes and limits](docs/PACKET_STATE.md#latest-completed-cable-prefix).
+
+
+## Paired phase arithmetic qualification
+
+An opt-in owner-prepared phase dispatcher now runs independent emitted boundary,
+fetch and bus commands in two native tensor workers. Host input filtering,
+peripheral API writes/ticks and cable timing remain ordered on the owner.
+Existing per-peer generated commit/mapper-mirror bookkeeping remains isolated.
+Snapshots keep the same scheduler schema, with no pending futures. Both workers
+settle on failure; profiling admission is guarded before mutation. The private
+CLI retains serial as default and separates `--parallel-phases` from commit-only
+`--parallel-cpu`.
+
+The initial expanded native dispatcher regression passes 96 cases in 377.50 s;
+owner-only input preparation then passes eight explicit hardware-owner/closed
+HALT replay cases in 38.66 s. The current owner-prepared dispatcher passes 56 selected native cases in
+207.75 s, including phase failure settling; nine fresh-process dispatch-switch
+cases pass in 276.40 s. Four explicit pending-HALT interrupt flush cases pass
+in 33.97 s. Stock-HF and isolated full-memory frame checks are running. These are implementation
+checks, not a commercial trade or speed claim. A private contended packet cable
+profile of 2,048 checked records takes 30.235247 s instrumented execution plus
+13.189311 s setup; feedback forward self time is 27.569515 s. Command and commit
+cumulative totals overlap nested work and must not be summed. This profile
+motivates concurrency; it is not an uninstrumented latency/FPS measurement.

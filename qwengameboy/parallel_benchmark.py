@@ -19,24 +19,30 @@ from .feedback_benchmark import measured, numeric_hash
 from .feedback_tape_benchmark import independent_pixels, workloads
 from .native_backend import library
 from .native_runtime import native_machine
-from .parallel_link import ParallelCommitMachines
+from .parallel_link import ParallelCommitMachines, ParallelPhaseMachines
 from .phase_reference import PhaseBus
 from .reference_play import write_private
 from .trace_hash import cpu_trace, phase_trace
 
 
-def one(weights, images, *, parallel, records=None, frames=None):
+def one(weights, images, *, parallel, records=None, frames=None, phase_parallel=False):
     if len(images) != 2 or type(parallel) is not bool:
         raise ValueError("two original images and explicit boolean dispatch required")
     if (records is None) == (frames is None) or any(
         type(n) is not int or n <= 0 for n in (records, frames) if n is not None
     ):
         raise ValueError("choose a positive completed-record or frame target")
+    if type(phase_parallel) is not bool or phase_parallel and not parallel:
+        raise ValueError("phase parallelism requires parallel dispatch")
     compiled = checkpoint.descriptor(weights)
 
     def construct():
         machines = [native_machine(compiled, weights, image) for image in images]
-        cls = ParallelCommitMachines if parallel else PhasedLinkedMachines
+        cls = (
+            (ParallelPhaseMachines if phase_parallel else ParallelCommitMachines)
+            if parallel
+            else PhasedLinkedMachines
+        )
         return machines, cls(*machines)
 
     (machines, scheduler), setup = measured(construct)
@@ -115,6 +121,7 @@ def one(weights, images, *, parallel, records=None, frames=None):
     )
     report = {
         "parallel": parallel,
+        "phase_parallel": phase_parallel,
         "model_hash": machines[0].backend.model_hash,
         "setup_construct_rom_seed": setup,
         "steady": steady,
@@ -125,6 +132,7 @@ def one(weights, images, *, parallel, records=None, frames=None):
         "t_cycles": machines[0].host.cycle,
         "completed_frames": [m.host.completed_frames for m in machines],
         "parallel_commit_batches": getattr(scheduler, "parallel_commits", 0),
+        "parallel_phase_batches": getattr(scheduler, "parallel_phases", 0),
         "cpu_trace_sha256": [cpu_trace(m.commits, n)[0] for m, n in zip(machines, checked)],
         "phase_trace_sha256": [phase_trace(m.phase_tokens) for m in machines],
         "numeric_state_sha256": [numeric_hash(m.backend) for m in machines],
@@ -132,7 +140,7 @@ def one(weights, images, *, parallel, records=None, frames=None):
     return report, identity, [m.host.last_frame for m in machines]
 
 
-def run(cpu, repeat, contention):
+def run(cpu, repeat, contention, *, phase_parallel=False):
     if type(repeat) is not int or not 2 <= repeat <= 4:
         raise ValueError("repeat must be in 2..4")
     if not isinstance(contention, str) or not contention.strip():
@@ -204,7 +212,13 @@ def run(cpu, repeat, contention):
     for trial in range(repeat):
         for parallel in (False, True) if trial % 2 == 0 else (True, False):
             for name, (image, bounds) in cases.items():
-                report, identity, frames = one(weights, [image, image], parallel=parallel, **bounds)
+                report, identity, frames = one(
+                    weights,
+                    [image, image],
+                    parallel=parallel,
+                    phase_parallel=phase_parallel and parallel,
+                    **bounds,
+                )
                 if name not in expected:
                     expected[name] = identity
                 elif identity != expected[name]:
@@ -244,6 +258,7 @@ def run(cpu, repeat, contention):
     }
     return {
         "format": "qwengameboy.paired-parallel-comparison.v1",
+        "phase_parallel": phase_parallel,
         "succeeded": True,
         "source_sha256": hashes,
         "coefficient_sha256": original_hash,
@@ -278,7 +293,8 @@ def run(cpu, repeat, contention):
         },
         "peak_rss_platform_units": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
         "boundary": "same full-memory original homebrew and exact native CPU arithmetic; "
-        "serial vs two isolated commit workers; no numeric replay, learned layers "
+        "serial vs two isolated arithmetic workers (phase commands if requested); "
+        "no numeric replay, learned layers "
         "or host opcode interpreter; host PPU/timer/DMA/cable disclosed; setup "
         "and independent CPU/access/C/formula checks outside execution timing; "
         "worker shutdown outside timing; no commercial FPS or trade claim",
@@ -289,6 +305,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cpu", type=Path, required=True)
     p.add_argument("--repeat", type=int, default=2)
+    p.add_argument("--parallel-phases", action="store_true")
     p.add_argument("--contention", required=True)
     p.add_argument("--private-report", type=Path, required=True)
     args = p.parse_args()
@@ -296,7 +313,7 @@ def main():
     if target.exists() or target.resolve() == args.cpu.resolve():
         p.error("choose a fresh private report distinct from the coefficient source")
     torch.set_num_threads(1)
-    result = run(args.cpu, args.repeat, args.contention)
+    result = run(args.cpu, args.repeat, args.contention, phase_parallel=args.parallel_phases)
     write_private(target, (json.dumps(result, indent=2) + "\n").encode())
 
 

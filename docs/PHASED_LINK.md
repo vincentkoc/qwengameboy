@@ -500,3 +500,31 @@ retirements and bus accesses are independently checked. Canonical phase/trace/
 input/host state and generated positions/tokens match after every scheduler
 step. Both pass in 133.59 s. Four mixed-protocol/sampling cases pass in
 33.09 s; the benchmark helper's nine cases pass locally and on the lease.
+
+
+## Isolated phase arithmetic
+
+`ParallelPhaseMachines` extends opt-in commit parallelism to the generated
+boundary, fetch and bus commands. The owner drains and filters host inputs
+(including a pending HALT wake), logs the exact input tokens, and gathers both
+peers' tensor work before dispatch. Each worker advances only its isolated
+emitted CPU buffers. After both finish, the owner decodes the generated phase
+fields and applies hardware writes. Peripheral clocks, cable edges, input
+filtering and completion delivery stay on the owner. Existing commit workers
+retain their separate per-peer generated trace/mapper-mirror bookkeeping.
+
+Same-clock rounds stop at each reported instruction boundary; one peer does
+not silently start its next instruction before the caller can inspect it.
+Snapshots retain the ordinary asynchronous schema and never serialize futures.
+Every worker settles before failure is exposed; failed drivers reject further
+execution/snapshots until a healthy state is restored. The native profiling
+exclusion also applies to phase workers.
+
+The private runner accepts `--parallel-phases`, mutually exclusive with the
+existing `--parallel-cpu` commit-only mode. Both are opt-in; serial dispatch is
+the default. Reports distinguish phase/commit batches. Saved physics is
+independent of dispatch, so a fresh process can resume through another mode.
+No guest opcode interpreter or host CPU-result substitution is introduced.
+The matched benchmark accepts `--parallel-phases` with setup, checking and
+worker shutdown outside steady-state timing. Native phase dispatch, owner-thread HALT wake and fresh-process mode-switch
+checks pass. Isolated measurements are pending.

@@ -9,7 +9,7 @@ from qwengameboy.current_sample_weights import compact
 from qwengameboy.idle_cache import same_state
 from qwengameboy.native_backend import parallel_numeric_region
 from qwengameboy.native_runtime import native_machine
-from qwengameboy.parallel_link import ParallelCommitMachines
+from qwengameboy.parallel_link import ParallelCommitMachines, ParallelPhaseMachines
 from qwengameboy.sparse_weights import emit
 
 
@@ -27,6 +27,11 @@ def circuit(request):
         phase_feedback=packet,
     )
     return emit(compiled)
+
+
+@pytest.fixture(params=[ParallelCommitMachines, ParallelPhaseMachines])
+def scheduler_class(request):
+    return request.param
 
 
 def machines(weights, programs):
@@ -50,14 +55,14 @@ def exact(serial, parallel):
 @pytest.mark.parametrize("one_tap", [False, True])
 @pytest.mark.parametrize("asymmetric", [False, True])
 def test_parallel_commits_match_serial_independent_cpu_and_safe_pending_disk(
-    circuit, tmp_path, one_tap, asymmetric
+    circuit, tmp_path, one_tap, asymmetric, scheduler_class
 ):
     weights = compact(circuit) if one_tap else circuit
     programs = [b"\x06\x03\x05\x20\xfd\xea\x00\xc0\x10\x00"] * 2
     if asymmetric:
         programs[1] = b"\x00\x01\x34\x12\x3e\x2a\xea\x00\xc0\x10\x00"
     serial = PhasedLinkedMachines(*machines(weights, programs))
-    with ParallelCommitMachines(*machines(weights, programs)) as parallel:
+    with scheduler_class(*machines(weights, programs)) as parallel:
         serial_step, *_ = checked_driver(serial, programs)
         parallel_step, *_ = checked_driver(parallel, programs)
         assert serial_step() == parallel_step()
@@ -82,9 +87,9 @@ def test_parallel_commits_match_serial_independent_cpu_and_safe_pending_disk(
         parallel.step()
 
 
-def test_parallel_profile_exclusion_precedes_any_cpu_or_host_mutation(circuit):
+def test_parallel_profile_exclusion_precedes_any_cpu_or_host_mutation(circuit, scheduler_class):
     programs = [b"\x00\x10\x00"] * 2
-    with ParallelCommitMachines(*machines(circuit, programs)) as parallel:
+    with scheduler_class(*machines(circuit, programs)) as parallel:
         backend = parallel.machines[0].backend
         saved = parallel.snapshot()
         backend.profile_start()
@@ -107,9 +112,11 @@ def test_parallel_profile_exclusion_precedes_any_cpu_or_host_mutation(circuit):
 
 
 @pytest.mark.parametrize("error_type", [RuntimeError, KeyboardInterrupt])
-def test_worker_failure_settles_other_commit_before_return_and_allows_restore(circuit, error_type):
+def test_worker_failure_settles_other_commit_before_return_and_allows_restore(
+    circuit, error_type, scheduler_class
+):
     programs = [b"\x00\x10\x00"] * 2
-    with ParallelCommitMachines(*machines(circuit, programs)) as parallel:
+    with scheduler_class(*machines(circuit, programs)) as parallel:
         saved = parallel.snapshot()
         original = parallel.transition
         barrier, settled = threading.Barrier(2, timeout=5), threading.Event()
@@ -135,7 +142,7 @@ def test_worker_failure_settles_other_commit_before_return_and_allows_restore(ci
         assert parallel.step()
 
 
-def test_shared_executor_rejects_without_starting_workers(circuit):
+def test_shared_executor_rejects_without_starting_workers(circuit, scheduler_class):
     left, right = machines(circuit, [b"\x00", b"\x00"])
     right.backend = left.backend
     with pytest.raises(ValueError, match="isolated"):
@@ -144,7 +151,7 @@ def test_shared_executor_rejects_without_starting_workers(circuit):
 
 @pytest.mark.parametrize("one_tap", [False, True])
 def test_actual_serial_bytes_and_pending_cable_replay_use_parallel_commits(
-    circuit, tmp_path, monkeypatch, one_tap
+    circuit, tmp_path, monkeypatch, one_tap, scheduler_class
 ):
     import test_async_link
 
@@ -152,7 +159,7 @@ def test_actual_serial_bytes_and_pending_cable_replay_use_parallel_commits(
     created = []
 
     def scheduler(left, right):
-        result = ParallelCommitMachines(left, right)
+        result = scheduler_class(left, right)
         created.append(result)
         return result
 
@@ -168,13 +175,15 @@ def test_actual_serial_bytes_and_pending_cable_replay_use_parallel_commits(
             pair.close()
 
 
-def test_timer_irq_and_ack_stack_schedules_retain_independent_oracles(circuit, monkeypatch):
+def test_timer_irq_and_ack_stack_schedules_retain_independent_oracles(
+    circuit, monkeypatch, scheduler_class
+):
     import test_async_link
 
     created = []
 
     def scheduler(left, right):
-        result = ParallelCommitMachines(left, right)
+        result = scheduler_class(left, right)
         created.append(result)
         return result
 
@@ -189,13 +198,15 @@ def test_timer_irq_and_ack_stack_schedules_retain_independent_oracles(circuit, m
             pair.close()
 
 
-def test_mixed_sampling_and_protocol_peers_keep_exact_divider_reads(circuit, monkeypatch, tmp_path):
+def test_mixed_sampling_and_protocol_peers_keep_exact_divider_reads(
+    circuit, monkeypatch, tmp_path, scheduler_class
+):
     import test_async_link
 
     created = []
 
     def scheduler(left, right):
-        result = ParallelCommitMachines(left, right)
+        result = scheduler_class(left, right)
         created.append(result)
         return result
 
@@ -208,3 +219,122 @@ def test_mixed_sampling_and_protocol_peers_keep_exact_divider_reads(circuit, mon
     finally:
         for pair in created:
             pair.close()
+
+
+@pytest.mark.parametrize("atomic", [False, True])
+def test_parallel_phase_commands_keep_host_and_cable_on_owner(circuit, monkeypatch, atomic):
+    owner = threading.get_ident()
+    programs = [b"\x76" if atomic else b"\x3e\x2a\xea\x00\xc0\x18\xfb"] * 2
+    weights = compact(circuit)
+    serial = PhasedLinkedMachines(*machines(weights, programs))
+    workers, hardware = set(), []
+    with ParallelPhaseMachines(*machines(weights, programs)) as parallel:
+        if atomic:
+            serial.enable_forward_tapes(atomic=True)
+            parallel.enable_forward_tapes(atomic=True)
+        original = parallel.tensor_command
+
+        def command(i, inputs):
+            workers.add(threading.get_ident())
+            return original(i, inputs)
+
+        monkeypatch.setattr(parallel, "tensor_command", command)
+
+        host_ids = {id(m.host) for m in parallel.machines}
+
+        def owned(cls, name):
+            method = getattr(cls, name)
+
+            def call(target, *args, **kwargs):
+                if id(target) in host_ids or target is parallel.link:
+                    assert threading.get_ident() == owner, name
+                    hardware.append(name)
+                return method(target, *args, **kwargs)
+
+            monkeypatch.setattr(cls, name, call)
+
+        owned(type(parallel.link), "tick")
+        for name in ("write", "tick", "bus_flags"):
+            owned(type(parallel.machines[0].host), name)
+        serial_step, *_ = checked_driver(serial, programs)
+        parallel_step, *_ = checked_driver(parallel, programs)
+        for _ in range(32):
+            assert serial_step() == parallel_step()
+            exact(serial, parallel)
+        assert workers - {owner}
+        assert "tick" in hardware
+        if not atomic:
+            assert "write" in hardware
+        assert parallel.parallel_phases > 0
+        if atomic:
+            assert any(tape.atomic_records for tape in parallel.forward_tapes)
+
+
+@pytest.mark.parametrize("error_type", [RuntimeError, KeyboardInterrupt])
+def test_phase_worker_failure_joins_peer_and_restores_exactly(circuit, error_type):
+    programs = [b"\x00\x18\xfd"] * 2
+    with ParallelPhaseMachines(*machines(circuit, programs)) as parallel:
+        saved = parallel.snapshot()
+        original = parallel.tensor_command
+        barrier, settled = threading.Barrier(2, timeout=5), threading.Event()
+
+        def command(i, inputs):
+            barrier.wait()
+            if i == 0:
+                raise error_type("intentional phase failure")
+            result = original(i, inputs)
+            settled.set()
+            return result
+
+        parallel.tensor_command = command
+        with pytest.raises(error_type, match="intentional phase failure"):
+            parallel.step()
+        assert settled.is_set() and parallel.failed
+        with pytest.raises(RuntimeError, match="failed"):
+            parallel.snapshot()
+        parallel.tensor_command = original
+        parallel.restore(saved)
+        serial = PhasedLinkedMachines(*machines(circuit, programs))
+        assert serial.step() == parallel.step()
+        exact(serial, parallel)
+
+
+def test_pending_halt_io_flushes_on_owner_before_parallel_wake(circuit, monkeypatch):
+    from qwengameboy.halt_tima import HaltTIMA, enable
+
+    owner = threading.get_ident()
+    weights = compact(circuit)
+    programs = [b"\x3e\x01\xea\xff\xff\x76\x00\x10\x00"] * 2
+    serial = PhasedLinkedMachines(*machines(weights, programs))
+    with ParallelPhaseMachines(*machines(weights, programs)) as parallel:
+        for scheduler in (serial, parallel):
+            for machine in scheduler.machines:
+                enable(machine)
+        serial_step, *_ = checked_driver(serial, programs)
+        parallel_step, *_ = checked_driver(parallel, programs)
+        for _ in range(80):
+            assert serial_step() == parallel_step()
+        exact(serial, parallel)
+        assert all(m.halt_io.active and m.halt_io.pending for m in parallel.machines)
+        flush = HaltTIMA.flush
+        observed = []
+
+        def owned(adapter):
+            assert threading.get_ident() == owner
+            observed.append(adapter)
+            return flush(adapter)
+
+        monkeypatch.setattr(HaltTIMA, "flush", owned)
+        for scheduler in (serial, parallel):
+            for m in scheduler.machines:
+                m.host.interrupt(0, "test-irq")
+        for _ in range(8):
+            expected = serial_step()
+            assert parallel_step() == expected
+            exact(serial, parallel)
+            if not expected:
+                break
+        else:
+            pytest.fail("woken peers did not reach logical STOP")
+        assert len(observed) == 4
+        assert all(not m.halt_io.pending for m in parallel.machines)

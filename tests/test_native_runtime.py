@@ -127,7 +127,7 @@ def test_private_boot_cli_restores_the_explicit_protocol(compiled, tmp_path):
     assert saved["machine"]["version"] == 5 and saved["machine"]["halt_io"]["active"]
 
 
-@pytest.mark.parametrize("parallel", [False, True], ids=["serial", "parallel"])
+@pytest.mark.parametrize("parallel", [False, True, "phase"], ids=["serial", "parallel", "phase"])
 def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path, parallel):
     c, weights, weights_path, vector = compiled
     data, manifest = inputs(tmp_path)
@@ -160,14 +160,23 @@ def test_private_linked_cli_requalifies_after_safe_resume(compiled, tmp_path, pa
     for budget, total in [(64, 64), (32, 96)]:
         # Enter through either dispatcher, then resume its safe state through
         # the other in a fresh process. Dispatch is not part of saved physics.
-        use_parallel = parallel if total == 64 else not parallel
+        dispatch = parallel if total == 64 else (False if parallel else "phase")
+        use_parallel = bool(dispatch)
+        flags = (
+            ["--parallel-phases"]
+            if dispatch == "phase"
+            else (["--parallel-cpu"] if dispatch else [])
+        )
         cli(
             "linked_proof",
-            [*common, "--records", budget, *(["--parallel-cpu"] if use_parallel else [])],
+            [*common, "--records", budget, *flags],
         )
         result = json.loads(report.read_text())
         assert (result["cpu_dispatch"] != "serial") is use_parallel
-        assert (result["session_parallel_commit_batches"] > 0) is use_parallel
+        assert (
+            result["session_parallel_commit_batches"] + result["session_parallel_phase_batches"] > 0
+        ) is use_parallel
+        assert (result["session_parallel_phase_batches"] > 0) is (dispatch == "phase")
         assert all(p["cpu_feedback"] is vector for p in result["peers"])
         assert sum(p["checked_records"] for p in result["peers"]) == total
         assert all(p["session_forward_tape"]["reused_forwards"] > 0 for p in result["peers"])

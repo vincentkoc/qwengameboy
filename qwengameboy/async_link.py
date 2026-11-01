@@ -1,9 +1,21 @@
 """Serializable common-clock scheduling of independent emitted CPU bus phases."""
 
 import copy
+from dataclasses import dataclass
 
 from . import core as k
 from .peripherals import Event, Link
+
+COMMAND_STAGES = frozenset(("boundary", "opcode", "operand", "high", "bus"))
+
+
+@dataclass(frozen=True, slots=True)
+class CompiledCommand:
+    stage: str
+    cycle: int
+    token: int
+    flag: int = 0
+    families: tuple = ()
 
 
 class PhasedLinkedMachines:
@@ -55,14 +67,16 @@ class PhasedLinkedMachines:
             raise
         self.forward_tapes = tapes
 
-    def command(self, i, command):
-        m = self.machines[i]
+    def command_event(self, i, command):
         source = (
             "compiled-write-phase"
             if command in (k.WRITE_PHASE, k.WRITE2_PHASE)
             else "compiled-read-phase"
         )
-        m.inject([Event(m.host.cycle, -3, command, source)])
+        return Event(self.machines[i].host.cycle, -3, command, source)
+
+    def command(self, i, command):
+        self.machines[i].inject([self.command_event(i, command)])
 
     def inputs(self, i, bus=False):
         m, state = self.machines[i], self.states[i]
@@ -87,10 +101,10 @@ class PhasedLinkedMachines:
         else:
             state["stage"], state["due"] = "commit", self.machines[i].host.cycle
 
-    def transition(self, i):
+    def prepare_command(self, i):
+        """Owner-only host input/phase preparation; return isolated tensor work."""
         m, state = self.machines[i], self.states[i]
-        stage = state["stage"]
-        now = m.host.cycle
+        stage, now = state["stage"], m.host.cycle
         if stage == "boundary":
             if self.forward_tapes is not None:
                 self.forward_tapes[i].begin_record()
@@ -104,26 +118,64 @@ class PhasedLinkedMachines:
                     state["result"] = result
                     self.schedule(i, "end", result[0][k.CYCLES])
                     return None
-            self.command(i, k.BOUNDARY)
-            if m.phase_output(k.FETCH_STATE, (0, 1)):
-                self.schedule(i, "opcode", m.fetch_edge)
-            else:
-                state["stage"] = "prepare"
-        elif stage in ("opcode", "operand", "high"):
+            return CompiledCommand(stage, now, k.BOUNDARY)
+        if stage in ("opcode", "operand", "high"):
             self.inputs(i, bus=True)
             m.read_elapsed = now - state["start"]
             command = {"opcode": k.FETCH_OPCODE, "operand": k.FETCH_OPERAND, "high": k.FETCH_HIGH}[
                 stage
             ]
-            self.command(i, command)
-            if stage == "opcode":
+            return CompiledCommand(stage, now, command)
+        if stage == "bus":
+            when, command, flag, families = state["queue"].pop(0)
+            self.inputs(i, bus=True)
+            m.read_elapsed = when
+            return CompiledCommand(stage, now, command, flag, families)
+        raise RuntimeError("scheduler stage has no isolated compiled command")
+
+    def finish_command(self, i, command):
+        """Owner-only interpretation of emitted phase fields and host writes."""
+        m, state = self.machines[i], self.states[i]
+        if state["stage"] != command.stage or m.host.cycle != command.cycle:
+            raise RuntimeError("compiled command no longer owns its phase/clock")
+        if command.stage == "boundary":
+            if m.phase_output(k.FETCH_STATE, (0, 1)):
+                self.schedule(i, "opcode", m.fetch_edge)
+            else:
+                state["stage"] = "prepare"
+        elif command.stage in ("opcode", "operand", "high"):
+            if command.stage == "opcode":
                 state["length"] = m.phase_output(k.FETCH_LENGTH, range(4))
-            if stage == "opcode" and state["length"] >= 2:
+            if command.stage == "opcode" and state["length"] >= 2:
                 self.schedule(i, "operand", m.fetch_edge + 4)
-            elif stage == "operand" and state["length"] >= 3:
+            elif command.stage == "operand" and state["length"] >= 3:
                 self.schedule(i, "high", m.fetch_edge + 8)
             else:
                 state["stage"] = "prepare"
+        elif command.stage == "bus":
+            if command.flag:
+                lo, hi, value = [m.phase_output(f, range(256)) for f in command.families]
+                address = lo + 256 * hi
+                m.phase_attempts.append((command.flag, address, value))
+                if m.host.cpu_accessible(address, m.bus_control, True):
+                    if address == 0xFF46:
+                        m.validate_dma_source(value, m.mapper_fields)
+                    m.host.write(address, value)
+                    self.inputs(i)
+                    m.phase_writes.append((command.flag, address, value))
+            self.next_bus(i)
+        else:
+            raise RuntimeError("invalid compiled command phase")
+
+    def transition(self, i):
+        m, state = self.machines[i], self.states[i]
+        stage = state["stage"]
+        now = m.host.cycle
+        if stage in COMMAND_STAGES:
+            command = self.prepare_command(i)
+            if command is not None:
+                self.command(i, command.token)
+                self.finish_command(i, command)
         elif stage == "prepare":
             reads, writes, ack = m.phase_schedule()
             if ack // 256 == k.PHASE_ACK:
@@ -138,22 +190,6 @@ class PhasedLinkedMachines:
                 )
                 if when
             ]
-            self.next_bus(i)
-        elif stage == "bus":
-            when, command, flag, families = state["queue"].pop(0)
-            self.inputs(i, bus=True)
-            m.read_elapsed = when
-            self.command(i, command)
-            if flag:
-                lo, hi, value = [m.phase_output(f, range(256)) for f in families]
-                address = lo + 256 * hi
-                m.phase_attempts.append((flag, address, value))
-                if m.host.cpu_accessible(address, m.bus_control, True):
-                    if address == 0xFF46:
-                        m.validate_dma_source(value, m.mapper_fields)
-                    m.host.write(address, value)
-                    self.inputs(i)
-                    m.phase_writes.append((flag, address, value))
             self.next_bus(i)
         elif stage == "commit":
             elapsed = m.read_elapsed

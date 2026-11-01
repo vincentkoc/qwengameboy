@@ -281,7 +281,8 @@ class Machine:
         self.inference_epoch += 1
         return declaration
 
-    def inject(self, events):
+    def injection_inputs(self, events):
+        """Prepare logged host inputs without advancing model arithmetic."""
         if self.halt_io is not None:
             events = self.halt_io.filter(events)
         for event in events:
@@ -303,6 +304,10 @@ class Machine:
                     token(k.SEED_VAL, event.value),
                 ]
             self.input_trace.append((event, tuple(inputs)))
+            yield tuple(inputs)
+
+    def inject(self, events):
+        for inputs in self.injection_inputs(events):
             self.feed(inputs)
 
     def set_buttons(self, buttons):

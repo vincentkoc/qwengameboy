@@ -7,13 +7,14 @@ from qwengameboy.async_link import PhasedLinkedMachines
 from qwengameboy.current_sample_weights import compact
 from qwengameboy.feedback import FeedbackMachine, StockExecutor
 from qwengameboy.native_runtime import native_machine
-from qwengameboy.parallel_link import ParallelCommitMachines
+from qwengameboy.parallel_link import ParallelCommitMachines, ParallelPhaseMachines
 from qwengameboy.sparse_weights import emit
 from qwengameboy.stock_loader import from_circuit
 
 
+@pytest.mark.parametrize("scheduler_class", [ParallelCommitMachines, ParallelPhaseMachines])
 @pytest.mark.parametrize("bus_start", [False, True], ids=["end-of-M", "start-of-M"])
-def test_parallel_one_tap_retirements_and_phases_match_actual_stock_hf(bus_start):
+def test_parallel_one_tap_retirements_and_phases_match_actual_stock_hf(bus_start, scheduler_class):
     torch.set_num_threads(1)
     compiled = core.compile_core(
         ((0, "rom"), (0xC000, "ram")),
@@ -38,7 +39,7 @@ def test_parallel_one_tap_retirements_and_phases_match_actual_stock_hf(bus_start
             for image in programs
         ]
     )
-    with ParallelCommitMachines(
+    with scheduler_class(
         *[native_machine(compiled, weights, image) for image in programs]
     ) as parallel:
         stock_step, *_ = checked_driver(stock, programs)

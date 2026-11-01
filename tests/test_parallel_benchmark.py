@@ -5,11 +5,17 @@ from qwengameboy.current_sample_weights import compact
 from qwengameboy.parallel_benchmark import one, run
 
 
-def test_asymmetric_original_programs_match_all_states_with_post_execution_check(circuit):  # noqa: F811
+@pytest.mark.parametrize("phase_parallel", [False, True])
+def test_asymmetric_original_programs_match_all_states_with_post_execution_check(
+    circuit,  # noqa: F811
+    phase_parallel,
+):
     weights = compact(circuit)
     programs = [b"\x00\x18\xfd", b"\x04\x18\xfd"]
     serial, original, _ = one(weights, programs, parallel=False, records=32)
-    parallel, changed, _ = one(weights, programs, parallel=True, records=32)
+    parallel, changed, _ = one(
+        weights, programs, parallel=True, records=32, phase_parallel=phase_parallel
+    )
     assert original == changed
     for key in (
         "checked_records",
@@ -21,7 +27,8 @@ def test_asymmetric_original_programs_match_all_states_with_post_execution_check
     ):
         assert serial[key] == parallel[key]
     assert sum(serial["checked_records"]) == 32
-    assert serial["parallel_commit_batches"] == 0 < parallel["parallel_commit_batches"]
+    assert serial["parallel_commit_batches"] == 0
+    assert parallel["parallel_phase_batches" if phase_parallel else "parallel_commit_batches"] > 0
     assert all(r["independent_check"]["wall_seconds"] > 0 for r in (serial, parallel))
 
 
