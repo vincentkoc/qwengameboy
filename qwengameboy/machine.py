@@ -56,8 +56,8 @@ class Machine:
             )
         ):
             raise ValueError("divider serial timing requires a reset entry")
-        if dma_timing not in ("legacy", "dmg") or (
-            dma_timing == "dmg"
+        if dma_timing not in ("legacy", "dmg", "dmg-cycle") or (
+            dma_timing in ("dmg", "dmg-cycle")
             and (
                 host_start is not None
                 or ram_image is not None
@@ -66,6 +66,10 @@ class Machine:
             )
         ):
             raise ValueError("DMG DMA timing requires a reset entry with emitted write phases")
+        if dma_timing == "dmg-cycle" and (
+            lcd_timing != "dmg" or not split_bus or not compiled.tables.get("bus_start")
+        ):
+            raise ValueError("per-T DMA timing requires DMG LCD, split bus and start-of-M phases")
         self.timing = timing
         if lcd_startup not in ("legacy", "dmg") or (
             lcd_startup == "dmg"

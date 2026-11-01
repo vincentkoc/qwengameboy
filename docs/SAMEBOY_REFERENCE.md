@@ -450,3 +450,23 @@ the independent write clocks at T=5,472, or T=5,648 / 5,696 with restart. Their
 765 / 796 checked records and pending-DMA disk continuations still pass. This
 qualifies the observation and write boundary; instruction-boundary OAM equality
 alone cannot establish sub-M copy timing or complete DMA/PPU collision behavior.
+
+## Separate per-T DMA profile
+
+`dma_timing="dmg-cycle"` uses the independently observed first byte at +6 T,
+last byte at +642 T and final bus release at +646 T after the emitted write.
+The older `dmg` profile remains the qualified M-boundary timeline. The new
+profile also suppresses public STAT mode 2 for the complete warmup/copy/tail
+interval while keeping the IRQ mode separate. It requires reset entry, DMG LCD
+clocks, split read/write gates and start-of-M emitted phases. Schema 17 validates
+the pending source, deadline, data cursor and selected profiles; older snapshots
+cannot silently select the new timeline.
+
+The independent per-T matrix checks all 160 bytes and LY/STAT/IF/IRQ latches
+over seven line-1 entry dots, six enable masks and twelve restart edges. Actual
+full-memory execution separately produces two matching independent PPU images,
+the visible coordinate-formula frame and C-checked OAM readback markers. The
+pending-pipeline disk continuation preserves complete numeric state and histories.
+This is still a disclosed host DMA/PPU. A visible diagnostic identifies eight
+stale object pixels for DMA beginning after selection and before fetch; sprite
+fetch collisions and OAM corruption remain outside this profile's qualification.

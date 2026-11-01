@@ -2616,3 +2616,37 @@ Two actual start-of-M HRAM guests also pass in 34.44 s: 765 / 796 records,
 independent OAM. Emitted DMA writes equal the C callbacks at T=5,472, or
 T=5,648 and 5,696 for restart. This rules out a guessed CPU write offset as
 the explanation for the remaining two-T raw-peripheral copy discrepancy.
+
+## Per-T DMA data and STAT profile
+
+The separate `dma_timing="dmg-cycle"` profile now copies its first/last bytes at
+write+6 / +642 T and releases the final tail at +646 T. Warmup and tail suppress
+public OAM mode without replacing the independent STAT IRQ mode. OAM selection
+also recognizes the full active interval. Reset entry requires DMG LCD clocks,
+split bus gates and start-of-M emitted phases. Peripheral schema 17 rejects
+ambiguous new pipeline latches and prevents older schemas from selecting this
+profile; existing `legacy` and `dmg` execution retain their timelines.
+
+All 160 OAM bytes, active status, LY/STAT/IF and both IRQ latches match the
+CPU-disabled independent peripheral at every T across 42 entry combinations
+and 12 restart edges, including first/last-copy and tail boundaries. All 55
+matrix/admission/replay cases pass in 8.04 s. Existing compatibility/admission
+selection passes 16 cases in 3.32 s.
+
+An original actual-weight full-memory guest supplies all tiles, WRAM source and
+HRAM instructions through CPU stores, starts DMA with LCD enabled, then reads
+recurrent OAM into markers `16,16,42`. It passes 35,434 scalar-checked records /
+143,912 T, both independent PPU images, the full-C final markers/pixels and the
+coordinate formula. The observed/emitted FF46 write is T=3,500. Exact disk
+continuation from the checked pending pipeline at record 431 passes for every
+numeric bit, position and complete host/input/CPU/phase history. The test passes
+in 62.04 s: compile 5.446254 s, emit 20.079563 s, construct 2.623006 s; initial
+execution 17.120782 s, following execution 4.672908 s. These are separate costs,
+not a game FPS claim.
+
+A separate visible-overlap diagnostic still finds eight stale object pixels
+when DMA starts after OAM selection but before sprite fetch. Entry at line-1
+dots 0 / 300 matches; dots 20 / 76 differ on eight pixels in row 1. This new
+profile qualifies data/STAT timing and the stable actual frame, not complete
+sprite-fetch collision or OAM-corruption behavior. Active commercial runs keep
+their already selected profiles.

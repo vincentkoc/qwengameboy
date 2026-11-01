@@ -87,7 +87,9 @@ class Peripherals:
             raise ValueError("invalid split bus profile")
         if self.serial_timing not in ("fixed", "divider"):
             raise ValueError("invalid serial timing profile")
-        if self.dma_timing not in ("legacy", "dmg"):
+        if self.dma_timing not in ("legacy", "dmg", "dmg-cycle") or (
+            self.dma_timing == "dmg-cycle" and (self.lcd_timing != "dmg" or not self.split_bus)
+        ):
             raise ValueError("invalid DMA timing profile")
         if self.lcd_startup not in ("legacy", "dmg"):
             raise ValueError("invalid LCD startup profile")
@@ -240,7 +242,7 @@ class Peripherals:
                 self.update_stat()
         elif address == 0xFF46:
             self.mirror[address] = value
-            if self.dma_timing == "dmg":
+            if self.dma_timing in ("dmg", "dmg-cycle"):
                 # Restart replaces the data pipeline immediately while keeping
                 # an already occupied bus blocked during the new warmup.
                 self.dma_wait_active = bool(
@@ -250,9 +252,12 @@ class Peripherals:
                     or self.dma_pending_source is not None
                 )
                 self.dma_index, self.dma_dot, self.dma_tail = 160, 0, 0
-            # Bus activation begins at M=2. Legacy data copies begin at M=3.
+            # The original profiles sample at M boundaries. The separate
+            # per-T profile observes the first byte two T earlier, at +6.
             self.dma_pending_source = value << 8
-            self.dma_start_cycle = self.cycle + 8
+            self.dma_start_cycle = self.cycle + (6 if self.dma_timing == "dmg-cycle" else 8)
+            if self.dma_timing == "dmg-cycle":
+                self.update_stat()
         elif address == 0xFF02:
             if self.serial_timing == "divider":
                 # SC resets the count before clocking the *old* control value.
@@ -315,6 +320,10 @@ class Peripherals:
                     else mode
                 )
         if not on:
+            mode = 0
+        if mode == 2 and self.dma_timing == "dmg-cycle" and self.dma_ppu_active():
+            # DMA hides OAM mode readback, while the independent IRQ circuit
+            # retains its own mode. Warmup and the final bus tail count here.
             mode = 0
         if self.lcd_timing == "dmg" and (not on or self.lcd_first_line and self.lcd_dot < 2):
             # LCD-off writes do not evaluate LY=LYC. Enable evaluates it at T=2.
@@ -417,7 +426,7 @@ class Peripherals:
                 self.dma_source, self.dma_index, self.dma_dot = self.dma_pending_source, 0, 0
                 self.dma_pending_source = None
                 self.dma_wait_active = False
-                if self.dma_timing == "dmg":
+                if self.dma_timing in ("dmg", "dmg-cycle"):
                     self.dma_copy()
             if (
                 self.stat_timing == "legacy" and self.stat_write_until
@@ -478,8 +487,13 @@ class Peripherals:
         )
         self.dma_index += 1
         self.dma_dot = 0
-        if self.dma_timing == "dmg" and self.dma_index == 160:
+        if self.dma_timing in ("dmg", "dmg-cycle") and self.dma_index == 160:
             self.dma_tail = 4
+
+    def dma_ppu_active(self):
+        if self.dma_timing == "dmg-cycle":
+            return bool(self.dma_pending_source is not None or self.dma_index < 160 or self.dma_tail)
+        return self.dma_index < 160
 
     @staticmethod
     def dma_address(source, index):
@@ -582,7 +596,7 @@ class Peripherals:
                 i = dot // 2 - 1
                 obj = tuple(m[0xFE00 + 4 * i : 0xFE04 + 4 * i])
                 if (
-                    self.dma_index == 160
+                    not self.dma_ppu_active()
                     and len(self.line_sprites) < 10
                     and 0 <= self.ly - (obj[0] - 16) < (16 if m[0xFF40] & 4 else 8)
                 ):
@@ -726,7 +740,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 16, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 17, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -749,11 +763,26 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        if state.get("dma_timing") == "dmg-cycle" and (
+            snapshot["version"] < 17 or state.get("lcd_timing") != "dmg"
+            or state.get("split_bus") is not True
+            or type(state.get("dma_dot")) is not int or not 0 <= state["dma_dot"] < 4
+            or type(state.get("dma_index")) is not int or not 1 <= state["dma_index"] <= 160
+            or state.get("dma_pending_source") is not None and (
+                type(state["dma_pending_source"]) is not int
+                or not 0 <= state["dma_pending_source"] <= 0xFF00
+                or state["dma_pending_source"] & 255
+                or type(state.get("dma_start_cycle")) is not int
+                or not state["cycle"] < state["dma_start_cycle"] <= state["cycle"] + 6
+                or state["dma_index"] != 160 or state["dma_dot"] != 0
+            )
+        ):
+            raise ValueError("invalid per-T DMA timing or pending pipeline")
         if snapshot["version"] >= 16:
             profile, mask, until = (
                 state.get(name) for name in ("stat_timing", "stat_write_mask", "stat_write_until")
@@ -887,7 +916,7 @@ class Peripherals:
         ):
             raise ValueError("legacy snapshot cannot carry divider serial timing")
         if snapshot["version"] >= 11:
-            if state.get("dma_timing") not in ("legacy", "dmg"):
+            if state.get("dma_timing") not in ("legacy", "dmg", "dmg-cycle"):
                 raise ValueError("invalid DMA timing profile")
             if type(state.get("dma_tail")) is not int or not 0 <= state["dma_tail"] <= 4:
                 raise ValueError("invalid DMA bus tail")
