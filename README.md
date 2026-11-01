@@ -44,6 +44,14 @@ The [private reproducible demo](docs/DEMO.md) now checks a local pretrained
 RIGHT action through STOP wake, guest logic and a complete independently checked
 homebrew frame: 2,994 emitted CPU instructions, no idle skipping.
 
+The newer [combined-model proof](docs/MERGED_MODEL.md) loads pretrained Qwen text
+layers and exact full-memory SM83 blocks from one safe bundle. Two learned
+decisions, completed homebrew frames and fresh-loader continuation pass independent
+checks. Its [offline replay exporter](docs/DEMO.md) produces one self-contained
+HTML file from the retained evidence; the page performs no inference. The runtime
+uses an explicit stream gate and host peripherals, rather than a stock-HF dense
+merged model.
+
 [Hardware-derived DMA and timer checks](docs/DMA_TIMER.md) cover start/restart
 delay, source aliases and timer reload write windows through emitted CPU phases.
 An optional beginning-of-M-cycle coefficient profile also matches the selected

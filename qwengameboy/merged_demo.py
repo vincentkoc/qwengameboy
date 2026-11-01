@@ -1,0 +1,262 @@
+"""Export an offline, original-homebrew replay of a checked merged proof.
+
+This displays retained evidence; it performs no inference and adds no proof.
+The raw machine-local report, observations and paths are never embedded.
+"""
+
+import argparse
+import base64
+import hashlib
+import html
+import json
+import math
+import re
+import subprocess
+from pathlib import Path
+
+from .capture_check import decode_capture_png
+from .player import Action
+from .playerframeproof import expected_frame, program
+from .playerproof import MODEL, REVISION, WEIGHTS_SHA256
+from .reference_play import write_private
+
+SOURCES = (
+    "merged.py",
+    "mergedproof.py",
+    "language_int8.py",
+    "tensor_kernel.c",
+    "machine.py",
+    "peripherals.py",
+    "native_backend.py",
+    "numpy_backend.py",
+)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def verify_sources(report, commit):
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("source commit must be a complete lowercase Git SHA")
+    root = Path(__file__).resolve().parents[1]
+    for name in SOURCES:
+        source = subprocess.run(
+            ["git", "show", f"{commit}:qwengameboy/{name}"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        ).stdout
+        if digest(source) != report["source_hashes"][name]:
+            raise ValueError(f"proof source differs from declared commit: {name}")
+
+
+def evidence(report, encoded):
+    """Admit only the passing bf16 two-turn fixture and its retained pixels."""
+    if report.get("format") != "qwengameboy.merged-proof.v1":
+        raise ValueError("a completed merged proof report is required")
+    expected_provenance = {
+        "model": MODEL,
+        "revision": REVISION,
+        "language_sha256": WEIGHTS_SHA256,
+        "language_license": "Apache-2.0",
+    }
+    if report.get("provenance") != expected_provenance or report.get("language_int8_modules") != []:
+        raise ValueError("this demo requires the checked pinned bf16 source")
+    if report["language_device"] != "cpu" or report["language_dtype"] != "torch.bfloat16":
+        raise ValueError("this replay describes CPU-only bf16 inference")
+    for name in ("torch_threads", "logical_cpu_count"):
+        if type(report[name]) is not int or report[name] <= 0:
+            raise ValueError("observed thread and CPU counts are required")
+    if report.get("homebrew_sha256") != digest(program().ljust(1 << 20, b"\0")):
+        raise ValueError("only this project's original homebrew is admitted")
+    pixels = decode_capture_png(encoded)
+    if (
+        digest(encoded) != report.get("image_sha256")
+        or digest(pixels) != report.get("frame_sha256")
+        or pixels != expected_frame()
+    ):
+        raise ValueError("retained image, pixel hash and homebrew formula must agree")
+    check = report["independent_check"]
+    language = check["language"]
+    if (
+        check["cpu"] != "every retirement and read/write phase independently replayed"
+        or check["frame"] != "23040 pixels match independent pinned C and coordinate formula"
+        or language["max_absolute_logit_error"] != 0
+        or type(language["stock_call_count"]) is not int
+        or language["stock_call_count"] <= 0
+        or language["greedy_matches"] != language["stock_call_count"]
+        or language["comparison"]
+        != "all logits bit-identical to unchanged official stock pretrained Qwen"
+        or report["continuation"]
+        != "safe disk snapshot and fresh combined loader: exact language logits, all CPU numeric bits and host state"
+    ):
+        raise ValueError("CPU, pixel, stock-logit and fresh-loader checks must all pass")
+    decisions, executions = report["decisions"], report["executions"]
+    observations = report["observations"]
+    if len(decisions) != 2 or len(executions) != 2 or len(observations) != 2:
+        raise ValueError("exactly two completed action/frame turns are required")
+    if observations[1]["screen_sha256"] != digest(pixels) or observations[1]["frames"] != 1:
+        raise ValueError("the following learned decision must observe the checked first frame")
+    turns = []
+    for decision, execution in zip(decisions, executions, strict=True):
+        action = Action.parse(decision["response"])
+        if action != Action(("RIGHT",), 1) or decision["action"] != {
+            "buttons": ["RIGHT"],
+            "frames": 1,
+        }:
+            raise ValueError("retained learned actions must match the guided fixture")
+        for key in ("instructions", "cpu_forward_tokens"):
+            if type(execution[key]) is not int or execution[key] <= 0:
+                raise ValueError("positive actual CPU instruction and token counts required")
+        fields = {
+            "decision_s": decision["wall_seconds"],
+            "prefill_s": decision["prefill_wall_seconds"],
+            "first_token_s": decision["first_token_wall_seconds"],
+            "decode_s": decision["decode_wall_seconds"],
+            "bridge_s": decision["bridge_wall_seconds"],
+            "frame_s": execution["wall_seconds"],
+            "frame_cpu_s": execution["cpu_seconds"],
+        }
+        if any(
+            type(n) not in (float, int) or not math.isfinite(n) or n < 0 for n in fields.values()
+        ):
+            raise ValueError("finite nonnegative measured durations required")
+        turns.append(
+            {
+                **fields,
+                "instructions": execution["instructions"],
+                "tokens": execution["cpu_forward_tokens"],
+            }
+        )
+    if check["instructions"] != 3 + sum(t["instructions"] for t in turns) + 8:
+        raise ValueError("checked retirements must include preparation, frames and continuation")
+    return {
+        "turns": turns,
+        "checked": check["instructions"],
+        "stock_calls": language["stock_call_count"],
+        "threads": report["torch_threads"],
+        "cpus": report["logical_cpu_count"],
+    }
+
+
+def render(report, encoded, source_commit, report_sha256):
+    data = evidence(report, encoded)
+    # An explicit allowlist keeps private paths, observations and arbitrary
+    # report text out of the shareable document. Escape the script context too.
+    payload = json.dumps(data, allow_nan=False).replace("<", "\\u003c")
+    hashes = "".join(
+        f"<dt>{label}</dt><dd>{html.escape(value)}</dd>"
+        for label, value in (
+            ("Proof source commit", source_commit),
+            ("Retained report SHA-256", report_sha256),
+            ("Combined bundle SHA-256", report["bundle_sha256"]),
+            ("CPU trace SHA-256", report["trace_sha256"]),
+            ("Frame pixel SHA-256", report["frame_sha256"]),
+        )
+    )
+    image = base64.b64encode(encoded).decode("ascii")
+    return (
+        TEMPLATE.replace("__PAYLOAD__", payload)
+        .replace("__IMAGE__", image)
+        .replace("__HASHES__", hashes)
+    )
+
+
+TEMPLATE = """<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>QwenGameBoy · checked merged-model replay</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10151b;color:#e8eef4}
+body{max-width:1100px;margin:auto;padding:32px 20px;line-height:1.5}h1{font-size:2rem;margin-bottom:0}
+.muted{color:#b0beca}.tag{color:#8be0ba}main{display:grid;grid-template-columns:minmax(320px,1fr) 1fr;gap:28px;margin:24px 0}
+.panel{background:#1a232d;border:1px solid #364755;border-radius:12px;padding:20px}
+figure{margin:0}img{display:block;width:100%;max-width:480px;image-rendering:pixelated;background:white;margin:auto}
+button{font:inherit;background:#263644;color:inherit;border:1px solid #647e91;padding:10px 16px;border-radius:8px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}nav{display:flex;gap:16px;align-items:center;margin-top:16px}
+pre{white-space:pre-wrap}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #3b4c59;padding:7px}
+th{font-weight:500}dd{margin:0 0 12px;font-family:monospace;overflow-wrap:anywhere}dt{color:#b0beca}
+details{margin:24px 0}#blank{min-height:330px;display:grid;place-content:center;color:#b0beca} [hidden]{display:none!important}
+@media(max-width:760px){main{grid-template-columns:1fr}body{padding:16px}h1{font-size:1.6rem}}
+</style>
+<p class="tag">Original homebrew · one loadable combined model · retained evidence</p>
+<h1>Qwen chooses. Compiled SM83 executes.</h1>
+<p class="muted">Offline replay of a verified run. This page performs no inference. Steps are navigated manually; playback speed says nothing about execution speed.</p>
+<main><section class="panel"><figure><div id="blank">No completed frame yet</div>
+<img id="screen" hidden alt="Actual checked compiled homebrew output: an 8 by 8 striped sprite at x=8 on a white screen" src="data:image/png;base64,__IMAGE__">
+<figcaption id="caption" class="muted">Initial observation: text shade grid</figcaption></figure>
+<nav aria-label="Evidence steps"><button id="previous" disabled>Previous</button><span id="position"></span><button id="next">Next</button></nav></section>
+<section class="panel" aria-live="polite"><h2 id="stage"></h2><p id="description"></p><pre id="response"></pre>
+<table><tbody id="metrics"></tbody></table></section></main>
+<section class="panel"><h2>What was checked</h2><p id="checks"></p>
+<p>Frozen pretrained Qwen3.5-0.8B text layers and exact emitted CPU blocks share one custom routed model and safe weight file. Language and machine caches remain separate. The host supplies PPU, DMA, timer, joypad and other peripherals. Raw CPU tokens stay out of language context.</p>
+<p>This is a guided RIGHT/1 smoke task using text observations. The guest polls direction during initial sprite setup; the second action advances the live machine without polling direction again. It establishes no autonomous strategy, vision, commercial boot or trade result. End-of-M bus sampling and legacy host peripheral profiles were used.</p>
+<p id="hardware"></p><p>Setup and all independent checking are outside frame execution. See the measured wall and CPU times above; no real-time game FPS is claimed.</p></section>
+<details><summary>Hashes and reproduction</summary><dl>__HASHES__</dl>
+<p>The retained report asserts the independent checks; this export binds its image and source hashes and does not rerun or cryptographically attest those checks.</p>
+<pre>python -m qwengameboy.mergedproof --language PINNED_QWEN_DIR \\
+  --cpu FULL_MEMORY_CPU_WEIGHTS --work PRIVATE_PROOF_DIR
+python -m qwengameboy.merged_demo --report PRIVATE_PROOF_DIR/proof.json \\
+  --image PRIVATE_PROOF_DIR/compiled-homebrew.png \\
+  --source-commit FULL_PROOF_SOURCE_COMMIT --output PRIVATE_DEMO.html</pre>
+<p>No downloads or commercial assets are needed by the replay exporter. Reproducing inference requires the pinned local public weights, compiled CPU checkpoint and project's locked dependencies. See docs/MERGED_MODEL.md.</p></details>
+<noscript>This replay needs local JavaScript for manual navigation. It makes no network requests.</noscript>
+<script>
+'use strict';
+const proof=__PAYLOAD__;
+const steps=[
+ ['Learned decision 1','The original homebrew has selected direction buttons and entered STOP. Pretrained Qwen receives the initial text observation and generates the strict action.',0,false],
+ ['Compiled frame 1','The internally consumed button edge wakes the emitted CPU. Guest instructions read JOYP, compute x=8, draw the sprite and complete a host-rendered frame.',0,true],
+ ['Observation returns to Qwen','The completed frame becomes a text shade grid. The preserved pretrained language cache continues and produces its next action.',1,true],
+ ['Compiled frame 2','The same machine continues to a second completed frame. Both state banks also pass safe disk rewind and fresh combined-loader continuation.',1,true]
+];
+let index=0;
+function update(){
+ const [title,description,turn,visible]=steps[index], t=proof.turns[turn];
+ document.getElementById('stage').textContent=title;
+ document.getElementById('description').textContent=description;
+ document.getElementById('position').textContent=`${index+1} / ${steps.length}`;
+ document.getElementById('response').textContent='Actual learned response: {"buttons": ["RIGHT"], "frames": 1}';
+ document.getElementById('screen').hidden=!visible;document.getElementById('blank').hidden=visible;
+ document.getElementById('caption').textContent=visible ? `Checked compiled-host frame ${index===3?2:1} · 160 × 144 original pixels` : 'Initial observation: text shade grid';
+ const rows=[['Decision wall',t.decision_s.toFixed(3)+' s'],['Prefill / first token',t.prefill_s.toFixed(3)+' / '+t.first_token_s.toFixed(3)+' s'],['Decode / bridge',t.decode_s.toFixed(3)+' / '+t.bridge_s.toFixed(6)+' s'],['Frame wall / process CPU',t.frame_s.toFixed(3)+' / '+t.frame_cpu_s.toFixed(3)+' s'],['Actual CPU instructions / forwards',t.instructions.toLocaleString()+' / '+t.tokens.toLocaleString()]];
+ const body=document.getElementById('metrics');body.replaceChildren();
+ for(const [label,value] of rows){const row=document.createElement('tr');for(const [tag,text] of [['th',label],['td',value]]){const cell=document.createElement(tag);cell.textContent=text;row.append(cell)}body.append(row)}
+ document.getElementById('previous').disabled=index===0;document.getElementById('next').disabled=index===steps.length-1;
+}
+document.getElementById('checks').textContent=`${proof.checked.toLocaleString()} CPU retirements and bus phases independently replayed; 23,040 pixels match pinned C and the original formula; ${proof.stock_calls} retained language logit vectors match unchanged stock pretrained Qwen bit for bit. Both state banks resume exactly after disk and fresh-loader continuation.`;
+document.getElementById('hardware').textContent=`Recorded CPU-only workload: ${proof.cpus} observed logical CPUs, ${proof.threads} Torch threads, bf16 learned layers and exact CPU state. This page does not measure the machine viewing it.`;
+document.getElementById('previous').onclick=()=>{index--;update()};document.getElementById('next').onclick=()=>{index++;update()};update();
+</script></html>
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--image", type=Path, required=True)
+    parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if args.output.resolve() in (args.report.resolve(), args.image.resolve()):
+        parser.error("output must differ from retained proof inputs")
+    raw = args.report.read_bytes()
+    report = json.loads(raw)
+    verify_sources(report, args.source_commit)
+    page = render(report, args.image.read_bytes(), args.source_commit, digest(raw)).encode()
+    write_private(args.output, page)
+    print(
+        json.dumps(
+            {
+                "format": "qwengameboy.merged-demo.v1",
+                "bytes": len(page),
+                "sha256": digest(page),
+                "inference": False,
+            }
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

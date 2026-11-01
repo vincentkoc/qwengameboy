@@ -1,4 +1,56 @@
-# Reproducible private homebrew demo
+# Reproducible homebrew demonstrations
+
+## Current combined-model proof and offline replay
+
+The [merged-model acceptance](MERGED_MODEL.md) uses one loadable bundle containing
+frozen pretrained Qwen text layers and exact emitted full-memory SM83 blocks.
+Two learned actions run internally through the compiled CPU, complete original
+homebrew frames through the disclosed host PPU, and return observations to the
+preserved language context. All CPU/access records, pixels, retained stock
+language logits and disk/fresh-loader continuation pass independent checks.
+This is a custom routed runtime, not a stock-HF dense merged checkpoint.
+
+Reproduce the actual inference proof with local pinned public weights:
+
+```sh
+python -m qwengameboy.mergedproof --language PINNED_QWEN_DIR \
+  --cpu FULL_MEMORY_CPU_WEIGHTS --work PRIVATE_PROOF_DIR
+```
+
+Export its retained evidence to one offline HTML file outside the repository:
+
+```sh
+python -m qwengameboy.merged_demo --report PRIVATE_PROOF_DIR/proof.json \
+  --image PRIVATE_PROOF_DIR/compiled-homebrew.png \
+  --source-commit FULL_PROOF_SOURCE_COMMIT --output PRIVATE_DEMO.html
+```
+
+The complete source commit must match all eight retained implementation hashes.
+The exporter admits the passing pinned bf16 fixture, decodes the actual PNG,
+checks image/pixel hashes and the original homebrew formula, and checks the
+report's CPU, stock-logit, continuation, action and count assertions. A rejected
+int8 decision, different image, missing frame or failed check cannot be displayed
+as this passing proof. The retained report is evidence, not a signed attestation;
+export does not rerun its independent models.
+
+The HTML embeds only selected evidence and the original homebrew PNG. It omits
+raw observations, machine-local paths and the full private report. There are no
+network resources or commercial assets. Manual navigation shows the two actual
+learned decisions, internally executed frames, observed measurements and explicit
+host/model boundaries. Navigation is replay, not inference or real-time playback.
+The second action advances the live machine; this guest polls direction only
+during initial sprite setup. No autonomous strategy, commercial boot or trade is
+established. No public posting or visibility change is implied.
+
+The retained real export passes source/hash admission at proof source `bc3a2ee`.
+Thirteen exporter regressions cover mismatched evidence, private-field omission,
+HTML escaping, source revision binding and execution of all four navigation steps
+in a local JavaScript runtime. Two existing independent-checker regressions also
+pass (15 tests, 9.86 s). Browser access is unavailable on the worker, so rendered
+visual inspection of this HTML remains unverified. The embedded original PNG
+retains its independent pixel proof.
+
+## Earlier separate-controller proof
 
 The standalone SM83 circuit runs in actual emitted Qwen3.5-compatible weights.
 A separate local pretrained Qwen text controller chooses buttons. The host

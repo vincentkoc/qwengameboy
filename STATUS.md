@@ -2866,3 +2866,32 @@ and adjacent provenance are refreshed from the same checked run. These remain
 private reference-prepared segment/final-frame proofs with a disclosed host PPU;
 no full-animation, uninterrupted-boot or compiled-trade claim is added. Existing
 boot, continuous full-turn and paired-cable runs retain their selected profiles.
+
+## Offline merged-model evidence replay
+
+`python -m qwengameboy.merged_demo` now exports a self-contained HTML replay of
+the passing merged proof. It binds all eight retained implementation hashes to
+the declared full source commit, decodes the supplied original homebrew PNG,
+checks its byte/pixel hashes and formula, and admits only the passing pinned
+bf16 action/frame/stock-logit/continuation report. Failed or quantized candidates
+cannot be presented as this passing run. The page includes selected measurements,
+explicit custom-runtime/host boundaries and manually navigated learned decisions
+and frames; it performs no inference and claims no playback throughput.
+
+The private real export passes admission against proof source `bc3a2ee`; it
+contains no commercial assets, full raw report, private paths or observations.
+Thirteen export/admission/source/privacy/navigation cases plus two existing
+independent-checker cases pass in 9.86 s. Ruff passes. Browser access is unavailable
+on this worker, so rendered HTML visual inspection remains unverified; the
+retained embedded PNG's independent pixel proof is unchanged. Actual reproduction
+and replay commands are in `docs/DEMO.md`.
+
+Post-integration profiling of a frozen checked full-memory boot prefix covers
+128 retirements / 5,042 physical forwards. Every retirement and bus clock passes
+independent replay after profiling. Instrumented forward time is 3.503768 s:
+normalization 0.476860 s, convolution 0.631705 s, GDN 0.168887 s and matrix calls
+1.176157 s. Categories can overlap; three existing commercial jobs were active.
+No game-FPS or kernel improvement is inferred. Two exact argmax variants retain
+all compared state bits but give mixed or essentially flat original-program
+timings; both remain unadopted. The qualified kernel is unchanged. Continuous
+boot, battle-turn and linked-trade jobs continue on their existing routes.

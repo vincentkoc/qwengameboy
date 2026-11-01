@@ -1862,3 +1862,34 @@ literal-token and every-replayed-token checks pass in 410.62 s. Eight independen
 DMA/object/full-frame and DMG-clock disk-continuation checks pass in 132.40 s.
 The candidate is retained. Existing long-running processes keep their loaded
 kernel; later safe resumes use the qualified change.
+
+### Post-merged profile and unadopted argmax screens
+
+The unchanged qualified kernel has SHA-256
+`7f3e0b3c576172cd676880fd41c8be2c002bb81c82d9723e2d39afb2259a89eb`.
+An instrumented frozen full-memory boot prefix executes 128 instructions /
+5,042 physical forwards in 3.532903 s wall / 3.513284 s process CPU, after
+19.110794 s setup. Forward instrumentation records 3.503768 s, with normalization
+0.476860 s, convolution 0.631705 s, GDN 0.168887 s and all matrix calls
+1.176157 s (head 0.250110 s). Categories can overlap and instrumentation adds
+overhead. Independent checking of all retirements and bus clocks follows timing.
+Three existing commercial jobs remain active; this is an operator profile, not
+an isolated benchmark or gameplay FPS measurement.
+
+Two temporary argmax variants preserve finite/unique-winner checks and every
+compared trace, position and numeric state. Four alternating runs of each
+original full-memory program do not establish a useful improvement:
+
+| Variant | boundary17 mean process CPU before / after (s) | store5 mean process CPU before / after (s) |
+|---|---|---|
+| extracted helper | 0.24611825 / 0.24786550 | 0.07115800 / 0.06902325 |
+| inline running maximum and tie flag | 0.28376800 / 0.28396675 | 0.08004950 / 0.07978225 |
+
+The inline comparison separates compiler/emission (7.009062 / 17.150236 s),
+native compile (0.244347 / 0.239166 s), executor construction, reset/ROM, seeding
+and steady execution. Each boundary/store run retains 493 / 145 CPU tokens and
+17 / 5 independent retirements. Checking occurs after timing. Its generic
+finite/tie regression covers all 65,536 bf16 bit patterns, random float vectors
+and late winners; 26 native/arithmetic/journal cases pass in 9.55 s. Mixed helper
+timings and essentially flat inline timings leave both variants unadopted.
+Temporary source/test changes are removed; private measurements remain retained.
