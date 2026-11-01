@@ -112,6 +112,8 @@ def library(root):
                 getattr(lib, "qgb_sameboy_" + name).argtypes = [c.c_void_p] * 2
             lib.qgb_sameboy_cpu.argtypes = [c.c_void_p] * 2
             lib.qgb_sameboy_cpu.restype = None
+            lib.qgb_sameboy_frame_events.argtypes = [c.c_void_p] * 2
+            lib.qgb_sameboy_frame_events.restype = None
             lib.qgb_sameboy_dma.argtypes = [c.c_void_p] * 3
             lib.qgb_sameboy_dma.restype = None
             lib.qgb_sameboy_buttons.argtypes = [c.c_void_p, c.c_uint8]
@@ -189,6 +191,25 @@ class SameBoyReference:
         out = (c.c_uint8 * 65536)()
         self.lib.qgb_sameboy_memory(self.context, out)
         return bytes(out)
+
+    def frame_events(self):
+        """Read-only callback identity and startup state, not PPU clocks.
+
+        Startup may remain pending while LCD is off. Only a normal callback
+        with LCD enabled identifies the first blank on-frame.
+        """
+        self.check_open()
+        out = (c.c_uint64 * 8)()
+        self.lib.qgb_sameboy_frame_events(self.context, out)
+        names = ("normal", "lcd_off", "artificial", "repeat", "skipped")
+        if out[5] >= len(names):
+            raise ValueError("unknown pinned SameBoy frame callback type")
+        return {
+            "counts": dict(zip(names, out[:5], strict=True)),
+            "last_type": names[out[5]] if sum(out[:5]) else None,
+            "last_lcd_enabled": bool(out[6]),
+            "last_startup_pending": bool(out[7]),
+        }
 
     def pixels(self):
         self.check_open()

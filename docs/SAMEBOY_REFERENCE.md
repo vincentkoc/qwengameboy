@@ -6,6 +6,20 @@ must exist locally and match every public Git blob in
 `tests/oracles/sameboy-source.json`; execution never downloads dependencies.
 The Expat notice is preserved in `tests/oracles/sameboy.LICENSE`.
 
+The adapter's read-only `frame_events()` distinguishes normal LCD-on, LCD-off,
+artificial, repeated and skipped callbacks. It retains the callback's LCD enable
+and startup-pending flags outside the guest struct; polling does not advance
+clocks or modify CPU, memory or pixels. A pending startup flag while LCD is off
+is not itself a visible frame. Original guest execution with a long LCD-off
+delay observes three off callbacks, one artificial callback, then a normal blank
+startup frame and two normal stripe frames. The two reference instances retain
+identical CPU/memory/pixel/clock state whether or not this metadata is polled.
+
+This observer prepares independent LCD-output qualification. It does not change
+the production renderer or establish its startup clocks. Pan Docs specifies the
+blank first on-frame in [LCD control](https://gbdev.io/pandocs/LCDC.html);
+the pinned SameBoy `display.c` also blanks output in its LCD-turned-on state.
+
 Explicit optional acquisition and qualification:
 
 ```sh

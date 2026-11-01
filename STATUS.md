@@ -2287,3 +2287,13 @@ agreement and existing-output preservation are checked. This qualifies the
 export mechanism, not a commercial clip or full evolution animation. The
 original evolution's active continuation now records nonuniform overworld
 images; independent comparison waits for its immutable final snapshot.
+
+A read-only pinned-SameBoy callback observer now separates normal, LCD-off,
+artificial, repeated and skipped frames and records startup-pending/LCD flags
+outside guest state. An original long-off guest observes three off callbacks,
+one artificial callback, then a blank normal startup frame and two stripe
+frames. Polling retains every CPU, memory, clock and pixel observation against
+an otherwise identical reference instance. Seven independent callback, serial,
+frame/button and rapid-toggle cases pass in 5.71 s (seven slower/unrelated cases
+deselected). Production PPU behavior is unchanged; startup output/timing remains
+a distinct qualification gate.

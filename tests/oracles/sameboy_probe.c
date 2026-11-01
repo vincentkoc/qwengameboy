@@ -8,18 +8,29 @@
 #include <stdlib.h>
 #include <string.h>
 
+_Static_assert(GB_VBLANK_TYPE_NORMAL_FRAME==0 && GB_VBLANK_TYPE_LCD_OFF==1 &&
+               GB_VBLANK_TYPE_ARTIFICIAL==2 && GB_VBLANK_TYPE_REPEAT==3 &&
+               GB_VBLANK_TYPE_SKIPPED_FRAME==4,"unexpected callback enum layout");
+
 struct qgb_sameboy {
     GB_gameboy_t gb;
     struct qgb_sameboy *peer;
     uint32_t pixels[160*144];
     uint64_t clocks,frames,edges;
+    uint64_t frame_types[5];
+    unsigned last_frame_type;
+    bool last_frame_lcd_enabled,last_frame_startup_pending;
     bool outgoing;
 };
 static uint32_t rgb(GB_gameboy_t *g,uint8_t r,uint8_t green,uint8_t b){
     (void)g;(void)green;(void)b;return r;
 }
 static void vblank(GB_gameboy_t *g,GB_vblank_type_t type){
-    (void)type;((struct qgb_sameboy *)GB_get_user_data(g))->frames++;
+    struct qgb_sameboy *p=GB_get_user_data(g);
+    p->frames++;p->last_frame_type=type;
+    if((unsigned)type<5)p->frame_types[type]++;
+    p->last_frame_lcd_enabled=!!(g->io_registers[GB_IO_LCDC]&GB_LCDC_ENABLE);
+    p->last_frame_startup_pending=g->frame_skip_state==GB_FRAMESKIP_LCD_TURNED_ON;
 }
 static void bit_start(GB_gameboy_t *g,bool bit){
     ((struct qgb_sameboy *)GB_get_user_data(g))->outgoing=bit;
@@ -66,6 +77,13 @@ unsigned qgb_sameboy_step(void *context){
 }
 void qgb_sameboy_stats(void *context,uint64_t *out){
     struct qgb_sameboy *p=context;out[0]=p->clocks;out[1]=p->frames;out[2]=p->edges;
+}
+/* Callback metadata only; do not advance clocks or alter the guest/PPU. */
+void qgb_sameboy_frame_events(void *context,uint64_t *out){
+    struct qgb_sameboy *p=context;
+    for(unsigned i=0;i<5;i++)out[i]=p->frame_types[i];
+    out[5]=p->last_frame_type;out[6]=p->last_frame_lcd_enabled;
+    out[7]=p->last_frame_startup_pending;
 }
 /* Read-only instruction-boundary registers/timer state, never execution input. */
 void qgb_sameboy_cpu(void *context,uint16_t *out){
