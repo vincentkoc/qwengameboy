@@ -3794,3 +3794,24 @@ their 53,834/53,833 retirements and all 23,040 C/formula pixels agree under
 both bus profiles. The two never-enabled controls check 51,562/51,561 records.
 No host opcode execution, CPU coefficient change or commercial artifact is
 introduced. [Clock, snapshot and startup limits](docs/FRAME_PROOF.md).
+
+## Faster retained-event loading
+
+Snapshot loading converts validated event headers in bounded 4,096-row batches,
+avoiding four NumPy-scalar conversions per event. It retains every source,
+token/container flag and row/payload bound check. Checkpoint format and CPU
+weights/execution are unchanged.
+
+Two reversed-order pairs load the same immutable full-memory boot snapshot:
+8,443,670 CPU records, 18,687,430 input events and 453,248 host events. Every
+container type/value, packed history and numeric array bit agrees with the
+pinned prior loader. Mean complete-load wall time is 38.954357→27.273666 s
+(29.99% lower); process CPU is 37.408848→26.699393 s (28.63% lower).
+Imports, equality checks and GC are outside timing. These are contended local
+setup costs, with no inference/frame-speed or variance claim.
+
+Twelve checkpoint/history cases pass in 11.13 s. Two expanded batch-boundary
+and malformed-late-row cases pass in 2.23 s, including signed 64-bit extremes,
+container flags and rejection beyond the first batch. Fresh-process token boot
+and packet linked resumes pass in 81.04 s. Ruff and diff checks pass.
+[Raw pairs and limits](docs/PERFORMANCE.md).

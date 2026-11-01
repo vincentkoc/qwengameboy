@@ -102,7 +102,7 @@ def test_packed_event_sequences_preserve_all_types_and_integer_bits(tmp_path):
     from qwengameboy.peripherals import Event
 
     trace = []
-    for i in range(68):
+    for i in range(8209):
         e = Event(-(1 << 63) + i, (1 << 63) - 1 - i, i, ("", "phase", "λ\0")[i % 3])
         tokens = [-(1 << 63), (1 << 63) - 1] if i % 5 else []
         if i & 1:
@@ -138,7 +138,7 @@ def test_packed_event_payload_rejects_malformed_metadata_and_rows(tmp_path):
     from qwengameboy.peripherals import Event
 
     path = tmp_path / "bad.safetensors"
-    checkpoint.save_snapshot([(Event(i, -3, i, "phase"), [i]) for i in range(40)], path)
+    checkpoint.save_snapshot([(Event(i, -3, i, "phase"), [i]) for i in range(4100)], path)
     saved = load_file(path)
     tree = json.loads(zlib.decompress(saved["snapshot_tree"].numpy().tobytes()))
     assert tree["type"] == "event_token_sequence"
@@ -167,7 +167,7 @@ def test_packed_event_payload_rejects_malformed_metadata_and_rows(tmp_path):
     ):
         check(change)
     raw = zlib.decompress(saved[tree["tensor"]].numpy().tobytes())
-    for column, value in ((3, -1), (3, 1), (4, -1), (4, 2), (5, 4)):
+    for column, value in ((3, -1), (3, 1), (4, -1), (4, 2), (5, 4), (4099 * 6 + 3, 1)):
         modified = np.frombuffer(raw, dtype="<i8").copy()
         modified[column] = value
         check(payload=zlib.compress(modified.tobytes()))

@@ -1,5 +1,41 @@
 # Emitted-tensor runtime acceleration
 
+## Retained-event loader batches
+
+The snapshot reader now converts validated numeric event headers through
+bounded 4,096-row `tolist` batches. Source indices, token lengths, flags,
+payload sizes and trailing data remain checked for every row. This avoids four
+Python conversions from NumPy scalars per event. It changes no file format,
+CPU coefficient, inference operation or host peripheral rule.
+
+Two reversed-order pairs load the same immutable full-memory checked snapshot,
+SHA-256 `a05f7197c909319b118036a00823893d512926c75911047fbd7dfcf4547c7854`.
+The prior loader is pinned at `5ab4360c3ae035270d30c0c9c8069df6b33d10c6`.
+All 8,443,670 CPU records, 18,687,430 input events, 453,248 host events,
+container types/values, packed-history bytes and numeric array bits match
+between variants in each pair, outside timing. Input/source hashes remain
+unchanged through the run. Framework imports/source preparation and post-load
+equality checks/GC are excluded; full parsing/validation is included.
+
+| Pair / order | Loader | Complete load wall s | Process CPU s |
+|---|---|---:|---:|
+| 1 / first | prior | 35.015288 | 34.045194 |
+| 1 / second | batched | 27.210935 | 26.957275 |
+| 2 / first | batched | 27.336397 | 26.441511 |
+| 2 / second | prior | 42.893427 | 40.772501 |
+
+Mean wall time falls 38.954357→27.273666 s, 29.99%; mean process CPU falls
+37.408848→26.699393 s, 28.63%. Darwin arm64, 18 logical CPUs, Python 3.13.18;
+three commercial CPU jobs remain active, with private CLI tests during the
+first pair. These two local pairs do not establish isolated variance, RSS
+savings, inference throughput or frame-speed improvement. The private report
+retains exact source hashes and raw measurements. A separate host-copy-only
+screen is not adopted or included in these ratios.
+
+Twelve checkpoint/history tests pass in 11.13 s. Two expanded type/batch-boundary
+and malformed-late-row tests pass in 2.23 s. Two real process-boundary token
+boot/packet linked resumes pass in 81.04 s. No validation is removed.
+
 Latest maintained-kernel waiting-loop pairs and private prepared-program
 measurement policy are recorded at the end of this document. Historical kernel
 increments below remain separate measurements; their ratios are not multiplied.

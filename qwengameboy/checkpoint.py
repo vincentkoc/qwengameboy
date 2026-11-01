@@ -84,6 +84,12 @@ PREVIOUS_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v2"
 LEGACY_SNAPSHOT_FORMAT = "qwengameboy.snapshot.v1"
 
 
+def _integer_rows(array):
+    """Convert validated numeric rows in bounded C-backed batches."""
+    for start in range(0, len(array), 4096):
+        yield from array[start : start + 4096].tolist()
+
+
 def save_snapshot(snapshot, path):
     """One safe numeric file for full recurrent, convolution, host and decoder state."""
     import numpy as np
@@ -336,13 +342,15 @@ def load_snapshot(path):
             header = np.frombuffer(raw, dtype="<i8", count=rows * columns).reshape(rows, columns)
             flat = np.frombuffer(raw, dtype="<i8", offset=rows * columns * 8)
             items, offset = [], 0
-            for row in header:
-                cycle, address, number, source = (int(v) for v in row[:4])
+            for row in _integer_rows(header):
+                if paired:
+                    cycle, address, number, source, length, flags = row
+                else:
+                    cycle, address, number, source = row
                 if not 0 <= source < len(sources):
                     raise ValueError("invalid packed event source")
                 event = Event(cycle, address, number, sources[source])
                 if paired:
-                    length, flags = int(row[4]), int(row[5])
                     if length < 0 or offset + length > tokens or not 0 <= flags <= 3:
                         raise ValueError("invalid packed event tokens")
                     values = flat[offset : offset + length].tolist()
