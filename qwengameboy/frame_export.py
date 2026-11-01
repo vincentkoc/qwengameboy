@@ -22,7 +22,7 @@ def digest(path):
     return h.hexdigest()
 
 
-def export_frame(
+def prepare_frame(
     source_path,
     checked_path,
     report_path,
@@ -34,6 +34,7 @@ def export_frame(
     require_nonuniform=False,
     description=None,
 ):
+    """Validate and encode a final frame without writing either output file."""
     source_path, checked_path, report_path, comparison_path, image_path = (
         private_path(p)
         for p in (source_path, checked_path, report_path, comparison_path, image_path)
@@ -217,6 +218,33 @@ def export_frame(
             else []
         ),
     }
+    return document, encoded
+
+
+def export_frame(
+    source_path,
+    checked_path,
+    report_path,
+    comparison_path,
+    image_path,
+    *,
+    commit,
+    execution_commit=None,
+    require_nonuniform=False,
+    description=None,
+):
+    document, encoded = prepare_frame(
+        source_path,
+        checked_path,
+        report_path,
+        comparison_path,
+        image_path,
+        commit=commit,
+        execution_commit=execution_commit,
+        require_nonuniform=require_nonuniform,
+        description=description,
+    )
+    image_path = private_path(image_path)
     write_private(image_path, encoded)
     write_private(image_path.with_suffix(".json"), (json.dumps(document, indent=2) + "\n").encode())
     return document

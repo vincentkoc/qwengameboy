@@ -284,5 +284,34 @@ and saving succeed. The directory is mode 0700. A failed check cannot finalize
 or record that instruction's new image; missed captures reject rather than
 invent intermediate pixels. This does not perform independent C pixel checks
 or prove a full animation. The host PPU and initial-condition limits remain
-explicit. Review-clip assembly and independent per-frame comparison are later
-consumers of these files.
+explicit. The independent per-frame checker and review-clip exporter consume
+these files separately from execution.
+
+### Private lossless review clip
+
+After `frame_compare --capture-manifest` passes every recorded C frame,
+`qwengameboy.clip_export` can export a native-size GIF using an existing local
+FFmpeg installation. It rechecks the final frame's CPU/access, preparation,
+marker and timing bindings, and the capture manifest's snapshot/trace/image
+hashes. Every included frame must have passed independent C comparison. It
+then decodes the GIF and requires the exact original frame count, order and
+all pixels before writing anything. Four DMG grayscale values are preserved;
+there is no scaling, interpolation or reference-image substitution.
+
+```sh
+uv run python -m qwengameboy.clip_export \
+  --source /private/path/reference-start.safetensors \
+  --checked /private/path/immutable-checked.safetensors \
+  --report /private/path/checked-report.json \
+  --comparison /private/path/frame-comparison.json \
+  --capture-manifest /private/path/frames/capture.json \
+  --clip /private/path/latest-compiled.gif
+```
+
+Playback is a fixed **10 fps review**, unrelated to inference throughput or
+guest cadence. Provenance is adjacent at `latest-compiled.gif.json`, preserving
+any existing PNG's `latest-compiled.json`. It records execution/export commits,
+reference preparation, every capture index/pixel hash, C comparison and codec
+round-trip evidence. A recorded segment is not automatically a full animation,
+uninterrupted boot or complete game milestone. All files remain private and
+outside Git. FFmpeg is an optional output tool, not an execution dependency.

@@ -2270,3 +2270,20 @@ this is not a full-animation claim. Setup/execution/save are separately
 qualified runtime with new private frame recording; no later preparation jump
 or new button input is introduced. Boot, full-turn battle and paired trade
 remain active and incomplete.
+
+Private review-GIF export now requires every captured frame to pass the separate
+C replay, in addition to rechecking final CPU/access, preparation, timing,
+marker, snapshot and trace bindings. Existing local FFmpeg preserves the four
+DMG shades at native 160×144. A decoded round trip must retain every pixel,
+frame count and order before either output is written. Metadata records a fixed
+10-fps review cadence explicitly unrelated to inference throughput or guest
+timing. Its `.gif.json` receipt preserves the existing PNG receipt. It is an
+output consumer; no runtime or CPU arithmetic changes.
+
+Ten codec/admission and actual compiled capture/C/PNG/GIF cases pass in 59.47 s
+(one unchanged scripted-frame case deselected). Repeated identical frames,
+four-shade preservation, decoded frame loss, malformed inputs, missing C frame
+agreement and existing-output preservation are checked. This qualifies the
+export mechanism, not a commercial clip or full evolution animation. The
+original evolution's active continuation now records nonuniform overworld
+images; independent comparison waits for its immutable final snapshot.

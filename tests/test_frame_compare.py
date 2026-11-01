@@ -1,5 +1,6 @@
 import copy
 import json
+import shutil
 
 import pytest
 from test_reference_play import original_cartridge
@@ -7,6 +8,7 @@ from test_reference_play import original_cartridge
 from qwengameboy import checkpoint, core
 from qwengameboy.action_script import ActionScript, completed_snapshot_actions
 from qwengameboy.bootproof import validate
+from qwengameboy.clip_export import export_clip
 from qwengameboy.frame_capture import FrameCapture
 from qwengameboy.frame_compare import compare_frame, parse_transition
 from qwengameboy.frame_export import export_frame
@@ -145,6 +147,31 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
     assert document["proof_status"]["new_frame_pixels_matched"] == 23040
     assert document["proof_status"]["complete_new_frame_intervals"] == 2
     assert document["visual_status"] == "nonuniform"
+    if shutil.which("ffmpeg"):
+        clip_path = image_path.with_suffix(".gif")
+        clip_args = (
+            start,
+            checked_path,
+            report_path,
+            comparison_path,
+            capture.directory / "capture.json",
+            clip_path,
+        )
+        existing_metadata = image_path.with_suffix(".json").read_bytes()
+        clip = export_clip(*clip_args, commit="test-export")
+        assert clip["codec"]["frames"] == 2
+        assert clip["codec"]["decoded_pixels_matched"] == 2 * 23040
+        assert clip["captured_frames"]["pixel_match"] is True
+        assert json.loads(clip_path.with_suffix(".gif.json").read_text()) == clip
+        assert image_path.with_suffix(".json").read_bytes() == existing_metadata
+        clip_bytes = clip_path.read_bytes()
+        forged = copy.deepcopy(valid)
+        forged["captured_frames"]["different_capture_indices"] = [0]
+        comparison_path.write_text(json.dumps(forged))
+        with pytest.raises(ValueError, match="every captured frame"):
+            export_clip(*clip_args, commit="test-export")
+        assert clip_path.read_bytes() == clip_bytes
+        comparison_path.write_text(json.dumps(valid))
     expected_image = image_path.read_bytes()
     report_path.write_text(json.dumps(dict(result, succeeded=True, trace_sha256="invalid")))
     with pytest.raises(ValueError, match="provenance"):
