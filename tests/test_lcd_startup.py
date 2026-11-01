@@ -94,7 +94,7 @@ def test_snapshot_profile_and_latch_admission_happens_before_mutation():
     for name in ("lcd_startup", "startup_blank"):
         del old["state"][name]
     p.restore(old)
-    assert p.lcd_startup == "legacy" and not p.startup_blank and p.snapshot()["version"] == 15
+    assert p.lcd_startup == "legacy" and not p.startup_blank and p.snapshot()["version"] == 16
     bad = copy.deepcopy(before)
     bad["version"] = 12
     with pytest.raises(ValueError, match="legacy snapshot"):

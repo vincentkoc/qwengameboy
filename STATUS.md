@@ -2567,3 +2567,41 @@ Eight independent DMA/object/full-frame and DMG-clock exact disk-continuation
 checks pass in 132.40 s. Existing long-running jobs retain the kernel they
 loaded; later safe resumes use the qualified change. No opcode semantics or
 reference answers were added to the arithmetic backend.
+
+## Opt-in STAT conflict and active LYC timing
+
+A pinned independent peripheral diagnostic confirms a concrete false STAT IRQ:
+the default four-T transient after a line-1/dot-251 write reaches HBlank at
+dot 254, while the independent one-T conflict has already ended. The separate
+`stat_timing="dmg"` option now models that shorter conflict and its final PPU
+edge. Active STAT/LYC writes can evaluate HBlank immediately. The exceptional
+OAM mask distinguishes visible-line starts, the last line-153 dot and frame
+wrap. Default behavior and active commercial processes keep their old profile.
+
+The CPU-disabled C adapter isolates the pinned DMG peripheral conflict, without
+executing C instructions or feeding answers/pixels into the model. The STAT
+matrix covers 360 old-enable/request/edge combinations: the expanded matrix
+identified the last line-153 exception, then all 30 affected cases pass in the
+targeted rerun (31 passes including constructor/CLI admission, 11.28 s).
+Another 128 active LYC cases and transient snapshot admission pass in 24.75 s.
+Sixteen existing PPU parser/mode/declared-memory checks pass in 6.87 s; three
+new mode/option/CLI checks pass in 5.86 s. Legacy STAT/LYC/interval tests pass
+47 cases in 24.59 s, and the clock/startup/bus/admission selection passes
+48 cases in 31.46 s.
+
+Both actual original guests match every scalar CPU/access retirement, an
+independent full-C IF/marker result and visible frame, both CPU-disabled PPU
+images, the coordinate formula and exact disk continuation: 35,145 / 35,144
+records, 140,836 / 140,832 T (two passes, 24.97 s). Their generated guest stores
+IF=`E0` and marker 42. The start-of-M case additionally selects all three
+profiles after its fourth checked retirement at T=36 without changing CPU
+numeric state or histories, then repeats the full proof (14.66 s).
+
+Schema 16 serializes the new profile and transient mask, requires precise
+pending-latch admission, and migrates older runs to `legacy`. The optional
+`--configure-stat-off` requires the existing checked inactive LCD admission.
+PPU capture receipts declare and bind the matching raw/DMG STAT replay. No
+commercial frame is reclassified by this new homebrew proof. DMA/PPU overlap
+and OAM corruption remain separate fidelity gates; raw peripheral DMA writes
+and CPU-boundary DMA validation have different phase scopes, so the diagnostic
+does not justify shifting every DMA event.

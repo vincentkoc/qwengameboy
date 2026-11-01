@@ -32,6 +32,9 @@ struct qgb_sameboy {
     unsigned ppu_capacity,ppu_count;
     bool ppu_overflow;
     bool ppu_seeded;
+    bool ppu_stat_pending;
+    uint8_t ppu_stat_requested;
+    uint64_t ppu_stat_finish;
 };
 static uint32_t rgb(GB_gameboy_t *g,uint8_t r,uint8_t green,uint8_t b){
     (void)g;(void)green;(void)b;return r;
@@ -169,6 +172,10 @@ int qgb_sameboy_ppu_advance(void *context,unsigned cycles){
     if(!p->ppu_frames || p->peer || cycles>4194304)return -1;
     for(unsigned i=0;i<cycles;i++) {
         p->clocks+=2;GB_advance_cycles(&p->gb,1);GB_display_sync(&p->gb);
+        if(p->ppu_stat_pending && p->clocks==p->ppu_stat_finish) {
+            GB_write_memory(&p->gb,0xFF41,p->ppu_stat_requested);
+            p->ppu_stat_pending=false;
+        }
     }
     return p->ppu_overflow?-2:0;
 }
@@ -176,6 +183,19 @@ int qgb_sameboy_ppu_write(void *context,uint16_t address,uint8_t value){
     struct qgb_sameboy *p=context;
     if(!p->ppu_frames || p->peer)return -1;
     GB_display_sync(&p->gb);GB_write_memory(&p->gb,address,value);return p->ppu_overflow?-2:0;
+}
+/* Pinned Core/sm83_cpu.c GB_CONFLICT_STAT_DMG, isolated from CPU execution.
+   The bus-write caller supplies the requested byte and its clock. Only the
+   peripheral's one-T transient and exceptional HBlank/OAM edge run here. */
+int qgb_sameboy_ppu_stat_write(void *context,uint8_t value){
+    struct qgb_sameboy *p=context;
+    if(!p->ppu_frames || p->peer || p->ppu_stat_pending)return -1;
+    GB_display_sync(&p->gb);
+    uint8_t transient=(p->gb.display_state==7 &&
+                       (p->gb.io_registers[GB_IO_STAT]&0x28)==0x08)?0xDF:0xFF;
+    GB_write_memory(&p->gb,0xFF41,transient);
+    p->ppu_stat_requested=value;p->ppu_stat_finish=p->clocks+2;p->ppu_stat_pending=true;
+    return 0;
 }
 int qgb_sameboy_ppu_frame(void *context,unsigned index,uint64_t *metadata,uint8_t *pixels){
     struct qgb_sameboy *p=context;

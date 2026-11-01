@@ -302,8 +302,9 @@ This clock option alone does not qualify split read/write access gates: at stead
 line 5, dot 77, SameBoy blocks VRAM reads but admits writes while public mode
 still reads 2. The default coupled BUS ABI cannot express this difference. A
 test retains that exact gap. The separate compiled `split_bus` option addresses
-these edges as documented in TRACE.md. DMA/PPU overlap, STAT writes during active display and
-OAM corruption remain outside this profile's independent qualification.
+these edges as documented in TRACE.md. DMA/PPU overlap and OAM corruption remain
+outside this profile's independent qualification. Active STAT writes require the
+separate opt-in transient profile below.
 
 The checker reports every callback's type, LCD-enable/startup flags, time and
 pixels. It neither searches for matching images nor equates callback clocks
@@ -391,3 +392,47 @@ the DMG profiles, and emit seven new captured frames each. All 14 frames match
 the independent PPU, including startup blanking and the visible palette redraw;
 both final images also match the independent coordinate formula. The two CPU
 bus profiles retain 152,570 / 152,569 checked records and 647,948 / 647,944 T.
+
+### Optional one-T STAT conflict timing
+
+`Machine(..., lcd_timing="dmg", stat_timing="dmg")` selects a separate STAT
+transient profile. The default stays `legacy`, including restored older runs.
+The pinned `Core/sm83_cpu.c` DMG conflict sets transient enables for one T, then
+writes the requested byte. It also suppresses the OAM enable at a particular
+HBlank/OAM boundary when the old HBlank enable blocks it. A PPU-only adapter
+isolates that peripheral conflict and its delayed write; it never calls the C
+CPU. Select `SameBoyPPUTrace(..., stat_writes="dmg")` to replay those conflicts.
+The existing `raw` checker remains available for ordinary register writes.
+
+The host preserves requested STAT readback and records a separate transient
+mask/deadline for IRQ evaluation. No CPU read can share its own write edge.
+The qualified mask spans the next PPU edge and expires afterward; an active
+STAT/LYC write can also evaluate a newly entered HBlank immediately. This fixes
+the concrete false IRQ at line 1, dot 254 after a zero write at dot 251. The old
+four-T transient remains the default compatibility behavior.
+
+Peripheral schema 16 records `stat_timing` and `stat_write_mask`. New DMG latches
+require an enabled LCD, a one-T deadline and a valid exceptional-edge position;
+older schemas cannot carry guessed new latches and restore as `legacy`. A
+checked inactive boundary can select the option with
+`configure_lcd_while_off(..., stat_timing="dmg")`, or
+`bootproof --resume ... --configure-lcd-off dmg --configure-stat-off dmg`.
+The declaration binds the previous/selected profile while CPU tensors, position
+and histories remain unchanged. Existing active runs are never retimed.
+
+The independent matrix covers 360 old-enable/request/edge combinations and
+eight T-cycle samples per case, including the corrected final line-153 edge.
+Another 128 active LYC-write cases cover IRQ recomputation and unavailable
+comparison windows. Both actual emitted original guests retain all scalar CPU
+and access checks, 35,145 / 35,144 records and 140,836 / 140,832 T. Their guest
+stores IF=`E0` (no STAT IRQ) and marker 42; both values and the visible frame
+match the independent full C guest. Startup blanking and all 23,040 second-frame
+pixels also match the CPU-disabled generated-write replay and coordinate formula.
+Exact 32-retirement disk continuations pass. The start-of-M case additionally
+selects the profile after its fourth checked retirement at T=36.
+
+The capture comparison selects the STAT replay matching the recorded host
+profile and rejects receipts declaring another conflict model. This does not
+qualify unrelated timer, OAM-corruption or DMA/PPU-overlap behavior. Raw
+peripheral DMA writes expose phase differences from the separately qualified
+full-C instruction-boundary DMA tests; no blanket timing shift is applied.

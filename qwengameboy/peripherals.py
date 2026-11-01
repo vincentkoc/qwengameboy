@@ -33,6 +33,8 @@ class Peripherals:
     stat_line: bool = False
     lyc_line: bool = False
     stat_write_until: int = 0
+    stat_timing: str = "legacy"
+    stat_write_mask: int = 0
     dma_source: int = 0
     dma_index: int = 160
     dma_dot: int = 0
@@ -71,6 +73,16 @@ class Peripherals:
     split_bus: bool = False
 
     def __post_init__(self):
+        if self.stat_timing not in ("legacy", "dmg") or (
+            self.stat_timing == "dmg" and self.lcd_timing != "dmg"
+        ):
+            raise ValueError("DMG STAT timing requires the DMG LCD clock")
+        if type(self.stat_write_mask) is not int or self.stat_write_mask:
+            raise ValueError("STAT transient mask requires a validated snapshot")
+        if self.stat_timing == "dmg" and (
+            type(self.stat_write_until) is not int or self.stat_write_until
+        ):
+            raise ValueError("STAT transient deadline requires a validated snapshot")
         if type(self.split_bus) is not bool:
             raise ValueError("invalid split bus profile")
         if self.serial_timing not in ("fixed", "divider"):
@@ -187,17 +199,30 @@ class Peripherals:
         elif address == 0xFF44:
             self.events.append(Event(self.cycle, address, self.mirror[address], "io-feedback"))
         elif address == 0xFF41:
-            # DMG transiently enables all STAT IRQ sources for one M-cycle.
-            # This only affects the shared IRQ line; preserve requested readback.
-            self.stat_write_until = self.cycle + 4 if self.mirror[0xFF40] & 128 else 0
+            # The qualified profile holds the peripheral conflict for one T,
+            # including that next PPU edge. Legacy keeps its original M-cycle.
+            on = bool(self.mirror[0xFF40] & 128)
+            precise = self.stat_timing == "dmg"
+            self.stat_write_until = self.cycle + (1 if precise else 4) if on else 0
+            self.stat_write_mask = (
+                0x58
+                if precise and not self.lcd_first_line and (
+                    0 < self.ly < 144 and self.lcd_dot == 0
+                    or self.ly == 153 and self.lcd_dot == 457
+                ) and self.mirror[0xFF41] & 0x28 == 8
+                else 0x78
+            ) if on else 0
+            # No CPU read can share its own write edge. Keep requested readback;
+            # the transient mask belongs only to the shared interrupt circuit.
             self.emit(address, (self.mirror[address] & 7) | (value & 0x78) | 0x80, "ppu")
-            self.update_stat()
+            self.update_stat(io_write=precise)
         elif address == 0xFF40:
             was_on = bool(self.mirror[address] & 128)
             self.emit(address, value, "cpu-mirror")
             if was_on and not value & 128:
                 self.lcd_dot, self.ly, self.stat_line = 0, 0, False
                 self.stat_write_until = 0
+                self.stat_write_mask = 0
                 self.window_line = 0
                 self.window_y_triggered = False
                 self.window_bg_shift = 0
@@ -245,7 +270,7 @@ class Peripherals:
         else:
             self.mirror[address] = value
             if address == 0xFF45:
-                self.update_stat()
+                self.update_stat(io_write=self.stat_timing == "dmg")
 
         if 0xFF00 <= address < 0xFF80 and self.mirror[address] != value:
             correction = Event(self.cycle, address, self.mirror[address], "io-feedback")
@@ -256,7 +281,7 @@ class Peripherals:
             ) != (correction.cycle, correction.address, correction.value):
                 self.events.append(correction)
 
-    def update_stat(self):
+    def update_stat(self, *, io_write=False):
         on = bool(self.mirror[0xFF40] & 128)
         mode = 1 if self.ly >= 144 else 2 if self.lcd_dot < 80 else 3 if self.ppu_x < 160 else 0
         irq_mode = mode
@@ -286,7 +311,7 @@ class Peripherals:
                     else -1
                     if mode == 2 or self.lcd_first_line and dot < 80
                     else 3
-                    if mode == 0 and self.cycle < self.ppu_hblank_at
+                    if mode == 0 and self.cycle < self.ppu_hblank_at and not io_write
                     else mode
                 )
         if not on:
@@ -319,7 +344,11 @@ class Peripherals:
             self.lyc_line = coincidence
         stat = (self.mirror[0xFF41] & 0x78) | 0x80 | mode | (int(coincidence) << 2)
         self.emit(0xFF41, stat, "ppu")
-        enables = 0x78 if self.cycle < self.stat_write_until else stat & 0x78
+        transient = self.cycle < self.stat_write_until or (
+            self.stat_timing == "dmg" and self.stat_write_until
+            and self.stat_write_until == self.cycle
+        )
+        enables = (self.stat_write_mask or 0x78) if transient else stat & 0x78
         line = on and bool(
             (irq_mode == 0 and enables & 8)
             or (irq_mode == 1 and enables & 16)
@@ -390,11 +419,21 @@ class Peripherals:
                 self.dma_wait_active = False
                 if self.dma_timing == "dmg":
                     self.dma_copy()
-            if self.stat_write_until and self.cycle >= self.stat_write_until:
+            if (
+                self.stat_timing == "legacy" and self.stat_write_until
+                and self.cycle >= self.stat_write_until
+            ):
                 self.stat_write_until = 0
+                self.stat_write_mask = 0
                 self.update_stat()
             if self.mirror[0xFF40] & 128:
                 self.tick_ppu()
+            if (
+                self.stat_timing == "dmg" and self.stat_write_until
+                and self.cycle >= self.stat_write_until
+            ):
+                self.stat_write_until = self.stat_write_mask = 0
+                self.update_stat(io_write=True)
             if divider_serial:
                 if serial_fall:
                     self.serial_master_edge()
@@ -687,7 +726,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 15, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 16, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -710,11 +749,35 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        if snapshot["version"] >= 16:
+            profile, mask, until = (
+                state.get(name) for name in ("stat_timing", "stat_write_mask", "stat_write_until")
+            )
+            if (
+                profile not in ("legacy", "dmg") or type(mask) is not int
+                or mask not in (0, 0x58, 0x78) or type(until) is not int
+                or not 0 <= until <= state["cycle"] + 4
+                or profile == "legacy" and mask not in (0, 0x78)
+                or profile == "dmg" and (
+                    state.get("lcd_timing") != "dmg" or until not in (0, state["cycle"] + 1)
+                    or bool(until) != bool(mask)
+                    or until and not state["mirror"][0xFF40] & 128
+                    or mask == 0x58 and not (
+                        not state.get("lcd_first_line") and (
+                            0 < state["ly"] < 144 and state["lcd_dot"] == 0
+                            or state["ly"] == 153 and state["lcd_dot"] == 457
+                        )
+                    )
+                )
+            ):
+                raise ValueError("invalid STAT timing profile or transient latch")
+        elif state.get("stat_timing", "legacy") != "legacy" or state.get("stat_write_mask", 0):
+            raise ValueError("legacy snapshot cannot carry STAT transient timing")
         if snapshot["version"] >= 15:
             if type(state.get("split_bus")) is not bool:
                 raise ValueError("invalid split bus profile")
@@ -863,6 +926,8 @@ class Peripherals:
         self.__dict__.setdefault("lcd_first_line", False)
         self.__dict__.setdefault("ppu_hblank_at", 0)
         self.__dict__.setdefault("split_bus", False)
+        self.__dict__.setdefault("stat_timing", "legacy")
+        self.__dict__.setdefault("stat_write_mask", 0)
 
 
 @dataclass

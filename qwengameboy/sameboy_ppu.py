@@ -74,9 +74,12 @@ class SameBoyPPUTrace:
     Callback ordinals and clocks are reported; equality is never searched for.
     """
 
-    def __init__(self, data, sources, *, capacity=600, prepared_memory=None):
+    def __init__(self, data, sources, *, capacity=600, prepared_memory=None, stat_writes="raw"):
         if type(capacity) is not int or not 1 <= capacity <= 4096:
             raise ValueError("PPU callback capacity must be an integer in 1..4096")
+        if stat_writes not in ("raw", "dmg"):
+            raise ValueError("PPU STAT writes require raw or dmg peripheral timing")
+        self.stat_writes = stat_writes
         if prepared_memory is not None and (
             type(prepared_memory) is not bytes
             or len(prepared_memory) != 65536
@@ -108,7 +111,12 @@ class SameBoyPPUTrace:
         digest = hashlib.sha256()
         for cycle, address, value in writes:
             self._advance(cycle)
-            if self._probe.lib.qgb_sameboy_ppu_write(self._probe.context, address, value):
+            result = (
+                self._probe.lib.qgb_sameboy_ppu_stat_write(self._probe.context, value)
+                if address == 0xFF41 and self.stat_writes == "dmg"
+                else self._probe.lib.qgb_sameboy_ppu_write(self._probe.context, address, value)
+            )
+            if result:
                 raise RuntimeError("independent PPU trace write failed")
             digest.update(
                 cycle.to_bytes(8, "little") + address.to_bytes(2, "little") + bytes([value])
@@ -119,6 +127,7 @@ class SameBoyPPUTrace:
             "generated_write_sha256": digest.hexdigest(),
             "t_cycles": self.cycle,
             "cpu_executed": False,
+            "stat_writes": self.stat_writes,
             "prepared_memory_sha256": self.prepared_memory_sha256,
             "power_epoch": epoch,
             "scope": "independent SameBoy PPU driven by emitted bus attempts at their generated T-cycles; declared memory needs long off/on reset; pre-reset phase/images excluded; startup requires explicit clock/output qualification",

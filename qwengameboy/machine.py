@@ -30,8 +30,16 @@ class Machine:
         dma_timing="legacy",
         lcd_startup="legacy",
         lcd_timing="legacy",
+        stat_timing="legacy",
     ):
         split_bus = compiled.tables.get("split_bus", False)
+        if stat_timing not in ("legacy", "dmg") or (
+            stat_timing == "dmg" and (
+                lcd_timing != "dmg" or host_start is not None or ram_image is not None
+                or timing != "reads" or not compiled.tables.get("timed_writes")
+            )
+        ):
+            raise ValueError("DMG STAT timing requires a reset entry and DMG LCD/write clocks")
         if type(split_bus) is not bool:
             raise ValueError("invalid compiled split bus profile")
         if timing not in ("boundary", "mcycle", "reads"):
@@ -97,6 +105,7 @@ class Machine:
             lcd_startup=lcd_startup,
             lcd_timing=lcd_timing,
             split_bus=split_bus,
+            stat_timing=stat_timing,
         )
         self.input_trace = []
         self.commits = []
@@ -210,7 +219,7 @@ class Machine:
         if self.commits:
             self.halt_io.active = bool(self.commits[-1][k.FIELDS.index(k.STATUS)] % 256 & 4)
 
-    def configure_lcd_while_off(self, *, timing, startup):
+    def configure_lcd_while_off(self, *, timing, startup, stat_timing=None):
         """Select disclosed LCD profiles at an inactive, complete CPU boundary.
 
         No active PPU phase is inferred and no numeric CPU state is changed.
@@ -219,6 +228,10 @@ class Machine:
         if timing not in ("legacy", "dmg") or startup not in ("legacy", "dmg"):
             raise ValueError("invalid inactive LCD configuration")
         h = self.host
+        if stat_timing not in (None, "legacy", "dmg") or (
+            (h.stat_timing if stat_timing is None else stat_timing) == "dmg" and timing != "dmg"
+        ):
+            raise ValueError("inactive DMG STAT configuration requires the DMG LCD clock")
         if (
             self.timing != "reads"
             or not self.compiled.tables.get("timed_writes")
@@ -234,6 +247,7 @@ class Machine:
             or h.lcd_first_line
             or h.startup_blank
             or h.ppu_hblank_at
+            or h.stat_write_until or h.stat_write_mask
             or any(h.frame_pixels)
         ):
             raise ValueError(
@@ -247,6 +261,10 @@ class Machine:
             "condition": "LCD off; no active PPU phase or CPU numeric state imported",
         }
         h.lcd_timing, h.lcd_startup = timing, startup
+        if stat_timing is not None:
+            declaration["previous"]["stat_timing"] = h.stat_timing
+            declaration["selected"]["stat_timing"] = stat_timing
+            h.stat_timing = stat_timing
         self.inference_epoch += 1
         return declaration
 

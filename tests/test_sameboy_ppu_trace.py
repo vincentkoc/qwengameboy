@@ -63,6 +63,7 @@ def test_ppu_mode_capacity_lifetime_and_cpu_admission(sources):  # noqa: F811
             SameBoyPPUTrace(data, sources, capacity=capacity)
     regular = SameBoyReference(data, sources)
     try:
+        assert regular.lib.qgb_sameboy_ppu_stat_write(regular.context, 0) == -1
         assert regular.step()
         before = regular.stats()
         assert regular.lib.qgb_sameboy_ppu_begin(regular.context, 2) == -1

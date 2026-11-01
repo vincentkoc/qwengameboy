@@ -58,6 +58,8 @@ def compare_captures(source_path, checked_path, capture_manifest, sources):
         sources,
         capacity=capacity,
         prepared_memory=source["state"]["memory"],
+        stat_writes="dmg"
+        if checked["machine"]["host"]["state"].get("stat_timing") == "dmg" else "raw",
     )
     try:
         trace = checker.replay(checked["machine"]["phase_tokens"], end)
@@ -129,6 +131,9 @@ def admit_comparison(document, source_path, checked_path, source, checked, captu
         or document["captured_frames"].get("pixel_match") is not True
         or any(type(document["captured_frames"].get(k)) is not int for k in ("frames", "frames_compared"))
         or trace.get("cpu_executed") is not False
+        or trace.get("stat_writes", "raw") != (
+            "dmg" if checked["machine"]["host"]["state"].get("stat_timing") == "dmg" else "raw"
+        )
         or trace.get("t_cycles") != end
         or trace.get("generated_writes") != len(writes)
         or trace.get("generated_write_sha256") != digest.hexdigest()

@@ -321,6 +321,11 @@ def main():
         help="select LCD clock/output profiles at an inactive checked resume boundary",
     )
     parser.add_argument(
+        "--configure-stat-off",
+        choices=("legacy", "dmg"),
+        help="select STAT transient timing with --configure-lcd-off at the same checked boundary",
+    )
+    parser.add_argument(
         "--private-frames",
         type=Path,
         help="new private directory for checked VBlank PNGs; requires --save-state",
@@ -384,6 +389,11 @@ def main():
     )
     parser.add_argument("--player-threads", type=int, default=4)
     args = parser.parse_args()
+    if args.configure_stat_off is not None and (
+        args.configure_lcd_off is None
+        or args.configure_stat_off == "dmg" and args.configure_lcd_off != "dmg"
+    ):
+        parser.error("--configure-stat-off requires --configure-lcd-off; DMG STAT needs DMG LCD")
     if args.configure_lcd_off is not None and not args.resume:
         parser.error("--configure-lcd-off requires a checked --resume with LCD off")
     if (args.forward_tape or args.atomic_records) and (args.idle_cache or args.loop_cache):
@@ -519,6 +529,7 @@ def main():
             declaration = machine.configure_lcd_while_off(
                 timing=args.configure_lcd_off,
                 startup=args.configure_lcd_off,
+                stat_timing=args.configure_stat_off,
             )
         except ValueError as error:
             parser.error(str(error))
