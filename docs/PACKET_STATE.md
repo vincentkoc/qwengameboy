@@ -158,3 +158,26 @@ Conversion is preparation only. A separate bounded actual frozen-pretrained
 MLP-int8 packet continuation is running with independent CPU/access checking
 and pinned SameBoy PPU comparison. No new title, uninterrupted boot, battle,
 trade, pixel or performance claim follows from this state conversion.
+
+The separate actual merged pretrained qualification now passes all 32,664 new
+CPU/access checks, both learned actions, fresh-loader continuation and every
+final SameBoy-checked pixel. Its 28 stock greedy comparisons match while
+MLP-int8 logits remain lossy. [Full result and limits](MERGED_MODEL.md#verified-phase-packet-mlp-int8-cartridge-continuation).
+
+## Experimental paired continuation
+
+Four original-homebrew cases now reach a real common quiescent boundary during
+an active serial transfer, project both actual CPUs and continue against the
+unchanged field-token peers. Both bus profiles and serial/parallel arithmetic
+dispatch pass in 135.72 s. Every future CPU/access record, input, canonical
+phase, host/cable state and complete-peer recurrent bit agrees. Eight cable
+edges exchange A5/3C correctly. A fresh safe snapshot resumes while one peer
+is inside an instruction and the button controller still has a pending
+deadline. Button application clocks, completed actions and that deadline agree.
+
+This is an explicit manual test wrapper, without production paired protocol
+lineage admission. Only the two declared controller identities change at
+conversion; future CPU positions differ with the number of protocol calls.
+The source controller remains unmodified. Existing commercial cable runs,
+their plans and their coefficient banks are untouched. A production paired
+admission ledger and commercial future checks remain necessary before adoption.

@@ -4334,3 +4334,41 @@ plus four tiny-Qwen runtime cases. The original long jobs remain intact.
 A bounded actual frozen-pretrained MLP-int8 packet continuation now checks this
 source separately; conversion alone establishes no new commercial execution
 or pixel gate. [Exact hashes and boundary](docs/PACKET_STATE.md#immutable-private-cartridge-projection).
+
+## Actual merged MLP-int8 packet cartridge continuation
+
+The projected compiled frame776 state now passes actual frozen-Qwen plus
+one-tap phase-packet CPU execution. Both learned RIGHT/1 actions complete
+frames777/778. All 32,664 new CPU/access records, including eight fresh-loader
+tail records, agree with the independent reference. CPU bits/position, host,
+protocol ledger and language cache/logits survive safe-disk rewind and fresh
+combined loading. All 28 stock greedy comparisons agree; learned int8 logits
+remain lossy (zero byte-exact vectors, maximum error1.71875).
+
+Every final pixel matches pinned CPU-disabled SameBoy at the same last capture
+clock, T=55,790,547. Host frame778 and C callback780 still differ in ordinal
+count; no full timing or hardware-startup equivalence follows. The saved state
+has 12,667,942 records at T=55,795,124. Actual execution and all23 source hashes
+match `ece8b52`. The boot export keeps its byte-identical meaningful opening
+PNG with updated packet-proof provenance; the post-evolution latest PNG stays
+unchanged. No new title, battle, evolution, trade or autonomous-play claim.
+
+The earlier token and new packet proofs have identical initial conditions,
+new CPU trace hash, record counts, final pixels and stock-language comparison.
+Two-frame physical CPU forwards fall 1,216,269→203,933 (83.232903%). Their
+contended frame wall samples are 287.617911/282.197358 s versus
+59.453104/64.167232 s; cached setup is separate at75.158990/74.732595 s.
+These samples establish no isolated commercial speedup or FPS. Learned
+generation, bridge, independent checks and save/load costs remain separate.
+[Actual proof](docs/MERGED_MODEL.md#verified-phase-packet-mlp-int8-cartridge-continuation),
+[matched measurements](docs/PERFORMANCE.md#matched-private-cartridge-protocol-work).
+
+Four experimental paired protocol continuations also pass in 135.72 s: both
+bus profiles and serial/parallel dispatch. Actual original-homebrew CPUs reach
+a common quiescent boundary during an active transfer; projected peers retain
+every checked CPU/access/input/phase/host/cable result and complete-peer
+recurrent bit. Eight serial edges exchange A5/3C. Safe-disk continuation with
+one peer inside an instruction retains the pending controller deadline and
+button application clocks. This is manual test qualification, without a
+production paired protocol ledger or commercial adoption. Existing cable jobs
+retain their loaded banks and unchanged action plans.

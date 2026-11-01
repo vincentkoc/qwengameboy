@@ -2730,3 +2730,50 @@ The exact task-owned lease is released; cleanup completes without a remaining
 resource. Broker class-usage delta is 1,182 seconds, estimated US$0.985 at the
 configured US$3/hour. This is a broker estimate, not a provider invoice; only
 the task-owned capacity is changed.
+## Matched private cartridge protocol work
+
+The actual selective-MLP-int8 field-token and phase-packet merged proofs use
+the same private ROM, underlying compiled frame776 boundary and two guided
+RIGHT/1 actions. Their initial clocks/frame hashes, complete new CPU trace
+SHA-256, record counts, final pixels and stock-language comparison results
+match. Both execute every CPU forward physically, without numeric replay.
+All 32,664 new CPU/access records include an eight-record fresh-loader tail.
+
+| Measured phase | Field-token proof | Phase-packet proof |
+| --- | ---: | ---: |
+| Cached setup wall, s | 75.158990 | 74.732595 |
+| First frame physical CPU forwards | 608,240 | 101,979 |
+| Second frame physical CPU forwards | 608,029 | 101,954 |
+| First frame wall / process CPU, s | 287.617911 / 280.969950 | 59.453104 / 58.982320 |
+| Second frame wall / process CPU, s | 282.197358 / 277.766558 | 64.167232 / 63.153068 |
+
+The matched two-frame physical count falls 1,216,269→203,933, or 83.232903%.
+Each variant retires 16,331/16,325 records and advances 70,228 T-cycles per
+frame. These are contended local functional runs at different times. Their
+wall/CPU samples do not establish an isolated speedup or commercial game FPS.
+The earlier isolated original-homebrew measurements remain separate evidence.
+
+For the new packet proof, cached bundle load is 4.318269 s, machine attach
+1.047182 s, validated full-prefix restore 66.796152 s and tokenizer load
+0.629554 s wall. Imports/prior compilation are excluded from setup. Learned
+decisions take 88.060785/84.784264 s wall and 263.132216/234.037799 s process
+CPU. Prefill is 61.112145/56.089970 s wall; decode is 26.915208/28.693541 s;
+button bridge is 0.014802/0.000076 s. Those language/bridge costs are outside
+the timed CPU-frame intervals. Language uses four CPU threads, with the stock
+PyTorch fallback layers; no GPU is involved.
+
+Independent CPU/access replay takes 0.281420 s wall outside frame timing;
+pinned C PPU checks and actual stock-language comparisons are also outside it.
+Continuation save takes 60.546657 s and fresh combined file loading 4.792850 s.
+Cumulative proof peak RSS is 26,331,840,512 bytes, including full prefix
+histories, snapshots, fresh loader and stock model. The earlier post-frame
+high-water mark is 13,626,556,416 bytes. Neither is a learned-weight-only or
+steady resident comparison.
+
+The packet proof is
+`d86ee7e94a5cfc12939b8a403bfcbd68e27c401bf854ba9d8413e638cd6dbacf`;
+the earlier token proof is
+`2082f0e2be517a234c23a40008587a81dda23a88a63aefdfcbb7de8bccdd9bc5`.
+The new runtime's 23 source hashes match `ece8b52`. The initial cartridge
+state is compiled, with its four/one-tap and field/packet transitions explicitly
+attributed. All commercial inputs and proof images remain private.

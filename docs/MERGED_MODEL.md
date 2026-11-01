@@ -773,3 +773,41 @@ visible. Native interactive browser access was unavailable; this qualifies the
 headless layout/navigation rather than that unavailable surface. Only the two
 task-created temporary profiles/render sets were removed after review; original
 HTML/proof images and source receipts remain private.
+## Verified phase-packet MLP-int8 cartridge continuation
+
+The existing one-tap phase-packet combined bank now resumes the explicitly
+projected compiled frame776 checkpoint. It retains the original four-tap and
+one-tap field-token prefixes in a validated protocol ledger. Two real frozen
+Qwen actions produce RIGHT/1; actual CPU execution completes frames777/778.
+All 32,664 new retirements/accesses are independently checked, including eight
+safe-disk/fresh-loader tail records. CPU bits/position, host, protocol ledger
+and preserved language cache/logits survive rewind and fresh combined loading.
+
+The 72 learned MLP projections remain selectively int8; the CPU stays exact.
+Pinned unquantized stock agrees on all 28 greedy comparisons. Zero logit
+vectors are byte-identical; maximum absolute error is 1.71875. This is the
+same disclosed lossy language scope, not a blanket circuit quantization.
+
+All 23,040 final pixels match CPU-disabled SameBoy
+`1506d8046b411bd61c10cfd23c7c5c694d16535d` at the fixed checked end clock.
+Both last capture clocks are T=55,790,547. Host frame778 and C callback780
+have different ordinal counts; this establishes neither full timing nor
+hardware-startup equivalence. The saved state has 12,667,942 records at
+T=55,795,124; fresh tail checking reaches T=55,795,204. This is a prepared
+compiled opening-animation continuation, not a title/cold-boot, battle,
+evolution, trade or autonomous-strategy proof.
+
+The bundle is 1,670,853,976 bytes, SHA-256
+`bc40a93a91797cb66e95b792f2bbb82bf1203a1bfc23cbde83ddead4982aa5b5`.
+The private proof SHA-256 is
+`d86ee7e94a5cfc12939b8a403bfcbd68e27c401bf854ba9d8413e638cd6dbacf`;
+the continuation is
+`907d10673de0c8e7208636dd76c9b4cb7810ef3612fa2da5f33da8fc49bcb505`.
+Actual execution and all 23 runtime hashes bind
+`ece8b529cbd4c94f3f14f0655b3eb2f47c59b877`.
+
+The compiled boot PNG remains byte-identical to the previous meaningful
+opening image; its private latest-export receipt now identifies this packet
+proof. The separate meaningful post-evolution latest PNG is preserved.
+[Projection and source attribution](PACKET_STATE.md),
+[separate setup/steady measurements](PERFORMANCE.md#matched-private-cartridge-protocol-work).
