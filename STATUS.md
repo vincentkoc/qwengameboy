@@ -2975,5 +2975,17 @@ peripheral and merged-bank compatibility pass 20 cases in 393.43 s. Existing
 idle/period cache regressions pass 25 cases in 377.34 s. Numeric reuse, HALT IO coalescing and linked
 scheduling are rejected for the experimental mode. Prepared commercial snapshots
 are not converted. Stock AutoModel loading of the extension's auxiliary buffers,
-the broader interrupt/banking matrix and pretrained merged-bank feedback remain
+exhaustive vector-mode ISA/peripheral coverage and pretrained merged-bank feedback remain
 unqualified. See `docs/VECTOR_FEEDBACK.md` for the exact custom-runtime boundary.
+
+## Vector-feedback control and banking qualification
+
+Nine further full-memory cases pass in 84.23 s. IRQ reassertion during service,
+the HALT bug, STOP/button wake, EI delay, RETI, IF/IE stores, execution from RAM,
+banked ROM fetch and distinct cartridge RAM banks all match the ordinary token
+circuit. Every generated retirement and bus clock also matches an independent
+scalar replay after execution. The wake is the same declared external input;
+the checker supplies no CPU results. Complete CPU/phase/input histories and
+final host state match across the two actual emitted-weight variants. These
+cases qualify the changed register-feedback protocol; they do not add a new
+pretrained, commercial-game, full-ISA or linked-vector claim.

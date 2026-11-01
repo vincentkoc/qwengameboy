@@ -49,6 +49,16 @@ extra buffers require a custom loader if serialized; stock AutoModel loading of
 this experimental extension has not been qualified. No pretrained merged-bank
 feedback, commercial boot, battle or trade result is claimed for this mode.
 
+## Control and banking qualification
+
+Nine full-memory cases pass against both the original token circuit and an
+independent scalar CPU with phased bus checking: IRQ reassertion, HALT bug,
+STOP/button wake, EI delay, RETI, IF/IE stores, RAM execution, banked ROM fetch
+and independent cartridge RAM banks. Checking occurs after actual emitted
+execution. Complete canonical CPU/phase/input histories and final host state
+match; no reference result supplies execution state. These cases pass in
+84.23 s. Run `uv run pytest -q tests/test_feedback_control.py` to reproduce.
+
 ## Evidence and reproduction
 
 The first actual stock-HF proof executes nine original instructions: stack setup,
