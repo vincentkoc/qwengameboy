@@ -41,6 +41,7 @@ FETCH_STATE, FETCH_LENGTH = 36, 37
 BOUNDARY, FETCH_OPCODE, FETCH_OPERAND, FETCH_HIGH = 8, 9, 10, 11
 WRITE_TIME, WRITE2_TIME, W1LO, W1HI, W1VAL, W2LO, W2HI, W2VAL, PHASE_ACK, NO_ACK = range(38, 48)
 WRITE_PHASE, WRITE2_PHASE = 12, 13
+FEEDBACK = 14
 REGS = [B, C, D, E, H, L, None, A]
 FIELDS = [
     PCLO,
@@ -138,6 +139,7 @@ def compile_core(
     dmg_io=False,
     bus_start=False,
     split_bus=False,
+    feedback=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
@@ -151,6 +153,8 @@ def compile_core(
         raise ValueError("start-of-M bus sampling requires compiled write phases")
     if type(split_bus) is not bool or split_bus and not bus_control:
         raise ValueError("split bus access requires compiled bus-control gates")
+    if type(feedback) is not bool or feedback and not timed_writes:
+        raise ValueError("vector feedback requires compiled fetch/read/write phases")
     from . import rom as packed_rom
 
     tables = {}
@@ -175,6 +179,8 @@ def compile_core(
     step = g.token_feature("STEP", lambda t: int(t == STEP))
     commit = g.token_feature("COMMIT", lambda t: int(t == COMMIT))
     val = [g.token_feature(f"payload{i}", lambda t, i=i: (t >> i) & 1) for i in range(8)]
+    packet = g.token_feature("feedback.commit", lambda t: 0) if feedback else None
+    packet_values = {}
 
     def capture(bits, command, name):
         trigger = g.token_feature(name + ".capture", lambda t: int(t == command))
@@ -207,11 +213,24 @@ def compile_core(
             write += g.and_([fam[W1VAL] + fam[W2VAL], match], f"phase.io{field}.write")
             if field == IF:
                 write += fam[PHASE_ACK]
+        data = val
+        if feedback and field != BUS:
+            packet_values[field] = [
+                g.token_feature(f"feedback.{field}.{i}", lambda t: 0) for i in range(8)
+            ]
+            data = [a + b for a, b in zip(val, packet_values[field])]
+            write += packet
         state[field] = g.slot_head(
-            f"state.{field}", {0: write}, {0: one}, {i + 2: b for i, b in enumerate(val)}, one
+            f"state.{field}", {0: write}, {0: one}, {i + 2: b for i, b in enumerate(data)}, one
         )
     wake_event = g.token_feature("WAKE", lambda t: int(t == WAKE))
-    wake = g.slot_head("wake", {0: wake_event + fam[STATUS]}, {0: one}, {2: wake_event}, one)[0]
+    wake = g.slot_head(
+        "wake",
+        {0: wake_event + fam[STATUS] + (packet if feedback else 0)},
+        {0: one},
+        {2: wake_event},
+        one,
+    )[0]
     pc, sp = state[PCLO] + state[PCHI], state[SPLO] + state[SPHI]
     af, flags, status = state[A], state[F], state[STATUS]
     pairs = [state[C] + state[B], state[E] + state[D], state[L] + state[H], sp]
@@ -1035,7 +1054,9 @@ def compile_core(
     out = {r: latch[i * 8 : (i + 1) * 8] for i, r in enumerate(FIELDS)}
     ct = out[CONTROL]
     cases = [
-        ([step, one - ct[3]], const(PCLO, family_bits) + out[PCLO]),
+        ([step, one - ct[3]], const(0, family_bits) + const(FEEDBACK))
+        if feedback
+        else ([step, one - ct[3]], const(PCLO, family_bits) + out[PCLO]),
         ([step, ct[3]], const(0, family_bits) + const(TRAP)),
     ]
     if timed_reads:
@@ -1131,6 +1152,30 @@ def compile_core(
     ]
     bits = g.select_bits(cases, family_bits + 8, "next.token")
     code = [g.ffn([(2, b, one), (-1, one, one)], f"output.signed{i}") for i, b in enumerate(bits)]
+    feedback_projections = None
+    if feedback:
+        inputs = {next(iter(e.terms)): one for e in (fam[0], commit, packet)}
+        for field, features in packet_values.items():
+            # Ordinary field serialization leaves the second write address last.
+            source = M2LO if field == MLO else M2HI if field == MHI else field
+            inputs.update({next(iter(e.terms)): b for e, b in zip(features, out[source])})
+        trace = []
+        for field in FIELDS:
+            if field in (MVAL, M2VAL):
+                enabled = ct[0 if field == MVAL else 1]
+                absent = NOVAL if field == MVAL else NO2
+                family = g.select_bits(
+                    [
+                        ([enabled], const(field, family_bits)),
+                        ([one - enabled], const(absent, family_bits)),
+                    ],
+                    family_bits,
+                    f"feedback.family.{field}",
+                )
+            else:
+                family = const(field, family_bits)
+            trace.extend(family + out[field])
+        feedback_projections = {"command": FEEDBACK, "inputs": inputs, "trace": trace}
     g.reschedule()
     return Compiled(
         g,
@@ -1152,7 +1197,9 @@ def compile_core(
             "dmg_io": dmg_io,
             "bus_start": bus_start,
             "split_bus": split_bus,
+            **({"feedback_command": FEEDBACK} if feedback else {}),
         },
+        feedback=feedback_projections,
     )
 
 

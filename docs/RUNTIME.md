@@ -15,6 +15,11 @@ CPU rule in the backend. The bounded path does not materialize a full logit
 vector; its old projection cache is marked invalid. Coefficients, recurrent
 state and snapshot schemas remain unchanged. See [measured qualification](PERFORMANCE.md#conservative-coefficient-bounds-for-exact-greedy-output).
 
+An [opt-in vector-feedback experiment](VECTOR_FEEDBACK.md) emits an entire next
+embedding and trace readout through two additional frozen projections. It uses
+an explicit custom scheduler and requires compiled fetch/read/write phases.
+The default token route and retained merged pretrained bundle do not select it.
+
 ## Checkpoints and bounded runs
 
 ```sh

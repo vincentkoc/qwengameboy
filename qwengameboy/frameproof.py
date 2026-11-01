@@ -67,23 +67,32 @@ def expected_frame():
     )
 
 
-def run(timed_bus=False, bus_start=False):
-    timed_bus = timed_bus or bus_start
+def run(timed_bus=False, bus_start=False, *, vector_feedback=False, full_memory=False):
+    timed_bus = timed_bus or bus_start or vector_feedback
     start = time.perf_counter()
     c = core.compile_core(
-        core.DEFAULT_PAGES + ((0xFE80, "ram"),),
+        core.dmg_pages() if full_memory else core.DEFAULT_PAGES + ((0xFE80, "ram"),),
+        rom_size=1 << 20 if full_memory else None,
+        mapper="mbc3" if full_memory else "none",
+        compact_address_gates=full_memory,
         bus_control=True,
         timed_reads=timed_bus,
         timed_fetches=timed_bus,
         timed_writes=timed_bus,
         bus_start=bus_start,
+        feedback=vector_feedback,
     )
     weights = emit(c)
-    m = Machine(
-        c, weights, program(), backend=NativeExecutor, timing="reads" if timed_bus else "mcycle"
-    )
+    if vector_feedback:
+        from .feedback import FeedbackMachine, NativeFeedbackExecutor
+
+        machine_type, backend = FeedbackMachine, NativeFeedbackExecutor
+    else:
+        machine_type, backend = Machine, NativeExecutor
+    image = program().ljust(1 << 20, b"\0") if full_memory else program()
+    m = machine_type(c, weights, image, backend=backend, timing="reads" if timed_bus else "mcycle")
     setup = time.perf_counter() - start
-    reference = oracle(program())
+    reference = oracle(image, mapper="mbc3" if full_memory else "none")
     if timed_bus:
         original = reference.bus
         bus = PhaseBus(original.rom, bus_start=bus_start)
@@ -133,13 +142,19 @@ def run(timed_bus=False, bus_start=False):
     return m, {
         "setup_seconds": setup,
         "execution_seconds": seconds,
+        "execution_timing_includes_independent_checker": True,
+        "vector_feedback": vector_feedback,
+        "full_memory_1m_mbc3": full_memory,
+        "physical_forwards": m.backend.position,
         "instructions": len(m.commits),
-        "generated_tokens": len(trace) // 2 + len(m.phase_tokens),
+        "generated_tokens": len(m.commits) * (2 if vector_feedback else len(core.FIELDS) + 2)
+        + len(m.phase_tokens),
         "cpu_record_tokens": len(trace) // 2,
+        "cpu_record_tokens_are_canonical_trace": True,
         "generated_bus_phase_tokens": len(m.phase_tokens),
         "frame_interval_instructions": frame_instructions,
         "generated_tokens_per_frame_excluding_initialization": frame_instructions
-        * (len(core.FIELDS) + 2)
+        * (2 if vector_feedback else len(core.FIELDS) + 2)
         + frame_phase_tokens,
         "input_tokens": sum(len(t) for _, t in m.input_trace),
         "total_t_cycles": m.host.cycle,
@@ -162,6 +177,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timed-bus", action="store_true")
     parser.add_argument("--bus-start", action="store_true")
+    parser.add_argument("--vector-feedback", action="store_true")
+    parser.add_argument("--full-memory", action="store_true")
     args = parser.parse_args()
-    _, report = run(args.timed_bus, args.bus_start)
+    _, report = run(
+        args.timed_bus,
+        args.bus_start,
+        vector_feedback=args.vector_feedback,
+        full_memory=args.full_memory,
+    )
     print(json.dumps(report, indent=2))

@@ -150,6 +150,8 @@ def library():
         _library = c.CDLL(str(target))
         _library.qgb_forward.argtypes = [c.POINTER(Model), c.c_int]
         _library.qgb_forward.restype = c.c_int
+        _library.qgb_forward_input.argtypes = [c.POINTER(Model), c.c_int, P, P]
+        _library.qgb_forward_input.restype = c.c_int
         _library.qgb_apply_writes.argtypes = [
             c.POINTER(c.c_size_t),
             c.POINTER(c.c_uint32),
@@ -302,6 +304,11 @@ def head_bounds(m, *, minimum_rows=1024):
 
 class NativeExecutor(Executor):
     def __init__(self, weights):
+        if (
+            getattr(weights, "machine", {}).get("feedback_command") is not None
+            or getattr(getattr(weights, "config", None), "qgb_feedback_command", None) is not None
+        ) and not getattr(self, "vector_feedback", False):
+            raise ValueError("experimental vector feedback is not supported by this native kernel")
         self.lib = library()
         super().__init__(weights)
         self.bind()

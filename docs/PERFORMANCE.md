@@ -1983,3 +1983,59 @@ numeric regressions cover all 65,536 bf16 input patterns, nonfinite/extreme
 fallback, arbitrary COO order, cancellation, late winners and exact ties.
 Ruff and whitespace checks pass. Existing processes keep their loaded kernel;
 new processes and later safe resumes use the qualified change.
+
+## Opt-in generated vector feedback
+
+The [experimental circuit](VECTOR_FEEDBACK.md) replaces 27 serialized field
+forwards with one emitted embedding commit. Both matched variants below have
+complete DMG memory, 1 MiB recurrent ROM, MBC3 and emitted fetch/read/write
+phases. The same original boundary17/store5 programs run in alternating ABBA
+order, with four pairs per program. No token tape, idle or period reuse is
+attached. Independent CPU/access replay occurs after timing.
+
+| Program | Retirements | Physical forwards, token → vector | Mean steady wall s, token → vector | Mean steady process CPU s, token → vector |
+|---|---:|---:|---:|---:|
+| boundary17 | 17 | 718 → 259 | 0.515987 → 0.255407 | 0.494857 → 0.250825 |
+| store5 | 5 | 205 → 70 | 0.129254 → 0.065074 | 0.126044 → 0.063455 |
+
+| Pair | boundary17 CPU s, token → vector | store5 CPU s, token → vector |
+|---|---:|---:|
+| 0 | 0.468991 → 0.244157 | 0.123713 → 0.063473 |
+| 1 | 0.509607 → 0.246601 | 0.128755 → 0.064713 |
+| 2 | 0.499400 → 0.252143 | 0.122679 → 0.062175 |
+| 3 | 0.501429 → 0.260400 | 0.129027 → 0.063460 |
+
+Every CPU pair improves: 47.94–51.61% for boundary17 and 48.69–50.82% for store5.
+Canonical CPU/phase/input histories and final host state agree across variants.
+Every repeated run within a variant also has identical final recurrence/history
+bits, next token and position. Different circuits have different recurrent
+layouts, so cross-variant internal-bit equality is not claimed.
+
+Setup is excluded from those steady intervals. Native compile/load takes
+1.108445 s wall / 0.009073 s parent-process CPU; child compiler CPU is outside
+that parent measure. Token versus vector compilation takes 7.601010 / 8.260966 s
+wall (7.509473 / 8.016851 s process CPU); coefficient emission takes
+21.556827 / 23.592155 s wall (21.605750 / 22.418622 s process CPU).
+
+Each machine setup includes executor construction, recurrent ROM initialization
+and seed forwards. For boundary17, token wall/CPU setup spans
+1.783261–2.153870 / 1.668258–2.093451 s; vector spans
+1.699213–1.894037 / 1.667678–1.715987 s. For store5 the spans are
+1.671267–1.775398 / 1.646972–1.683094 s and
+1.692998–1.826839 / 1.628223–1.710195 s. These are combined setup costs, not
+separately instrumented ROM and seed latencies.
+
+The emitted coordinate payload estimates are 445,993,404 versus 446,007,540 bytes
+(5,810,237 versus 5,811,415 nonzero parameters). Implicit zeros are not allocated
+as dense projections. The native kernel SHA-256 is
+`59ef81eca1ab9b1a647f416c86fc5dda11500b2ef720fbbf76e3a892433ad9a4`.
+This adds generic input-vector/residual-buffer support; ordinary forwards retain
+the same numeric path. Darwin arm64 reports 18 logical CPUs. Three existing
+commercial jobs and scoped qualification tests are active during measurement.
+These short checked workload results do not establish isolated game latency,
+game FPS, pretrained merged-bank speed or commercial compatibility.
+
+The initial four-pair execution passed its checks but its final report writer
+failed on an unsupported `Path.open(opener=...)` argument. The writer was fixed;
+the complete repeated run above is the retained private evidence. The earlier
+console-only measurements are not mixed into these tables.

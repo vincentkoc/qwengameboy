@@ -72,6 +72,7 @@ class Compiled:
     vocab_size: int = VOCAB
     family_bits: int = 4
     tables: dict | None = None
+    feedback: dict | None = None
 
 
 def compile_spike():

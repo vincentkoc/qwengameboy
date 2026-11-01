@@ -360,7 +360,7 @@ int qgb_numeric_state(Model *m,unsigned char *buffer,size_t bytes,int compare) {
     return 1;
 }
 
-int qgb_forward(Model *m,int token) {
+int qgb_forward_input(Model *m,int token,const float *input,float *residual) {
     uint64_t start=profiling?now_ns():0;
     int h=m->hidden,nk=m->nk,nv=m->nv,qdim=(2*nk+nv)*128;
     int max=h>qdim?h:qdim;
@@ -377,7 +377,7 @@ int qgb_forward(Model *m,int token) {
     double *scratch=NULL; /* Sparse row accumulation needs no dense double vector. */
     float *x=arena,*y=x+h,*out=y+h,*beta=out+nv*128,*tmp=beta+nv;
     float *gate=tmp+max,*result=gate+max;
-    memcpy(x,m->embedding+(size_t)token*h,h*sizeof(float));
+    memcpy(x,input?input:m->embedding+(size_t)token*h,h*sizeof(float));
     float inverse=0;int norm_valid=0,residual_safe=0;
     for(int l=0;l<m->layers;l++) {
         Layer *la=&m->layer[l];
@@ -522,6 +522,7 @@ int qgb_forward(Model *m,int token) {
         }
         norm_valid&=residual_reduced(x,&la->maps[7],h,&residual_safe,&reduction);
     }
+    if(residual)memcpy(residual,x,h*sizeof(float));
     norm_reduced(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid,&reduction);
     int best=0;
     if(!bounded_head(&m->head,m->head_bounds,y,&best)) {
@@ -540,4 +541,8 @@ int qgb_forward(Model *m,int token) {
     free(arena);
     if(profiling){forward_calls++;forward_ns+=now_ns()-start;}
     return best;
+}
+
+int qgb_forward(Model *m,int token) {
+    return qgb_forward_input(m,token,NULL,NULL);
 }

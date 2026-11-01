@@ -56,6 +56,12 @@ class Executor:
             self.finish_initialization()
             return
         cfg = model.config
+        self.feedback_command = getattr(cfg, "qgb_feedback_command", None)
+        self.feedback_maps = (
+            [Matrix(getattr(model, name)) for name in ("feedback_input", "feedback_trace")]
+            if self.feedback_command is not None
+            else []
+        )
         self.embedding = model.model.embed_tokens.weight.detach().float().numpy().copy()
         self.norm = model.model.norm.weight.detach().float().numpy().copy()
         self.head = Matrix(model.lm_head.weight)
@@ -96,6 +102,12 @@ class Executor:
 
     def from_tensor_circuit(self, circuit):
         cfg, sd = circuit.config, circuit.weights
+        self.feedback_command = circuit.machine.get("feedback_command")
+        self.feedback_maps = (
+            [Matrix(sd[name]) for name in ("feedback_input", "feedback_trace")]
+            if self.feedback_command is not None
+            else []
+        )
         self.embedding = sd["model.embed_tokens.weight"].float().numpy().copy()
         self.norm = sd["model.norm.weight"].float().numpy().copy()
         self.head = Matrix(sd["lm_head.weight"])
@@ -131,7 +143,13 @@ class Executor:
         digest = hashlib.sha256()
         digest.update(self.embedding.tobytes())
         digest.update(self.norm.tobytes())
-        for matrix in [self.head] + [m for layer in self.layers for m in layer["maps"].values()]:
+        if self.feedback_command is not None:
+            digest.update(f"vector-feedback.v1:{self.feedback_command}".encode())
+        for matrix in (
+            [self.head]
+            + self.feedback_maps
+            + [m for layer in self.layers for m in layer["maps"].values()]
+        ):
             for array in (matrix.rows, matrix.cols, matrix.values):
                 digest.update(array.tobytes())
         for layer in self.layers:
@@ -150,16 +168,22 @@ class Executor:
         ]
         self.position = 0
         self.next_token = None
+        self.feedback_pending = None
+        self.feedback_trace = None
 
     def snapshot(self):
         """Full backend recurrence, convolution history and position, including trace phase."""
-        return {
+        result = {
             "version": 1,
             "model_hash": self.model_hash,
             "position": self.position,
             "next_token": self.next_token,
             "state": copy.deepcopy(self.state),
         }
+        if self.feedback_command is not None:
+            result["feedback_pending"] = copy.deepcopy(self.feedback_pending)
+            result["feedback_trace"] = copy.deepcopy(self.feedback_trace)
+        return result
 
     def restore(self, snapshot):
         if (
@@ -168,9 +192,30 @@ class Executor:
             or len(snapshot["state"]) != len(self.layers)
         ):
             raise ValueError("incompatible executor snapshot")
+        if self.feedback_command is not None:
+            pending = snapshot.get("feedback_pending")
+            trace = snapshot.get("feedback_trace")
+            if snapshot["next_token"] == self.feedback_command:
+                if pending is None or trace is None:
+                    raise ValueError("missing generated feedback state")
+                for array, height in zip(
+                    (pending, trace), (m.shape[0] for m in self.feedback_maps)
+                ):
+                    if (
+                        not isinstance(array, np.ndarray)
+                        or array.dtype != np.float32
+                        or array.shape != (height,)
+                        or not np.isfinite(array).all()
+                    ):
+                        raise ValueError("invalid generated feedback state")
+            elif pending is not None or trace is not None:
+                raise ValueError("unexpected generated feedback state")
         self.position = snapshot["position"]
         self.next_token = snapshot["next_token"]
         self.state = copy.deepcopy(snapshot["state"])
+        if self.feedback_command is not None:
+            self.feedback_pending = copy.deepcopy(snapshot["feedback_pending"])
+            self.feedback_trace = copy.deepcopy(snapshot["feedback_trace"])
 
     def normalize(self, x, w):
         return bf16(
@@ -178,7 +223,14 @@ class Executor:
         )
 
     def forward(self, token):
-        x = self.embedding[token].copy()
+        if self.feedback_command is not None and token == self.feedback_command:
+            if self.next_token != token or self.feedback_pending is None:
+                raise ValueError("feedback command requires its generated pending embedding")
+            x = self.feedback_pending.copy()
+        else:
+            if self.feedback_command is not None and self.next_token == self.feedback_command:
+                raise ValueError("pending feedback must be consumed before another token")
+            x = self.embedding[token].copy()
         for layer, state in zip(self.layers, self.state):
             maps = layer["maps"]
             y = self.normalize(x, layer["norm1"])
@@ -236,6 +288,11 @@ class Executor:
             raise ArithmeticError("no unique finite greedy token")
         self.position += 1
         self.next_token = int(best[np.argmax(logits[best])])
+        if self.feedback_command is not None:
+            if self.next_token == self.feedback_command:
+                self.feedback_pending, self.feedback_trace = [m(x) for m in self.feedback_maps]
+            else:
+                self.feedback_pending = self.feedback_trace = None
         return self.next_token
 
     def run(self, prompt, limit=1024, stop=(1, 2)):

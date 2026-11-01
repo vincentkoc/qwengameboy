@@ -30,6 +30,8 @@ def same_state(before, backend):
 
 class IdleCache:
     def __init__(self, machine):
+        if getattr(machine.backend, "feedback_command", None) is not None:
+            raise ValueError("vector feedback numeric reuse is not qualified")
         if not isinstance(machine.backend, Executor) or machine.timing != "reads":
             raise ValueError("fixed-point cache requires the standalone linear emitted executor")
         self.machine = machine

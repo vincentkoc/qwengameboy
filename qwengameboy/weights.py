@@ -2,6 +2,7 @@
 
 import torch
 
+from . import feedback_weights
 from .vendor.q35.emit import allocate, check_bf16, embedding_rows, emit_layers
 from .vendor.q35.tiny import BASE, pick_layout
 
@@ -17,7 +18,7 @@ def emit(compiled):
             (t >> i) & 1 for i in range(8)
         ]
 
-    keep = {next(iter(e.terms)) for e in compiled.code}
+    keep = feedback_weights.keep(compiled)
     alloc = allocate(g, None, keep, g.target.intermediate)
     lay = pick_layout(alloc.n_slots + 1)
     lay.slots = alloc.slots
@@ -34,6 +35,7 @@ def emit(compiled):
         tie_word_embeddings=False,
     )
     sd = emit_layers(g, lay, config, 0, "model.", alloc)
+    sd.update(feedback_weights.emit(compiled, lay, torch.zeros))
     sd["model.embed_tokens.weight"] = embedding_rows(g, lay, list(range(vocab)), lay.hidden)
     norm = torch.full((lay.hidden,), -1.0)
     head = torch.zeros(vocab, lay.hidden)
@@ -46,6 +48,10 @@ def emit(compiled):
         check_bf16(name, t)
     with torch.device("meta"):
         model = Qwen3_5ForCausalLM(Qwen3_5TextConfig(**config))
+    if compiled.feedback:
+        model.config.qgb_feedback_command = compiled.feedback["command"]
+        for name in ("feedback_input", "feedback_trace"):
+            model.register_buffer(name, torch.empty(sd[name].shape, device="meta"))
     # Materialize the inert full-attention layer as zeros without random initialization.
     for name, t in model.state_dict().items():
         if name not in sd:

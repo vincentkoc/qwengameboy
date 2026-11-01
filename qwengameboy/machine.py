@@ -14,6 +14,8 @@ from .rom import initialize
 
 
 class Machine:
+    vector_feedback = False
+
     def __init__(
         self,
         compiled,
@@ -32,11 +34,17 @@ class Machine:
         lcd_timing="legacy",
         stat_timing="legacy",
     ):
+        if bool(compiled.tables.get("feedback_command")) != self.vector_feedback:
+            raise ValueError("vector feedback requires its explicit experimental machine")
         split_bus = compiled.tables.get("split_bus", False)
         if stat_timing not in ("legacy", "dmg") or (
-            stat_timing == "dmg" and (
-                lcd_timing != "dmg" or host_start is not None or ram_image is not None
-                or timing != "reads" or not compiled.tables.get("timed_writes")
+            stat_timing == "dmg"
+            and (
+                lcd_timing != "dmg"
+                or host_start is not None
+                or ram_image is not None
+                or timing != "reads"
+                or not compiled.tables.get("timed_writes")
             )
         ):
             raise ValueError("DMG STAT timing requires a reset entry and DMG LCD/write clocks")
@@ -251,7 +259,8 @@ class Machine:
             or h.lcd_first_line
             or h.startup_blank
             or h.ppu_hblank_at
-            or h.stat_write_until or h.stat_write_mask
+            or h.stat_write_until
+            or h.stat_write_mask
             or any(h.frame_pixels)
         ):
             raise ValueError(
@@ -344,10 +353,8 @@ class Machine:
                 self.prepare_reads()
         return self._commit_instruction(advance)
 
-    def _commit_instruction(self, advance):
-        """Consume a prepared record; the paired phase driver owns its clock."""
-        if self.pending_events is not None:
-            raise RuntimeError("finish the pending peripheral clock before another instruction")
+    def _read_record(self):
+        """Consume the model-generated record, including its register feedback."""
         record = self.decoder.copy()
         if not record:
             self.backend.forward(STEP)
@@ -374,6 +381,14 @@ class Machine:
         record.append(continuation)
         if continuation not in (STEP, HALT):
             raise RuntimeError("invalid emitted continuation")
+        return record
+
+    def _commit_instruction(self, advance):
+        """Consume a prepared record; the paired phase driver owns its clock."""
+        if self.pending_events is not None:
+            raise RuntimeError("finish the pending peripheral clock before another instruction")
+        record = self._read_record()
+        continuation = record[-1]
         fields = {r: t % 256 for r, t in zip(k.FIELDS, record)}
         start = len(self.host.events)
         phase_writes = bool(self.compiled.tables.get("timed_writes"))

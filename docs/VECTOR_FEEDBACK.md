@@ -1,0 +1,90 @@
+# Experimental emitted vector feedback
+
+The opt-in `compile_core(..., feedback=True)` circuit replaces 27 serialized
+field-consumption forwards with one model-generated embedding. CPU results and
+register writes still come from emitted weights. The normal token compiler,
+published merged bf16 bundle and existing commercial jobs retain their routes.
+This experiment is not a drop-in conversion of their recurrent checkpoints.
+
+## Numeric boundary
+
+Ordinary execution consumes a STEP, emits 27 family/payload tokens, consumes
+each token to update register heads, then consumes COMMIT. Omitting those tokens
+would omit the writes. The experimental circuit instead emits command 14 after
+STEP. Two additional frozen linear projections read the final pre-norm residual:
+
+- `feedback_input` produces the entire next input embedding: ballast, COMMIT and
+  packet selectors, and generated register payload bits. The host neither
+  reconstructs this vector from the trace nor calculates CPU values.
+- `feedback_trace` emits canonical family/payload bits, including NOVAL/NO2
+  families selected by compiled gates. The host checks binary values and field
+  order, then records the same existing instruction trace.
+
+At command 14, unchanged Qwen GDN layers consume the generated embedding and
+write all architectural register heads. MLO/MHI receive the second write
+address, matching the last unconditional field writes in ordinary serialization.
+BUS remains untouched and the wake latch resets. Compiled fetch/read/write
+phases are required: guest stores have already executed in recurrent memory
+before this commit. There is no host opcode dispatch or register-update rule.
+
+`StockExecutor` uses actual stock HF `forward(inputs_embeds=...)` with its normal
+cache. A passive pre-final-norm hook supplies the residual to the two registered
+frozen projections. This custom scheduler is not ordinary `model.generate()`.
+`NativeFeedbackExecutor` executes the same tensor layers through a generic C
+input-vector/residual-buffer API and projects the returned residual using the
+emitted sparse matrices. It contains no SM83 instruction semantics.
+
+## Persistence and admission
+
+The safe sparse checkpoint includes both projections and the declarative command
+ID. Its model hash covers them. A pending generated embedding and readout are
+future-input state, so snapshots preserve both; missing, malformed or unexpected
+pending state is rejected. A freshly loaded sparse file and complete machine
+snapshot resume exactly, including every compared recurrence/history bit.
+
+The explicit `FeedbackMachine` is required. The default native executor rejects
+these circuits. Numeric journals, fixed-point/period reuse, HALT IO coalescing
+and linked scheduling are unqualified and rejected. The larger stock HF model's
+extra buffers require a custom loader if serialized; stock AutoModel loading of
+this experimental extension has not been qualified. No pretrained merged-bank
+feedback, commercial boot, battle or trade result is claimed for this mode.
+
+## Evidence and reproduction
+
+The first actual stock-HF proof executes nine original instructions: stack setup,
+rotate/flags, PUSH/POP, XOR, store/load and HALT. Every physical forward agrees
+with the sparse tensor executor; every generated feedback embedding/readout bit
+matches. Canonical CPU records match the independent scalar CPU and the normal
+token circuit. Host inputs, bus phases and final peripheral state also agree.
+The new protocol saves exactly 27 physical forwards per retirement.
+
+Separate native/sparse comparisons preserve all recurrence/history bits at each
+instruction boundary. Pending-vector safe-disk/fresh-loader continuation also
+passes for both executors. This is emitted-weight execution, not IR evaluation.
+
+```sh
+uv run pytest -q tests/test_feedback.py
+uv run python -m qwengameboy.feedback_benchmark --repeat 4 \
+  --private-report /path/to/private/full-memory-feedback.json
+uv run pytest -q -s tests/test_full_frame.py -k full-memory-vector
+```
+
+The benchmark uses the original boundary17/store5 programs with complete DMG RAM,
+1 MiB recurrent ROM and MBC3. Both variants use emitted fetch/read/write phases,
+the same native kernel and the same host ABI. Compilation, emission, native
+compile/load and machine construction/ROM initialization/seeding are outside the
+steady interval. Every retirement and bus clock is replayed independently after
+timing. Cross-variant canonical CPU/phase/input/host equality and same-variant
+numeric-state equality are checked separately: different circuits do not claim
+identical internal recurrent layouts. See [PERFORMANCE.md](PERFORMANCE.md).
+
+The original full-frame guest also passes from reset with the complete DMG RAM
+and 1 MiB MBC3 circuit: 2,985 checked retirements, 68,232 physical forwards and
+70,724 T cycles. Its first completed frame is 70,224 T after the generated LCD
+enable at T=500. All 23,040 pixels match the independent C CPU/renderer and
+coordinate formula. Raw frame SHA-256:
+`314045a8a5d6ea1661e9f7b261576167a39f973a5a32a4bf9edc3bde224ae5c9`.
+Setup is 32.320023 s and execution with inline independent CPU/access checking
+is 60.265226 s. Those contended validation costs are not an isolated frame-rate
+benchmark. Its PPU remains the disclosed legacy host profile. Canonical trace
+words are counted separately from physically generated command tokens/forwards.

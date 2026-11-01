@@ -2930,3 +2930,50 @@ whitespace checks pass. The retained kernel hash is
 Existing commercial jobs preserve their loaded runtimes and profiles. The next
 performance investigation is emitted trace/register feedback; merely dropping
 serialized fields would omit register writes and is not a valid optimization.
+
+## Actual emitted vector-feedback spike
+
+An explicit opt-in circuit now emits its entire next commit embedding through
+a frozen numeric projection. A second emitted projection supplies canonical
+trace bits. Stock HF consumes that generated `inputs_embeds` vector through its
+unchanged GDN layers; the native path exposes a generic vector input and residual
+buffer. All CPU register updates remain in emitted heads. The host neither
+interprets opcodes nor assembles register payloads from decoded CPU values.
+Compiled fetch/read/write phases are mandatory. The default token compiler,
+retained merged bf16 bundle and existing commercial jobs keep their routes.
+
+The first actual stock-HF proof passes nine original stack/rotate/flag/store/load/
+HALT instructions. All physical greedy outputs and every generated feedback
+embedding/readout bit match the sparse tensor executor. Canonical CPU records
+match independent scalar execution and the token baseline; input/phase/host
+states agree. These three first-gate cases pass in 136.70 s. Three additional
+native/sparse state and safe-disk/fresh-loader cases pass in 38.06 s. Every
+compared recurrent/history bit and pending-vector continuation agrees. The
+native admission/reuse guard case passes separately in 24.09 s.
+
+Four alternating full-memory pairs of the same boundary17/store5 programs pass
+all independent retirement/access checks after timing. Mean steady process CPU
+cost falls 0.494857→0.250825 s and 0.126044→0.063455 s; physical forwards fall
+718→259 and 205→70. Every pair improves by 47.94–51.61% / 48.69–50.82%.
+Compilation, emission, native compile/load and construction/ROM/seed costs are
+separate in PERFORMANCE.md. Cross-variant canonical CPU/phase/input/host states
+agree; same-variant final numeric bits, position and next token repeat exactly.
+Different circuit layouts do not claim internal-bit equality. A report-writer
+failure after the first successful comparison was fixed; these figures use the
+complete repeated private report. Concurrent project jobs/tests are disclosed.
+No game-FPS or commercial latency improvement is inferred.
+
+The original full-memory homebrew frame also passes: 2,985 retirements, 68,232
+physical forwards, 70,724 T and all 23,040 pixels exact against independent C and
+the coordinate formula. LCD enable at T=500 precedes the first completed frame
+by 70,224 T. Setup takes 32.320023 s and execution plus inline checking takes
+60.265226 s; the single test completes in 96.43 s. The host PPU remains disclosed.
+
+The ordinary native math/head/journal regressions pass 27 cases in 22.69 s and
+the existing machine cases pass eight in 20.82 s. Stock-HF, timed-write,
+peripheral and merged-bank compatibility pass 20 cases in 393.43 s. Existing
+idle/period cache regressions pass 25 cases in 377.34 s. Numeric reuse, HALT IO coalescing and linked
+scheduling are rejected for the experimental mode. Prepared commercial snapshots
+are not converted. Stock AutoModel loading of the extension's auxiliary buffers,
+the broader interrupt/banking matrix and pretrained merged-bank feedback remain
+unqualified. See `docs/VECTOR_FEEDBACK.md` for the exact custom-runtime boundary.

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import torch
 
+from . import feedback_weights
 from .vendor.q35.emit import allocate, check_bf16, embedding_rows, emit_layers
 from .vendor.q35.tiny import BASE, pick_layout
 
@@ -81,7 +82,7 @@ class TensorCircuit:
 
 def emit(compiled):
     graph = compiled.graph
-    keep = {next(iter(e.terms)) for e in compiled.code}
+    keep = feedback_weights.keep(compiled)
     alloc = allocate(graph, None, keep, graph.target.intermediate)
     layout = pick_layout(alloc.n_slots + 1)
     layout.slots = alloc.slots
@@ -97,6 +98,7 @@ def emit(compiled):
         tie_word_embeddings=False,
     )
     weights = emit_layers(graph, layout, tc, 0, "model.", alloc, zeros=zeros)
+    weights.update(feedback_weights.emit(compiled, layout, zeros))
     weights["model.embed_tokens.weight"] = embedding_rows(
         graph, layout, list(range(compiled.vocab_size)), layout.hidden
     )
