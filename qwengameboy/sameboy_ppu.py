@@ -46,28 +46,63 @@ def generated_writes(phases, end_cycle):
     return writes
 
 
+def prepared_power_epoch(writes, end_cycle):
+    """Require a real long off/on reset; no guessed initial PPU latches."""
+    changes, enabled = [], True
+    for cycle, address, value in writes:
+        if address == 0xFF46 and not 0xC0 <= value <= 0xFD:
+            raise ValueError("prepared PPU trace DMA requires WRAM or its echo")
+        if address == 0xFF40 and bool(value & 128) != enabled:
+            enabled = not enabled
+            changes.append(cycle)
+    if (
+        len(changes) != 2
+        or not enabled
+        or changes[1] - changes[0] < 70224
+        or end_cycle < changes[1] + 2 * 70224
+    ):
+        raise ValueError("prepared PPU trace requires one long LCD-off/on epoch and two frames")
+    return {"off_cycle": changes[0], "enable_cycle": changes[1]}
+
+
 class SameBoyPPUTrace:
     """Reset-entry checker receiving only generated bus writes and elapsed time.
 
-    This is a separate independent peripheral oracle. It runs no CPU, imports
-    no prepared RAM/CPU state and supplies no inputs or pixels to the machine.
+    This independent peripheral oracle runs no CPU and supplies no inputs or
+    pixels to the machine. Optional declared video/WRAM bytes require a later
+    generated long off/on reset; CPU/PPU latches and images are never imported.
     Callback ordinals and clocks are reported; equality is never searched for.
     """
 
-    def __init__(self, data, sources, *, capacity=600):
+    def __init__(self, data, sources, *, capacity=600, prepared_memory=None):
         if type(capacity) is not int or not 1 <= capacity <= 4096:
             raise ValueError("PPU callback capacity must be an integer in 1..4096")
+        if prepared_memory is not None and (
+            type(prepared_memory) is not bytes
+            or len(prepared_memory) != 65536
+            or not prepared_memory[0xFF40] & 128
+        ):
+            raise ValueError("prepared PPU memory requires 65536 bytes and an enabled source LCD")
         self._probe = SameBoyReference(data, sources)
         self.cycle, self.replayed = 0, False
+        self.prepared_memory_sha256 = (
+            hashlib.sha256(prepared_memory).hexdigest() if prepared_memory is not None else None
+        )
         if self._probe.lib.qgb_sameboy_ppu_begin(self._probe.context, capacity):
             self.close()
             raise RuntimeError("independent PPU trace admission failed")
+        if prepared_memory is not None and self._probe.lib.qgb_sameboy_ppu_seed(
+            self._probe.context, prepared_memory
+        ):
+            self.close()
+            raise RuntimeError("independent PPU declared-memory admission failed")
 
     def replay(self, phases, end_cycle):
         self._probe.check_open()
         if self.replayed:
             raise ValueError("PPU trace already replayed")
         writes = generated_writes(phases, end_cycle)
+        epoch = prepared_power_epoch(writes, end_cycle) if self.prepared_memory_sha256 else None
         # A malformed phase stream fails before any independent state advances.
         self.replayed = True
         digest = hashlib.sha256()
@@ -84,7 +119,9 @@ class SameBoyPPUTrace:
             "generated_write_sha256": digest.hexdigest(),
             "t_cycles": self.cycle,
             "cpu_executed": False,
-            "scope": "independent SameBoy PPU driven by emitted bus attempts at their generated T-cycles; reset entry only",
+            "prepared_memory_sha256": self.prepared_memory_sha256,
+            "power_epoch": epoch,
+            "scope": "independent SameBoy PPU driven by emitted bus attempts at their generated T-cycles; declared memory needs long off/on reset; initial/startup images excluded",
         }
 
     def _advance(self, cycle):
@@ -109,6 +146,14 @@ class SameBoyPPUTrace:
                 )
             )
         return result
+
+    def position(self):
+        """Read-only pinned-oracle pipeline metadata, not guest-visible CPU input."""
+        self._probe.check_open()
+        values = (c.c_uint16 * 6)()
+        if self._probe.lib.qgb_sameboy_ppu_position(self._probe.context, values):
+            raise RuntimeError("independent PPU position observation failed")
+        return dict(zip(("line", "cycles_for_line", "lcd_x", "fetch_x_u8", "mode", "ly"), values))
 
     def close(self):
         self._probe.close()

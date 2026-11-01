@@ -271,8 +271,8 @@ No oracle output enters the compiled machine.
 
 The checker reports every callback's type, LCD-enable/startup flags, time and
 pixels. It neither searches for matching images nor equates callback clocks
-with host capture clocks. It currently accepts explicit post-firmware reset
-entry only; it does not import a prepared CPU or RAM snapshot. Bounded callback
+with host capture clocks. Its initial qualification uses explicit post-firmware
+reset entry; it does not import a prepared CPU snapshot. Bounded callback
 storage fails on overflow. Malformed, reordered, orphan and partial generated
 writes fail before any C state advances; a checker cannot replay twice.
 
@@ -294,3 +294,32 @@ The two actual cases plus 13 parser cases pass in 35.64 s. The final capacity,
 lifetime, admission, parser, callback and existing CPU/serial selection reports
 31 passes in 53.98 s. This qualifies the checker and original stable frames;
 commercial prepared animation and dynamic raster edges remain separate gates.
+
+### Declared memory across a generated LCD power reset
+
+The checker can also receive a declared 65,536-byte guest memory image. It
+copies only 8 KiB WRAM, 8 KiB VRAM, 160 OAM bytes and seven display registers,
+with the independent LCD initially disabled. No source pixels, CPU registers,
+timer phase or inferred PPU latches are installed. Before any trace advances,
+admission requires one later generated LCD-off/on cycle with at least 70,224 T
+off and two complete frames after enable. Only WRAM/echo DMA is admitted in
+this mode; ROM/cartridge-RAM DMA would need additional mapper initialization.
+Initial/pre-power and first-on images are excluded from comparison. Callback
+storage and ordinal accounting remain unchanged.
+
+Sixteen parser/seed/admission cases pass in 4.37 s. They include DMA reading the
+seeded WRAM into the independent OAM, startup/second-frame formula pixels,
+missing/short/multiple power resets, unsupported DMA, invalid memory and a
+second seed. Two final declared-memory/reset/observation cases pass in 6.08 s.
+Read-only position observation exposes pinned internal line/fetch counters and
+guest-visible LY/mode; these counters are not assumed to equal hardware dots.
+
+A private diagnostic replays the immutable continuous-evolution trace: 18,529
+generated writes through 2,728,476 T, with 7.996069 s setup and 1.405682 s replay/
+comparison. The original prepared-source hash is rechecked; its separate C
+preparation replay remains recorded. The generated power epoch fixes all
+21 post-enable normal ordinals without an image search. Seventeen of the 18
+recorded captures match every pixel. Capture 23 alone differs at (140,10),
+emitted shade 1 versus independent PPU shade 0. The original older-renderer
+failures remain intact. This is a PPU-only diagnostic, not a passed animation
+or verified-clip gate; its one-pixel timing difference remains under study.

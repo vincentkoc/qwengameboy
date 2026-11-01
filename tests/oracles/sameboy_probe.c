@@ -31,6 +31,7 @@ struct qgb_sameboy {
     struct qgb_ppu_frame *ppu_frames;
     unsigned ppu_capacity,ppu_count;
     bool ppu_overflow;
+    bool ppu_seeded;
 };
 static uint32_t rgb(GB_gameboy_t *g,uint8_t r,uint8_t green,uint8_t b){
     (void)g;(void)green;(void)b;return r;
@@ -147,6 +148,22 @@ int qgb_sameboy_ppu_begin(void *context,unsigned capacity){
     if(!p->ppu_frames)return -2;
     p->ppu_capacity=capacity;return 0;
 }
+/* Declared guest video/WRAM bytes only, before any clock. A caller must
+   establish a later generated long LCD-off/on epoch before comparing images.
+   No CPU, timer phase, prepared PPU latch or source image is imported. */
+int qgb_sameboy_ppu_seed(void *context,const uint8_t *memory){
+    struct qgb_sameboy *p=context;
+    if(!p->ppu_frames || p->peer || p->clocks || p->frames || p->ppu_seeded ||
+       p->gb.ram_size!=8192 || p->gb.vram_size!=8192)return -1;
+    GB_write_memory(&p->gb,0xFF40,memory[0xFF40]&0x7F);
+    memcpy(p->gb.ram,memory+0xC000,8192);
+    memcpy(p->gb.vram,memory+0x8000,8192);
+    memcpy(p->gb.oam,memory+0xFE00,160);
+    static const uint8_t registers[]={0x42,0x43,0x47,0x48,0x49,0x4A,0x4B};
+    for(unsigned i=0;i<sizeof(registers);i++)
+        GB_write_memory(&p->gb,0xFF00+registers[i],memory[0xFF00+registers[i]]);
+    p->ppu_seeded=true;return 0;
+}
 int qgb_sameboy_ppu_advance(void *context,unsigned cycles){
     struct qgb_sameboy *p=context;
     if(!p->ppu_frames || p->peer || cycles>4194304)return -1;
@@ -166,6 +183,13 @@ int qgb_sameboy_ppu_frame(void *context,unsigned index,uint64_t *metadata,uint8_
     struct qgb_ppu_frame *f=&p->ppu_frames[index];
     metadata[0]=f->cycle;metadata[1]=f->type;metadata[2]=f->lcd_enabled;metadata[3]=f->startup_pending;
     memcpy(pixels,f->pixels,160*144);return 0;
+}
+int qgb_sameboy_ppu_position(void *context,uint16_t *out){
+    struct qgb_sameboy *p=context;if(!p->ppu_frames)return -1;
+    out[0]=p->gb.current_line;out[1]=p->gb.cycles_for_line;
+    out[2]=p->gb.lcd_x;out[3]=p->gb.position_in_line;
+    out[4]=p->gb.io_registers[GB_IO_STAT]&3;
+    out[5]=p->gb.io_registers[GB_IO_LY];return 0;
 }
 
 /* Legitimate battery-backed cartridge input, only before any guest execution.

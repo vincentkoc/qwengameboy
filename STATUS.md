@@ -2403,8 +2403,8 @@ A separate SameBoy checker now consumes only emitted bus-write attempts and
 elapsed T-cycles. It never runs the C CPU or supplies pixels, read answers,
 DMA results or state to the compiled machine. Callback identities, clocks and
 pixels remain explicit; matching images are never searched for. Admission is
-currently post-firmware reset entry, with bounded callback storage and strict
-phase ordering. Prepared commercial snapshots are not yet admitted.
+initially post-firmware reset entry, with bounded callback storage and strict
+phase ordering. The declared-memory power-reset path is described below.
 
 Two actual original homebrew cases each compare startup white and a complete
 computed palette-priority frame to this independent PPU. End/start execute
@@ -2420,3 +2420,23 @@ The first is 20.739659→24.453063 s and 20.923521→21.669564 s. Assembly expos
 an unnecessary 1,048-byte fallback clear per head; removing it still regresses
 20.238176→21.854092 s and 19.229017→20.707224 s. PERFORMANCE.md separates all
 construction, restore, warmup and measured costs. Neither candidate is adopted.
+
+## Declared-memory independent PPU diagnostic
+
+The independent PPU checker now admits declared video/WRAM bytes only across a
+later generated long LCD-off/on reset. It imports no CPU, source image, timer
+phase or guessed PPU latch. Admission rejects missing/short/multiple resets,
+insufficient post-enable time and non-WRAM DMA before advancing any C clock.
+The independent DMA reads seeded WRAM itself. Sixteen parser/seed/admission
+cases pass in 4.37 s; two final seed/reset/read-only-observer cases pass in
+6.08 s. Production CPU and PPU profiles remain unchanged.
+
+The actual immutable evolution trace supplies 18,529 writes through 2,728,476 T.
+After 7.996069 s setup, independent peripheral replay/comparison takes 1.405682 s.
+The known generated LCD epoch determines all 21 post-enable ordinals without
+pixel searching. Seventeen of 18 captured frames match all pixels; only
+capture 23 at (140,10) differs, emitted 1 versus SameBoy PPU 0. The separate C
+CPU-preparation and scalar CPU/access proofs remain distinct. Original older
+renderer mismatches remain recorded. Seven original constant-color palette
+edge samples reproduce a two-pixel scanout phase gap; the remaining gate is
+timing fidelity, not missing assets. Full-animation/verified-clip stays open.

@@ -14,7 +14,7 @@ from qwengameboy.capture_check import decode_capture_png
 from qwengameboy.forward_tape import ForwardTape
 from qwengameboy.frame_capture import FrameCapture
 from qwengameboy.machine import Machine
-from qwengameboy.sameboy_ppu import SameBoyPPUTrace, generated_writes
+from qwengameboy.sameboy_ppu import SameBoyPPUTrace, generated_writes, prepared_power_epoch
 from qwengameboy.sameboy_reference import SameBoyReference
 from qwengameboy.sparse_weights import emit
 
@@ -81,6 +81,53 @@ def test_ppu_mode_capacity_lifetime_and_cpu_admission(sources):  # noqa: F811
         checker.close()
     with pytest.raises(RuntimeError, match="closed"):
         checker.frames()
+
+
+def test_declared_memory_requires_long_power_reset_and_wram_dma():
+    writes = [(10, 0xFF40, 0x11), (70234, 0xFF40, 0x91)]
+    assert prepared_power_epoch(writes, 210682) == {"off_cycle": 10, "enable_cycle": 70234}
+    for invalid, end in (
+        ([], 210682),
+        (writes[:1], 210682),
+        ([(10, 0xFF40, 0x11), (70233, 0xFF40, 0x91)], 210682),
+        (writes, 210681),
+        (writes + [(210682, 0xFF40, 0x11)], 210682),
+        ([(0, 0xFF46, 0x80)] + writes, 210682),
+        ([(0, 0xFF46, 0xFF)] + writes, 210682),
+    ):
+        with pytest.raises(ValueError, match="prepared PPU trace"):
+            prepared_power_epoch(invalid, end)
+
+
+def test_declared_memory_seed_drives_independent_dma_and_ppu_without_cpu(sources):  # noqa: F811
+    memory = bytearray(65536)
+    memory[0xFF40], memory[0xFF48], memory[0xFF49] = 0x93, 0xE4, 0xE4
+    memory[0x8000:0x8020] = bytes([0xAA, 0] * 8 + [0, 255] * 8)
+    objects = bytes([36, 48, 1, 128]) + bytes(156)
+    memory[0xC000:0xC0A0] = objects
+    for bad in (bytes(65535), bytes(65536), bytearray(memory)):
+        with pytest.raises(ValueError, match="prepared PPU memory"):
+            SameBoyPPUTrace(cartridge(0), sources, prepared_memory=bad)
+    checker = SameBoyPPUTrace(cartridge(0), sources, capacity=8, prepared_memory=bytes(memory))
+    try:
+        assert checker._probe.lib.qgb_sameboy_ppu_seed(checker._probe.context, bytes(memory)) == -1
+        with pytest.raises(ValueError, match="long LCD-off/on"):
+            checker.replay(triple(0, 0xFF40, 0x13), 1)
+        assert checker.cycle == 0 and not checker.replayed
+        phases = triple(0, 0xFF40, 0x13) + triple(8000, 0xFF46, 0xC0) + triple(75000, 0xFF40, 0x93)
+        proof = checker.replay(phases, 215448)
+        assert proof["cpu_executed"] is False and proof["generated_writes"] == 3
+        assert proof["prepared_memory_sha256"] == hashlib.sha256(memory).hexdigest()
+        assert checker._probe.dma_state()["oam"] == objects
+        normal = [f for f in checker.frames() if f["type"] == 0 and f["lcd_enabled"]]
+        assert [f["pixels"] for f in normal] == [bytes(23040), expected_frame(0)]
+        before = checker._probe.stats()
+        position = checker.position()
+        assert position == checker.position()
+        assert checker._probe.stats() == before
+        assert position["ly"] in range(154) and position["mode"] in range(4)
+    finally:
+        checker.close()
 
 
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
