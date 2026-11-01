@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from qwengameboy.native_backend import Matrix, fp, matrix
 
@@ -50,6 +51,104 @@ int compare_reduction(Reduction *r,Matrix *p,Matrix *consumer,const float *input
     return 0;
 }
 """
+
+
+@pytest.mark.parametrize("n", [129, 3328, 7168])
+def test_changed_residual_with_equal_inverse_and_equal_norm_reset_matches_raw(tmp_path, n):
+    lib = reduction_library(tmp_path)
+    run = lib.compare_reduction
+    F, I = c.POINTER(c.c_float), c.POINTER(c.c_int)
+    run.argtypes = (
+        [c.POINTER(Reduction), c.POINTER(Matrix), c.POINTER(Matrix)]
+        + [F] * 6
+        + [c.c_int, c.c_int, I, I, F]
+    )
+    arrays = [
+        np.zeros(n, np.float32),
+        np.zeros(2 * n, np.float32),
+        np.zeros(n, np.int32),
+        np.zeros(2 * n, np.uint8),
+    ]
+    r = Reduction(
+        fp(arrays[0]),
+        fp(arrays[1]),
+        arrays[2].ctypes.data_as(I),
+        arrays[3].ctypes.data_as(c.POINTER(c.c_uint8)),
+        0,
+    )
+    lib.start_reduction(c.byref(r), n)
+    consumer_owner = SimpleNamespace(
+        rows=np.arange(n, dtype=np.int32),
+        cols=np.arange(n, dtype=np.int32),
+        values=np.ones(n, np.float64),
+        shape=(n, n),
+    )
+    projection_owner = SimpleNamespace(
+        rows=np.array([0, n // 2], np.int32),
+        cols=np.arange(2, dtype=np.int32),
+        values=np.ones(2, np.float64),
+        shape=(n, 2),
+    )
+    consumer, projection = matrix(consumer_owner), matrix(projection_owner, track_nonzero=True)
+    x = np.ones(n, np.float32)
+    x[-1] = 16384  # Small changed squares round to the same exact reduction.
+    original = x.copy()
+    weights = np.linspace(-0.5, 0.5, n, dtype=np.float32)
+    y, expected = np.zeros(n, np.float32), np.zeros(n, np.float32)
+    valid, safe, inverse = c.c_int(), c.c_int(), c.c_float()
+    previous = None
+    for step, values in enumerate(((0, 0), (-2, 0), (1, 0), (0, 1))):
+        inputs = np.array(values, np.float32)
+        assert (
+            run(
+                c.byref(r),
+                c.byref(projection),
+                c.byref(consumer),
+                fp(inputs),
+                fp(x),
+                fp(original),
+                fp(weights),
+                fp(y),
+                fp(expected),
+                n,
+                int(step != 0),
+                c.byref(safe),
+                c.byref(valid),
+                c.byref(inverse),
+            )
+            == 0
+        ), (n, step)
+        bits = bytes(inverse)
+        if 1 <= step <= 3:
+            assert bits == previous
+        previous = bits
+    # Replace the entire input at a new physical forward with the same RMS.
+    # Residual refresh did not observe these writes, so reuse must be invalid.
+    x[0], x[1] = x[1], x[0]
+    original[:] = x
+    r.ready = valid.value = safe.value = 0
+    lib.start_reduction(c.byref(r), n)
+    inputs = np.zeros(2, np.float32)
+    assert (
+        run(
+            c.byref(r),
+            c.byref(projection),
+            c.byref(consumer),
+            fp(inputs),
+            fp(x),
+            fp(original),
+            fp(weights),
+            fp(y),
+            fp(expected),
+            n,
+            0,
+            c.byref(safe),
+            c.byref(valid),
+            c.byref(inverse),
+        )
+        == 0
+    )
+    assert bytes(inverse) == previous
 
 
 def reduction_library(d):

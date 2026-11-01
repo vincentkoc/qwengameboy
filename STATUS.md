@@ -2345,3 +2345,26 @@ disk replay with exact final numeric/host/input state. Two actual tests pass in
 window, raster, serial, DMA and timing cases pass in 3.25 s. FRAME_PROOF.md
 records hashes, forwarding and separate execution/save timings. This qualifies
 startup output blanking, not equal startup cycle boundaries or a full FIFO.
+
+## Rejected normalization follow-ups
+
+The maintained tensor kernel retains its qualified complete-vector cache. A
+temporary reduction scratch-capacity change keeps every compared state exact
+but has mixed steady CPU pairs (17.328909→16.357712 s and
+17.622862→17.696167 s), so it is removed. A separate eager normalized-output
+refresh candidate passes exact numeric/trace comparisons but its final
+reset-guarded implementation regresses both 512-record busy-prefix CPU pairs
+(19.746649→19.936104 s and 18.665341→20.848439 s). An unchanged store5 program's
+predeclared 16-pair follow-up also regresses median CPU
+0.1308425→0.134247 s. Earlier scratch-screen improvements do not qualify it.
+PERFORMANCE.md records original full-memory programs, construction, restore,
+warmup and steady-state timings separately.
+
+The rejected implementation passes 16 native cases (18.19 s), 12 arithmetic/
+residual/span cases (9.24 s), three equal-inverse/reset cases (2.98 s), six
+independent full frames (104.83 s) and three stock-HF/literal/every-replayed-
+token checks (389.10 s). Its code is removed; the equal-inverse/reset regression
+is retained and checked against the maintained kernel. Uninterrupted boot,
+full-turn battle and the original paired controller continue without restart.
+The continuous evolution final frame is checked; 15 intermediate captures still
+differ from the C renderer, so full-animation and verified-clip gates stay open.

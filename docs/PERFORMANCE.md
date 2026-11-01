@@ -1710,3 +1710,58 @@ all prefix nodes. Four alternating 512-record/20,175-forward runs keep complete
 numeric/token/position/host/reference/history states exact, yet steady CPU
 regresses 21.299127→21.597218 s and 21.118580→21.623898 s. Setup and warmup are
 separate in the private receipt. No prefix-candidate code is adopted.
+
+### Rejected eager normalization refresh and scratch sizing
+
+A temporary RMS scratch-capacity change sizes reduction-node arrays by the
+actual tree instead of twice the hidden width. Four alternating runs of the
+same frozen 307,557-record full-memory source execute 16 warmup records and
+512 measured records / 20,175 physical forwards each. Complete numeric,
+token, position, CPU/phase/input history and host/reference states agree.
+Steady CPU pairs are 17.328909→16.357712 s and 17.622862→17.696167 s; wall
+pairs are 18.013752→16.748157 s and 18.281103→18.966310 s. Construction is
+1.746725–2.070872 s and restore 9.353441–15.898362 s, outside measurement.
+Mixed CPU results reject this change.
+
+A second temporary candidate updates cached normalized coordinates during
+residual writes, then reuses them only if recomputing the original reduction
+produces the same inverse bits and coefficient pointer. Fresh reduction resets
+invalidate the cache even when their inverse is unchanged. The final guarded
+implementation preserves all compared states but regresses both busy-prefix
+pairs. These final results supersede an earlier promising scratch screen.
+
+| Order / backend | Construction / restore / warmup s | Steady wall / CPU s |
+|---|---|---|
+| 0 / original | 2.308176 / 16.130231 / 0.633772 | 20.106898 / 19.746649 |
+| 0 / candidate | 2.105777 / 10.399023 / 0.634401 | 20.913462 / 19.936104 |
+| 1 / candidate | 2.171205 / 16.368653 / 0.636510 | 21.973100 / 20.848439 |
+| 1 / original | 2.129665 / 15.520651 / 0.730665 | 19.282529 / 18.665341 |
+
+The unchanged original boundary17/store5 programs also match every numeric bit,
+token, position, complete trace and independent reference in all eight runs.
+Compile/emission takes 9.107909 / 30.317509 s. Executor construction is
+1.978883 / 1.843882 s before/after; reset/ROM and seed costs are separate.
+
+| Order / backend / program | Reset/ROM / seed s | Steady wall / CPU s |
+|---|---|---|
+| 0 / original / boundary17 | 0.857798 / 0.031490 | 0.559073 / 0.506720 |
+| 0 / original / store5 | 0.853983 / 0.031678 | 0.146156 / 0.139453 |
+| 0 / candidate / boundary17 | 1.179320 / 0.029337 | 0.483169 / 0.462652 |
+| 0 / candidate / store5 | 0.835056 / 0.028684 | 0.136252 / 0.130994 |
+| 1 / candidate / boundary17 | 0.819518 / 0.029581 | 0.476557 / 0.457816 |
+| 1 / candidate / store5 | 0.780126 / 0.027271 | 0.137493 / 0.133346 |
+| 1 / original / boundary17 | 0.818774 / 0.029861 | 0.498053 / 0.477658 |
+| 1 / original / store5 | 0.806196 / 0.029457 | 0.140775 / 0.132789 |
+
+One predeclared 16-pair store5 follow-up resolves the mixed short screen:
+median steady CPU increases 0.1308425→0.134247 s and median wall increases
+0.137088916→0.140943104 s. All 32 runs retain exact states and traces.
+No further repeated measurement is used to select a favorable subset.
+
+Candidate qualification passes 16 native/cache/journal cases in 18.19 s,
+12 arithmetic/residual/span cases in 9.24 s, three equal-inverse/reset cases
+in 2.98 s, six independent full-frame cases in 104.83 s and three stock-HF,
+literal-token and every-replayed-token cases in 389.10 s. Numerical correctness
+does not establish a speed benefit: both candidates are removed. The maintained
+kernel remains the qualified complete-vector implementation above. The new
+equal-inverse/reset regression is retained against that kernel.
