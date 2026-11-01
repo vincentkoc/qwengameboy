@@ -36,8 +36,9 @@ Native scheduling now settles each width-one history immediately while
 retaining its exact numeric write/journal. Other widths retain their existing
 arithmetic. This is tensor-shape dispatch, with no guest-opcode decoding.
 Cross-width snapshots have different model hashes and must reject. There is no
-automatic default change or commercial-state migration;
-active boot, battle and cable controllers retain their current weights.
+automatic default change. A checked boot-only continuation now adopts the bank
+through explicit prefix lineage, as recorded below. Existing battle and cable
+controllers retain their current weights.
 Actual pretrained merged-runtime qualification now passes as recorded below;
 operational state adoption still requires explicit provenance.
 
@@ -92,7 +93,8 @@ Past trace attribution must remain with its source coefficients. Existing
 controller model bindings must never be rewritten to disguise that lineage.
 A separate frozen compiled Red-state diagnostic also checks 256 new records
 per variant against independent CPU/access timing, retaining all shared numeric
-bits. It makes no new frame claim. No live commercial state has been migrated.
+bits. That diagnostic makes no new frame claim. The later explicit boot-only
+adoption below has its own checked continuation and pixel evidence.
 The checked boot-only conversion below adds explicit prefix lineage.
 
 ## Checked boot-state conversion
@@ -131,3 +133,27 @@ after conversion may continue under its actual target model: read-only admission
 checks every saved action binding without executing or pressing buttons. Old
 bindings are never rewritten. Language/paired-state conversion is outside this
 API. Conversion itself adds no frame, boot-to-title or performance evidence.
+
+## Qualified operational boot continuation
+
+The original four-tap uninterrupted boot budget ends at 12,604,800 checked
+records, T=55,525,400 and frame774. A fresh immutable state projects its CPU
+through this API at position 471,200,809. The derived target model agrees with
+the existing qualified one-tap coefficient file; the source state and report
+remain unchanged. Source host schema20 is preserved in the conversion, then
+ordinary restoration separately admits schema21. No CPU executes during the
+projection and no reference-prepared game state is introduced.
+
+The actual one-tap continuation independently checks 30,486 new CPU/access
+records through T=55,654,668 and frame776. Its saved state and report retain
+the complete source/target coefficient ledger. The opening-animation frame's
+23,040 compiled pixels match pinned CPU-disabled C PPU replay, with equal
+capture clocks at T=55,650,099. The old frame774 image fails its separate check
+at 970 pixels; no historical correction or export is made for that boundary.
+
+The qualified frame776 PNG stays private and updates the boot-progress export.
+The previous post-evolution export stays unchanged. A longer checked boot-only
+continuation now uses the one-tap bank, retaining the immutable transition
+source. Battle and cable controllers keep their existing coefficients. This
+is an opening-animation proof, with no hardware firmware, title or commercial
+FPS claim. [Frame evidence](BOOT_PROOF.md#one-tap-opening-animation-continuation).

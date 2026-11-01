@@ -4076,3 +4076,25 @@ Coverage includes both bus profiles, token/packet and four/one-tap CPUs,
 asymmetric phases, real cable bytes, timer wake, IRQ stack, partial safe disk
 state and worker failure/interrupt cleanup. Ruff and diff checks pass.
 [Measurements and boundaries](docs/PERFORMANCE.md#paired-native-profiling-and-commit-dispatch).
+
+## Qualified one-tap opening-animation continuation
+
+The original boot budget completes 12,604,800 checked records at T=55,525,400,
+frame774. That image fails the independent pixel check at 970 pixels and stays
+unexported. An explicit one-tap conversion retains this immutable CPU/reference
+prefix and coefficient lineage without executing either CPU. Source host
+schema20 is unchanged during conversion; ordinary restoration admits schema21.
+
+Actual continuation checks 30,486 new CPU/access records through T=55,654,668
+and frame776. All 23,040 compiled Gengar/Nidorino opening pixels match pinned
+CPU-disabled C PPU replay; both last capture clocks are 55,650,099 T. This
+qualifies the new image and leaves the old failed image unqualified. The private
+boot-progress PNG/receipt is updated with source commit, reference preparation,
+coefficient lineage and proof status; the post-evolution export is unchanged.
+
+Boot continues from this checked state using one-tap weights and a 262,144-
+record save cadence. The prior budget spends 2,845.830523 s saving and
+10,429.995465 s executing. Battle/cable controllers keep their original weights
+and running processes. No hardware firmware execution, verified boot-to-title
+or commercial game FPS is established.
+[Exact opening evidence](docs/BOOT_PROOF.md#one-tap-opening-animation-continuation).

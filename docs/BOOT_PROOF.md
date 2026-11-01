@@ -238,3 +238,35 @@ The new private boot-progress export records the exact source checkpoint,
 source/report hashes, renderer revision and reference-free game-state lineage.
 The prior copyright export is retained. This is the Game Freak opening, with
 no hardware-firmware, verified title or full timing-equivalence claim.
+
+## One-tap opening-animation continuation
+
+The original four-tap budget adds 4,194,304 checked records and ends at
+12,604,800 records, T=55,525,400 and frame774. Its final image differs from
+the pinned C PPU at 970 pixels despite equal capture clocks. The schema20
+snapshot/report stay intact and no image is exported from that failed gate.
+
+A qualified coefficient projection preserves that CPU/reference prefix and
+all source attribution while adopting the exact one-tap bank. The conversion
+executes neither CPU; ordinary restoration separately admits host schema21.
+New execution checks 30,486 CPU/access records through T=55,654,668 and frame776.
+Every retained final pixel matches CPU-disabled pinned SameBoy replay of the
+211,693 actual generated bus writes. Both last capture clocks are 55,650,099 T.
+The 778 C callbacks versus 776 host completions remain a separate startup/
+ordinal limit; this is final-pixel equality at the fixed clock.
+
+CPU trace SHA-256:
+`ca9cf233c8b3f02b793e81cbaa50a14b6bba53ca4a0fcfa2bc2b5210eb9679c8`.
+Phase trace SHA-256:
+`4a1ace31937d91f1dbbeccab2335943f1a5d98f3727330f05b8744c45ae87535`.
+Raw pixel SHA-256:
+`a66c94c3a8a4cc175815dcc0ab8b8bc7485450f81e876944a5db671f8a0efb9d`.
+The visible Gengar/Nidorino opening PNG, its provenance and the independent
+report remain private. The boot-progress receipt includes the original
+12,604,800-record coefficient boundary; the post-evolution export is unchanged.
+
+The same checked CPU state continues toward the title gate with a 262,144-
+record save cadence. The preceding budget spent 2,845.830523 s saving versus
+10,429.995465 s executing; the wider cadence is an operational choice, not a
+measured inference speedup. No hardware firmware execution, boot-to-title,
+reference pixel substitution or full timing equivalence is claimed.
