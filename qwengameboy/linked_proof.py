@@ -81,6 +81,7 @@ def summary(driver):
         if hasattr(driver.scheduler, "parallel_commits")
         else "serial",
         "session_parallel_commit_batches": getattr(driver.scheduler, "parallel_commits", 0),
+        "coefficient_lineage": driver.coefficient_lineage,
         "commercial_frame_or_trade_gate": "not established by a bounded prefix",
     }
 
@@ -163,6 +164,10 @@ def main():
                 "linked_proof.py",
                 "linked_validation.py",
                 "linked_actions.py",
+                "current_sample_linked.py",
+                "current_sample_boot.py",
+                "current_sample_state.py",
+                "current_sample_weights.py",
                 "async_link.py",
                 "parallel_link.py",
                 "machine.py",

@@ -26,6 +26,7 @@ def test_every_row_slice_copy_and_wire_hash_survives_chunking(tmp_path, length):
             _ = history[index]
     assert phase_trace(history) == phase_trace(rows)
     for count in {0, length, max(0, length - 1), min(length, ROWS + 1)}:
+        assert phase_trace(history, count) == phase_trace(rows[:count])
         arrays = list(history.arrays(count))
         assert all(len(a) <= ROWS and not a.flags.writeable for a in arrays)
         assert [tuple(r) for a in arrays for r in a.tolist()] == rows[:count]

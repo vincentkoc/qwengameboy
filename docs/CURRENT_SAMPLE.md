@@ -157,3 +157,43 @@ continuation now uses the one-tap bank, retaining the immutable transition
 source. Battle and cable controllers keep their existing coefficients. This
 is an opening-animation proof, with no hardware firmware, title or commercial
 FPS claim. [Frame evidence](BOOT_PROOF.md#one-tap-opening-animation-continuation).
+
+## Explicit paired continuation projection
+
+`current_sample_linked.project_document(original_weights, checked_linked_state)`
+adds a separate paired API. It derives both one-tap numeric states and preserves
+the shared scheduler, cable, host, scalar references, input cursors, generated
+phases and CPU histories. Partial instructions are admitted. Each peer's ledger
+distinguishes its checked prefix from any already generated record awaiting
+completion: the latter also retains its source-coefficient attribution.
+
+An existing paired button controller explicitly rebinds only its two current
+numeric model identities. Every other binding component, action, actual input
+clock, completed interval and pending deadline remains unchanged. The ledger
+retains the complete original controller separately. Restoration validates
+both source-prefix hashes, partial generated phases and the original/current
+controller contracts before either destination peer changes. Subsequent private
+snapshots/reports carry that ledger. There is no automatic conversion, protocol
+change, new action plan, guest-state edit or CPU execution during projection.
+The existing boot-only API still rejects controller migration.
+
+Twenty token/packet cases pass in 86.22 s. Two additional actual cable cases
+pass: projection after the first bit preserves all
+eight edges, received bytes 69/96 hex, exact CPU/access histories, host state
+and the shared newest history/recurrent bits. Two start-of-M cases pass in
+19.15 s, including a source-generated but not yet independently completed
+record. Seven trace-hash and five existing paired-action cases pass together
+in 14.90 s. Four existing checked-linked restore cases pass in 18.11 s.
+
+The frozen full-memory commercial source separately projects in 161.195981 s
+without executing either CPU. It retains 2,022,212/1,976,189 checked records,
+shared T=12,256,080, controller index9 and deadline13,345,532. Its private state
+SHA-256 is `ccac3fd981d876a3c9b79d181c654cd91d7e7d62aa35955d4f8c67508eef2daf`;
+the projection report is
+`6be8979dfa291c90eedba602b090fa344c79696ab703fa260942d3849adc0212`.
+Both target identities agree with the existing qualified one-tap bank. Every
+non-CPU machine field and every controller field other than its two model
+identities agrees with the immutable source. This establishes conversion only;
+actual commercial continuation requires a separate differential check. Neither
+trade nor a new performance improvement follows from projection. Existing live
+controllers retain their loaded coefficient banks and separate outputs.

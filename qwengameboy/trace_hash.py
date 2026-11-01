@@ -43,10 +43,13 @@ def cpu_trace(records, count=None):
     return digest.hexdigest(), int(tokens)
 
 
-def phase_trace(phases):
+def phase_trace(phases, count=None):
     """SHA-256 of uint64 clocks followed immediately by uint16 tokens."""
+    count = len(phases) if count is None else count
+    if type(count) is not int or not 0 <= count <= len(phases):
+        raise ValueError("phase prefix count is outside the retained records")
     digest = hashlib.sha256()
-    for rows in _blocks(phases, len(phases)):
+    for rows in _blocks(phases, count):
         array = np.asarray(rows)
         if array.dtype.kind not in "iu":
             for cycle, token in rows:

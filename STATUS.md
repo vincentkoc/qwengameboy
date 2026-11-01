@@ -4180,3 +4180,34 @@ Commercial data and proof outputs remain private. Continuous boot/battle/cable
 jobs retain their processes; battle has checked 8,035,202 records through
 frame611, with 76/114 actions complete and its next budget active.
 [Combined cartridge proof and exact artifact hashes](docs/MERGED_MODEL.md#verified-mlp-int8-cartridge-opening).
+
+## Paired one-tap continuation preparation
+
+A separate explicit paired projection retains both recurrent states, shared
+cable/scheduler/host, references, input history and partial instructions. Only
+the proved zero-tap history is removed. Existing button controllers explicitly
+rebind two model identities, retaining their original complete controller and
+both coefficient prefixes in a validated ledger. Actions, input application
+clocks and pending deadlines are unchanged. Both destination peers reject bad
+lineage before mutation; old generated-but-not-completed records remain
+attributed to their source coefficients.
+
+Twenty new token/packet cases pass in 86.22 s; two active-cable cases and two
+start-of-M pending-record cases also pass across scoped runs. Seven trace-hash
+and five existing paired-action regressions pass in 14.90 s; four existing
+checked-linked restore cases pass in 18.11 s.
+The separate full-memory commercial projection completes in 161.195981 s
+without CPU execution, preserving 2,022,212/1,976,189 checked peer records,
+shared T=12,256,080 and the pending controller deadline. Both target identities
+match the qualified one-tap bank. Actual differential continuation is next;
+no new trade or performance claim is made. The qualified parallel runtime also
+continues from a frozen safe commercial source with the unchanged 58-action
+controller; original serial/boot/battle jobs retain their processes and files.
+
+Reference-only ordinary-input screening finds a shorter trade recipe with
+6,226 frame intervals instead of 7,826. Both final Alakazam parties and every
+final pixel match the original pinned C run. Only the final conservative wait
+changes, from 3,000 to 1,400 intervals. Earlier-wait cuts and a 1,200-interval
+final wait fail the final party/menu/pixel gate. The tested future recipe stays
+private and changes neither live controller. Compiled trade remains unverified.
+[Projection contract and scoped checks](docs/CURRENT_SAMPLE.md#explicit-paired-continuation-projection).

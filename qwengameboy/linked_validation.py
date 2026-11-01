@@ -29,6 +29,7 @@ class LinkedValidation:
         self.cursors = list(cursors) if cursors is not None else [0, 0]
         self.checked = [len(m.commits) for m in scheduler.machines]
         self.failed = False
+        self.coefficient_lineage = None
         if len(self.cursors) != 2:
             raise ValueError("two input cursors required")
         for m, ref, cursor in zip(scheduler.machines, self.references, self.cursors):
@@ -71,7 +72,7 @@ class LinkedValidation:
 
     def snapshot(self):
         self.check_running()
-        return {
+        document = {
             "format": FORMAT,
             "rom_sha256": [hashlib.sha256(m.program).hexdigest() for m in self.scheduler.machines],
             "linked": self.scheduler.snapshot(),
@@ -89,8 +90,14 @@ class LinkedValidation:
                 ]
             ),
         }
+        if self.coefficient_lineage is not None:
+            document["coefficient_lineage"] = copy.deepcopy(self.coefficient_lineage)
+        return document
 
     def restore(self, saved):
+        from .current_sample_linked import checked_lineage
+
+        lineage = checked_lineage(saved)
         machines = self.scheduler.machines
         if (
             saved.get("format") != FORMAT
@@ -132,4 +139,5 @@ class LinkedValidation:
             raise
         self.references = references
         self.cursors, self.checked = saved["cursors"].copy(), saved["checked"].copy()
+        self.coefficient_lineage = lineage
         self.failed = False

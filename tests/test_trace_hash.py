@@ -23,6 +23,7 @@ def test_chunked_hashes_match_canonical_scalar_byte_contract(size):
             b"".join(t.to_bytes(2, "little") for row in rows[:prefix] for t in row)
         ).hexdigest()
         assert cpu_trace(rows, prefix) == (expected, prefix * 29)
+        assert phase_trace(phases, prefix) == phase_trace(phases[:prefix])
 
 
 def test_hashes_preserve_unsigned_limits_and_reject_lossy_inputs():
@@ -42,6 +43,8 @@ def test_hashes_preserve_unsigned_limits_and_reject_lossy_inputs():
     for value in (True, -1, 2):
         with pytest.raises(ValueError, match="prefix count"):
             cpu_trace([(1,)], value)
+        with pytest.raises(ValueError, match="prefix count"):
+            phase_trace([(0, 1)], value)
     for operation in (lambda: cpu_trace([(1.5,)]), lambda: phase_trace([(1.5, 1)])):
         with pytest.raises((AttributeError, TypeError)):
             operation()
