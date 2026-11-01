@@ -526,3 +526,60 @@ Start-of-M:
 Four host/profile cases pass in 2.98 s; 43 existing host/window/raster/serial/
 DMA/timing regressions pass in 3.25 s. Complete fetch FIFO, first-line cycle
 quirks and commercial transient-frame equivalence remain unqualified.
+
+## Separate object low/high data latches
+
+The opt-in per-T DMG profile now fetches each object's low and high tile bytes
+two and four T after its attribute read. The progressive renderer consumes
+those retained bytes. It previously reread both bytes from current VRAM and
+LCDC size at each output pixel. An original size-change diagnostic exposed
+7–8 wrong pixels when LCDC.2 changed between or after those reads.
+
+Forty-two independent full-frame cases now match around both read edges, with
+three sprite alignments and both size-change directions. Four further cases
+compare each latch against the read-only pinned C observer, including distinct
+tile rows and X/Y flips. Pending-read replay, malformed/missing data, duplicate
+deadlines and pre-mutation rejection are checked. Together with existing WRAM
+DMA cases, 122 visible images (2,810,880 pixels) agree with the independent PPU.
+The combined selection has 186 passes and one changed diagnostic expectation
+in 50.12 s; ordering validation to preserve the old rejection resolves that
+case (six focused passes, 6.24 s). The strengthened distinct-row latch and STAT
+snapshot cases pass five tests in 6.91 s. Legacy host/observer selection passes
+23 cases; its schema-number assertion is updated, then passes with two existing
+object-frame cases (three tests, 26.59 s).
+
+Peripheral schema 19 stores pending byte reads and retained rows. Older active
+per-T object states reject because the consumed VRAM bytes cannot be recovered
+honestly; inactive older states migrate to empty latches. Existing legacy and
+non-per-T DMA renderers retain their behavior. Static `render()` remains a
+separately labeled diagnostic view.
+
+`tests/test_object_data_frame.py` supplies a new original cartridge. Its emitted
+CPU writes all tiles/OAM, polls a timer through ordinary reads and branches,
+and changes sprite size between the two reads on visible line 1. Every one of
+24,630 retirements and bus phases matches the independent scalar reference.
+Both CPU-disabled PPU images, the full-C transient frame and the coordinate
+formula agree at T=143,748. A safe disk snapshot taken at the generated write
+has low byte `55` and high byte pending one T later. A fresh machine continues
+to identical numeric bits, position, host and complete CPU/input/phase history.
+Literal tensor-write replay only follows physical numeric closure; the ordinary
+peripheral clock still advances throughout.
+
+The actual test passes in 211.06 s under concurrent project jobs: compilation
+4.423131 s, emission 14.295355 s, construction 2.342454 s, checked prefix
+182.047368 s and following execution 0.541599 s. The existing actual full-memory
+startup DMA/frame/disk case also passes in 52.36 s. These are correctness costs,
+not isolated performance measurements. The new visible frame SHA-256 is
+`0e4d703dee8fa9069686e81f033939f892172a9beccfba514fc1feb11a71d5ea`;
+CPU/phase hashes are
+`97a03612237f2ccb65566662773d7583d9e7943c4c2b027907cde62c02b2e37f` /
+`75ae5e5dc1430f24ee7c7b5fcd7bdff79b13ce4b35932e4ef2de31ccf1f9ef82`.
+
+The pinned full-C CPU applies the final LCDC conflict value one T before our
+nominal generated write: `31/3299/74087` versus `32/3300/74088`. Both absolute
+timelines and the equal 70,788-T enable/change interval are checked; no global
+clock correction is introduced. Its conflict timing and object fetch implementation
+are in pinned SameBoy `Core/sm83_cpu.c` and `Core/display.c`. Matching this oracle
+is not a new physical-hardware timing measurement. VRAM-source DMA conflicts,
+object-enable abort edges, OAM corruption and the complete BG FIFO remain
+unqualified.

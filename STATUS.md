@@ -3068,3 +3068,34 @@ and GIF exports are preserved. Host peripherals use the disclosed legacy
 profiles here; no new strategy, vision, cartridge boot, battle or trade result
 is claimed. Continuous commercial jobs remain active; peripheral edge fidelity
 and their natural proof milestones remain the next independent work.
+
+## Object data fetches and an actual mid-fetch guest
+
+The opt-in `dmg-cycle` host profile now retains separate low/high sprite bytes,
+read two/four T after attributes. A size change between the reads previously
+produced 7–8 incorrect pixels. Forty-two new visible-frame cases now match the
+independent PPU across both size directions and three alignments; all 122 new
+and existing WRAM-DMA visible images match (2,810,880 pixels). Four pending-latch
+cases also check distinct rows and X/Y flips. Schema 19 persists those future
+reads and rows, rejects corrupt state before mutation and rejects older active
+states whose already fetched bytes are unavailable. Inactive older states
+migrate; default commercial renderers retain their selected behavior.
+
+The combined host matrix has 186 passes and one rejection-message ordering
+failure in 50.12 s. The guard ordering is corrected; six focused cases pass in
+6.24 s. Five strengthened distinct-row/latch/STAT cases pass in 6.91 s. Another
+23 legacy host/observer cases pass; updating the old schema-number assertion
+then passes with two object-frame cases (three tests, 26.59 s). The existing
+actual full-memory DMA/frame/disk case passes in 52.36 s.
+
+The new original full-memory compiled guest changes LCDC size between its
+sprite data reads through actual generated bus phases. All 24,630 retirements
+and accesses match scalar replay. Both independent PPU images, the full-C
+transient visible frame and formula agree at T=143,748. A fresh machine resumes
+the pending high byte from safe disk with exact numeric/host/history state.
+The test passes in 211.06 s: compile 4.423131 s, emit 14.295355 s, construct
+2.342454 s, prefix 182.047368 s, following execution 0.541599 s. These contended
+correctness costs are not FPS. FRAME_PROOF.md records exact hashes and the
+existing one-T LCDC conflict boundary difference; no guessed clock shift is
+introduced. VRAM-source DMA conflicts, sprite-enable abort edges, OAM corruption
+and full BG FIFO remain unqualified. Active commercial runs are preserved.

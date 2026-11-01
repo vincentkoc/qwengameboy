@@ -167,12 +167,28 @@ class SameBoyPPUTrace:
     def object_pipeline(self):
         """Read-only fetch latches for bounded tests, never an execution input."""
         self._probe.check_open()
-        values = (c.c_uint16 * 10)()
+        values = (c.c_uint16 * 12)()
         if self._probe.lib.qgb_sameboy_ppu_object(self._probe.context, values):
             raise RuntimeError("independent PPU object observation failed")
-        return dict(zip(("fetching", "oam_y_or_tile", "flags", "tile_line_address",
-                         "objects_remaining", "dma_destination", "fetch_state", "fetch_x_u8",
-                         "lcd_x", "cycles_for_line"), values))
+        return dict(
+            zip(
+                (
+                    "fetching",
+                    "oam_y_or_tile",
+                    "flags",
+                    "tile_line_address",
+                    "objects_remaining",
+                    "dma_destination",
+                    "fetch_state",
+                    "fetch_x_u8",
+                    "lcd_x",
+                    "cycles_for_line",
+                    "tile_low",
+                    "tile_high",
+                ),
+                values,
+            )
+        )
 
     def close(self):
         self._probe.close()

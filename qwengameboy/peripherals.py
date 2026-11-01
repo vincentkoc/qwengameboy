@@ -60,6 +60,8 @@ class Peripherals:
     line_sprites: list = field(default_factory=list)
     sprite_done: set = field(default_factory=set)
     object_fetches: list = field(default_factory=list)
+    object_reads: list = field(default_factory=list)
+    object_rows: dict = field(default_factory=dict)
     considered_tiles: set = field(default_factory=set)
     window_started: bool = False
     window_line: int = 0
@@ -231,6 +233,7 @@ class Peripherals:
                 self.window_bg_shift = 0
                 self.line_sprites = []
                 self.object_fetches = []
+                self.object_reads, self.object_rows = [], {}
                 self.ppu_x = 0
                 self.line_scx_fine = 0
                 self.frame_pixels = bytearray(160 * 144)
@@ -428,6 +431,14 @@ class Peripherals:
                     else:
                         pending.append((cycle, index))
                 self.object_fetches = pending
+            if self.object_reads:
+                pending = []
+                for cycle, index, lane in self.object_reads:
+                    if cycle == self.cycle:
+                        self.latch_object_data(index, lane)
+                    else:
+                        pending.append((cycle, index, lane))
+                self.object_reads = pending
             if self.dma_tail:
                 self.dma_tail -= 1
             if self.dma_index < 160:
@@ -518,6 +529,19 @@ class Peripherals:
             (i, (obj[0], obj[1], tile, flags)) if i == index else (i, obj)
             for i, obj in self.line_sprites
         ]
+        self.object_rows[index] = (None, None)
+        self.object_reads.extend((self.cycle + 2 + 2 * lane, index, lane) for lane in (0, 1))
+
+    def latch_object_data(self, index, lane):
+        sy, _, tile, flags = next(obj for i, obj in self.line_sprites if i == index)
+        height = 16 if self.mirror[0xFF40] & 4 else 8
+        row = (self.ly - sy) & (height - 1)
+        if flags & 64:
+            row ^= height - 1
+        address = 0x8000 + (tile & (254 if height == 16 else 255)) * 16 + row * 2 + lane
+        values = list(self.object_rows[index])
+        values[lane] = self.mirror[address]
+        self.object_rows[index] = tuple(values)
 
     @staticmethod
     def dma_address(source, index):
@@ -557,6 +581,7 @@ class Peripherals:
         window_active=None,
         background_x=None,
         blank_background=False,
+        latched_objects=False,
     ):
         m = self.mirror
         lcdc = m[0xFF40]
@@ -588,7 +613,7 @@ class Peripherals:
             color = ((low >> bit) & 1) | (((high >> bit) & 1) << 1)
         shade = (m[0xFF47] >> (2 * color)) & 3 if lcdc & 1 else 0
         if lcdc & 2:
-            for _, (sy, sx, tile, attr) in sorted(objects, key=lambda o: (o[1][1], o[0])):
+            for index, (sy, sx, tile, attr) in sorted(objects, key=lambda o: (o[1][1], o[0])):
                 dx = x - (sx - 8)
                 dy = y - (sy - 16)
                 height = 16 if lcdc & 4 else 8
@@ -601,7 +626,12 @@ class Peripherals:
                 if height == 16:
                     tile = (tile & 254) + dy // 8
                 base = 0x8000 + tile * 16 + (dy & 7) * 2
-                low, high = m[base : base + 2]
+                if latched_objects and index in self.object_rows:
+                    low, high = self.object_rows[index]
+                    if low is None or high is None:
+                        continue
+                else:
+                    low, high = m[base : base + 2]
                 sprite = ((low >> (7 - dx)) & 1) | (((high >> (7 - dx)) & 1) << 1)
                 if not sprite:
                     continue
@@ -691,6 +721,7 @@ class Peripherals:
                             (x + (m[0xFF43] & 248) + self.line_scx_fine - self.window_bg_shift)
                             & 255,
                             blank_background=inserted,
+                            latched_objects=self.dma_timing == "dmg-cycle",
                         )
                         self.ppu_x += 1
                         if self.ppu_x == 160:
@@ -728,6 +759,7 @@ class Peripherals:
             self.emit(0xFF44, self.ly, "ppu")
             self.line_sprites = []
             self.object_fetches = []
+            self.object_reads, self.object_rows = [], {}
             self.ppu_x = 0
             if self.ly == 144:
                 self.window_y_triggered = False
@@ -767,7 +799,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 18, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 19, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -790,11 +822,48 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        rows, reads = state.get("object_rows", {}), state.get("object_reads", [])
+        selected = {i for i, _ in state["line_sprites"]}
+        if (
+            type(rows) is not dict or type(reads) is not list
+            or snapshot["version"] >= 19 and not {"object_rows", "object_reads"} <= state.keys()
+            or any(
+                type(index) is not int or index not in selected or index not in state["sprite_done"]
+                or type(row) is not tuple or len(row) != 2
+                or any(v is not None and (type(v) is not int or not 0 <= v < 256) for v in row)
+                or row[1] is not None and row[0] is None
+                for index, row in rows.items()
+            )
+            or any(
+                type(item) is not tuple or len(item) != 3
+                or type(item[0]) is not int or not state["cycle"] < item[0] <= state["cycle"] + 4
+                or type(item[1]) is not int or item[1] not in rows
+                or type(item[2]) is not int or item[2] not in (0, 1)
+                for item in reads
+            )
+        ):
+            raise ValueError("invalid object data fetch latches")
+        pending = {(index, lane) for _, index, lane in reads}
+        missing = {(index, lane) for index, row in rows.items() for lane in (0, 1) if row[lane] is None}
+        if (
+            len(pending) != len(reads) or pending != missing
+            or any(
+                len(pair := sorted((lane, cycle) for cycle, i, lane in reads if i == index)) == 2
+                and pair[1][1] != pair[0][1] + 2
+                for index in rows
+            )
+            or (rows or reads) and (
+                snapshot["version"] < 19 or state.get("dma_timing") != "dmg-cycle"
+                or not state["mirror"][0xFF40] & 128 or state["ly"] >= 144
+            )
+            or reads and (not state["ppu_stall"] or state["ppu_x"] >= 160)
+        ):
+            raise ValueError("invalid or legacy active object data fetch")
         fetches = state.get("object_fetches", [])
         if (
             type(fetches) is not list
@@ -817,6 +886,16 @@ class Peripherals:
             and state["sprite_done"] and state["ly"] < 144 and state["mirror"][0xFF40] & 128
         ):
             raise ValueError("invalid or legacy active object fetch timing")
+        if snapshot["version"] < 19 and state.get("dma_timing") == "dmg-cycle" and (
+            state["sprite_done"] and state["ly"] < 144 and state["mirror"][0xFF40] & 128
+        ):
+            raise ValueError("legacy active object data fetch cannot be reconstructed")
+        if snapshot["version"] >= 19 and state.get("dma_timing") == "dmg-cycle" and (
+            set(rows) != (selected & state["sprite_done"]) - {i for _, i in fetches}
+            or any(lane == 1 and deadline > state["cycle"] + 2 and rows[index][0] is not None
+                   for deadline, index, lane in reads)
+        ):
+            raise ValueError("missing or mistimed object data fetch latches")
         if state.get("dma_timing") == "dmg-cycle" and (
             snapshot["version"] < 17 or state.get("lcd_timing") != "dmg"
             or state.get("split_bus") is not True
@@ -1007,6 +1086,8 @@ class Peripherals:
         self.__dict__.setdefault("stat_timing", "legacy")
         self.__dict__.setdefault("stat_write_mask", 0)
         self.__dict__.setdefault("object_fetches", [])
+        self.__dict__.setdefault("object_reads", [])
+        self.__dict__.setdefault("object_rows", {})
 
 
 @dataclass

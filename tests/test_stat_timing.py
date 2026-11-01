@@ -55,7 +55,7 @@ def test_transient_snapshot_admission_and_legacy_migration():
     p.tick(453 + 251)
     p.write(0xFF41, 0)
     saved = p.snapshot()
-    assert saved["version"] == 18 and p.stat_write_until == p.cycle + 1
+    assert saved["version"] == 19 and p.stat_write_until == p.cycle + 1
     for name, value in (
         ("stat_timing", "bad"), ("stat_write_mask", True), ("stat_write_mask", 1),
         ("stat_write_mask", 0), ("stat_write_until", p.cycle + 4), ("lcd_timing", "legacy"),

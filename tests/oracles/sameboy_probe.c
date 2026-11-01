@@ -258,7 +258,8 @@ int qgb_sameboy_ppu_object(void *context,uint16_t *out){
     out[2]=p->gb.object_flags;out[3]=p->gb.object_low_line_address;
     out[4]=p->gb.n_visible_objs;out[5]=p->gb.dma_current_dest;
     out[6]=p->gb.fetcher_state;out[7]=(uint8_t)p->gb.position_in_line;
-    out[8]=p->gb.lcd_x;out[9]=p->gb.cycles_for_line;return 0;
+    out[8]=p->gb.lcd_x;out[9]=p->gb.cycles_for_line;
+    out[10]=p->gb.object_tile_data[0];out[11]=p->gb.object_tile_data[1];return 0;
 }
 
 /* Legitimate battery-backed cartridge input, only before any guest execution.
