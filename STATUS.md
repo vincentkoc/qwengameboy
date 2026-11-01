@@ -4460,3 +4460,16 @@ model attribution. No new commercial battle, title or trade claim is added.
 The uninterrupted no-input packet boot continuation is the next actual gate;
 all original long-running workers and checkpoints remain preserved.
 [Contract and reproduction](docs/PACKET_STATE.md#checked-script-migration).
+
+
+The reproducible physical scripted-continuation harness now passes four
+original-homebrew cases in32.82 s across both bus profiles. It checks both
+actual CPU/access streams, exact canonical trace arrays, complete host/reference
+state and all active recurrent bits; a fresh packet loader checks eight more
+records. Numeric replay is disabled. Source, projection and future execution
+remain separate, with immutable input/implementation hashes and distinct setup/
+functional execution costs. No new commercial claim follows from these tests.
+The accelerated uninterrupted boot is now executing from frame1118 under the
+published scripted-admission checkpoint, retaining its original lineage and
+private VBlank captures. A frozen later battle state is undergoing projection;
+all original jobs continue unchanged. [Proof command](docs/PACKET_STATE.md#physical-script-continuation-proof).

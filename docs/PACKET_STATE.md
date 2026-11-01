@@ -352,3 +352,35 @@ python -m qwengameboy.controlled_state \
 Choose fresh private outputs. The CLI verifies the existing packet bank
 against the derived coefficients and checks immutable input and implementation
 hashes. Conversion alone does not qualify future commercial execution.
+
+
+### Physical script continuation proof
+
+`controlled_state_proof` checks both physical CPU streams against independent
+SM83/access references, compares complete retained non-CPU machine/reference
+state, exact canonical CPU/phase arrays and all active recurrent bits at three
+quiescent gates. Its controller comparison preserves real snapshots and ignores
+only protocol-specific model identities/positions in temporary comparison views.
+A fresh packet-bank loader resumes the safe numeric snapshot for eight more
+checked records. Projection and physical execution are separate commands.
+The target's admitted ledger must retain the exact original source controller.
+No numeric-forward replay is enabled. Four original-homebrew cases pass across
+both bus profiles in32.82 s, covering actual futures, fresh continuation,
+physical counts, private safe output and rejection of changed deadlines.
+
+```sh
+python -m qwengameboy.controlled_state_proof \
+  --source-weights checkpoints/dmg-1m-phased-ram.safetensors \
+  --source-state "$PRIVATE/immutable-script-source.safetensors" \
+  --packet-weights checkpoints/dmg-1m-phase-packet-one-tap.safetensors \
+  --projected-state "$PRIVATE/script-packet-initial.safetensors" \
+  --manifest "$PRIVATE/verified.json" --name pokered.gbc \
+  --work "$PRIVATE/script-packet-proof" --records 4096
+```
+
+Choose a fresh private work directory. The report separates cached loading,
+restore and initial comparison from each stream's physical continuation.
+Functional wall/CPU samples include independent checking and full-history report
+hashing under contention; they establish no isolated speedup or game FPS.
+Input and implementation hashes are checked before and after execution. Future
+commercial qualification must retain its own exact checked counts and scope.
