@@ -90,10 +90,57 @@ separates source/bundle loading, prefill, first token, decode, bridge, initial
 frame and following frame execution. Independent CPU, C pixel and stock
 pretrained-logit checking follows the timed path.
 
-The completed tests establish routing, persistence and checker admission. They do not yet establish the pretrained
-action/frame/observation acceptance. That proof and its isolated latency
-measurement are the immediate next gate. Quantizing learned weights is allowed;
-no quantized-language equivalence or performance result is claimed yet.
+The actual pretrained bf16 acceptance passes at source checkpoint `bc3a2ee`.
+A fresh combined-file load generates two guided `RIGHT` decisions, consumes them
+internally, completes two original homebrew frames and returns the first frame's
+text observation to the preserved language context. Every one of 5,928 retired
+instructions (including preparation and continuation) and its bus phases matches
+independent replay. All 23,040 pixels match the pinned C renderer and coordinate
+formula. All logits in 28 captured language calls are bit-identical to the pinned
+official stock model. Safe disk rewind and a fresh combined loader continue
+language logits, CPU numeric state and host state exactly.
+
+The isolated CPU-only AWS c7a.2xlarge has eight logical CPUs, AVX512, four Torch
+threads, Torch 2.14.1+cpu and Transformers 5.22.1. Language uses bf16 and HF's
+fallback PyTorch recurrence kernels. CPU coefficients and fp32 recurrent state
+remain exact. No competing benchmark job ran; initial load averages were
+0.288 / 0.068 / 0.021. Setup through the prepared input boundary takes 18.137 s
+wall / 17.328 s process CPU, excluding Python imports and transport. This includes
+0.898 s native library setup, 1.656 s circuit loading, 3.471 s source-model
+assembly, 2.224 s bundle writing/hashing, 6.062 s fresh bundle loading/hashing,
+0.408 s tokenizer loading and 1.690 s machine initialization. The emitted CPU
+checkpoint is precompiled; its compilation is outside this workload.
+
+| Measurement | First decision/frame | Following decision/frame |
+| --- | ---: | ---: |
+| Decision wall / process CPU (s) | 2.352 / 9.339 | 2.071 / 8.283 |
+| Input / generated language tokens | 582 / 13 | 485 / 13 |
+| Prefill wall / process CPU (s) | 1.399 / 5.594 | 1.103 / 4.412 |
+| First token wall (s) | 1.400 | 1.104 |
+| Decode wall / process CPU (s) | 0.925 / 3.700 | 0.967 / 3.868 |
+| Action bridge wall (s) | 0.007808 | 0.000091 |
+| Completed frame wall / process CPU (s) | 148.891 / 148.895 | 146.248 / 146.254 |
+| Actual instructions / CPU forwards | 2,991 / 149,074 | 2,926 / 146,392 |
+| Instructions / CPU forwards per wall second | 20.088 / 1,001.227 | 20.007 / 1,000.981 |
+
+Decode includes a forward caching the terminal token. The process high-water RSS
+after timed frames is 5,448,560,640 bytes; the final 9,175,281,664-byte high-water
+also includes fresh-loader and independent-model checks. These are not isolated
+steady-resident memory measurements. Independent CPU replay takes 0.101 s after
+timing. The 1,951,565,892-byte combined bundle has SHA-256
+`53724db373232fa278bbd105f4df15d878cb840ce7ac91f7d449bb0132e6acc1`;
+the checked retirement trace is
+`a434b45fd8d68c0802727a656313c16108e00ace32a3a35dd7eb866b7c55ec47`.
+The checked frame's raw shade hash is
+`ac6074d11ff11b47f8e6692f6a4fea483dc20d099ed979e5dc65eb29567127c9`.
+Machine-local reports/images stay outside Git.
+
+This fixture uses the cached end-of-M coupled bus and legacy host LCD/DMA/STAT
+profiles, not the later per-T DMA profile. Its second action advances the live
+machine; the original guest does not repoll direction after its initial sprite
+setup. This proves guided action/frame/observation continuation, not autonomous
+strategy, vision, commercial boot, trading or general hardware fidelity. The
+matched int8 run is next; no pretrained int8 quality or speed claim is made here.
 
 ## Optional CPU int8 learned projections
 

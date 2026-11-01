@@ -2785,3 +2785,30 @@ the language context. The LCD remains off in this short smoke; no completed
 frame is claimed. Other local project jobs were active, so this is functional
 evidence only, not an isolated latency result. The full-frame runner will
 measure native-kernel setup and total setup separately from the timed workload.
+
+## Verified pretrained merged full-frame acceptance
+
+The isolated bf16 run at `bc3a2ee` passes the complete merged priority's first
+acceptance. One freshly loaded combined file produces two actual pretrained
+`RIGHT` actions and two internally executed original homebrew frames, with a
+frame observation returned to the preserved language context. Independent checks
+after timing match all 5,928 retirements and their read/write phases, all 23,040
+pixels against C and the coordinate formula, and every logit across 28 calls
+against unchanged official stock Qwen. Safe disk rewind and fresh-loader
+continuation preserve language logits, every CPU numeric bit and host state.
+
+On the isolated eight-vCPU CPU-only c7a.2xlarge, setup takes 18.137 s, decisions
+2.352 / 2.071 s, and frames 148.891 / 146.248 s. The frames execute 2,991 / 2,926
+instructions and 149,074 / 146,392 CPU forwards: approximately 20 instructions
+and 1,001 CPU forwards per second. Peak process RSS after frames is 5.449 GB;
+the final 9.175 GB peak includes fresh-loader and independent checks. Detailed
+wall/process-CPU, setup, token, hash, device/dtype and profile evidence is in
+`docs/MERGED_MODEL.md`; private raw reports remain outside Git. These are actual
+full-memory measurements, not a real-time FPS claim.
+
+The CPU circuit is unchanged and exact. The host supplies the PPU and other
+peripherals; this fixture retains its legacy peripheral profiles. The task is
+guided and its guest polls the direction only during initial sprite setup.
+No autonomous strategy, vision, uninterrupted commercial boot or trade claim is
+added. A sequential matched int8 learned-projection run is in progress on the
+same lease; commercial jobs remain local and preserved.
