@@ -3937,3 +3937,22 @@ merged reports now record the CPU convolution width. Isolated full-memory and
 actual pretrained merged qualification are running on one bounded task-owned
 CPU lease; no speed result, production default or commercial-state migration
 is claimed yet.
+
+## Explicit finite CPU-state projection
+
+An opt-in CPU-only projection derives its own one-tap target coefficients,
+validates the exact source model, counters, structures and finite contiguous
+fp32 arrays, then retains every recurrent/generated-buffer bit and newest
+history sample. It runs no tensor forward or reference CPU. Its receipt binds
+both coefficient identities, both numeric hashes, the shared projected hash
+and unchanged token/position. Ordinary cross-width restore still rejects.
+
+Existing compiled trace continuation, nonzero/signed-zero discarded history,
+safe disk/fresh-weight continuation and both pending vector protocols pass:
+26 cases and one token-only skip in 25.79 s. Six additional no-forward and
+infinite-recurrent guards pass in 12.15 s. Every resumed program record agrees
+with the independent CPU; canonical accesses, inputs, host and projected numeric
+bits match the four-tap execution. Ruff and diff checks pass. This API does not
+migrate machines, action controllers, learned caches or historical attribution;
+no active commercial job uses it. Full-memory and actual learned-model gates
+remain prerequisites for operational adoption.

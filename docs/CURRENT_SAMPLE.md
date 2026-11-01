@@ -36,7 +36,7 @@ a latency result. Native scheduling now settles each width-one history immediate
 retaining its exact numeric write/journal. Other widths retain their existing
 arithmetic. This is tensor-shape dispatch, with no guest-opcode decoding.
 Cross-width snapshots have different model hashes and must reject. There is no
-runtime-state converter, automatic default change or commercial-state migration;
+automatic default change or commercial-state migration;
 active boot, battle and cable controllers retain their current weights. Full-memory frame and actual pretrained merged-runtime qualification remain
 required before any production adoption.
 
@@ -61,3 +61,25 @@ is separate; independent scalar CPU/access and C/formula pixel checking run
 after measured execution. Full history hashes differ by representation; the
 shared newest sample, all recurrent matrices and generated buffers must match
 exactly. Source and coefficient hashes bind the measurement.
+
+## Explicit compiled CPU-state projection
+
+`current_sample_state.project(original_weights, compiled_cpu_snapshot)` derives
+a fresh one-tap executor and a lineage receipt. It validates source identity,
+position/token, exact array structure/shape/dtype, contiguity and finite values
+before restoring numeric state. All recurrent/generated-buffer bits and the
+newest history sample remain exact. Older finite samples behind proven zero
+taps are discarded. No tensor forward or reference CPU runs during projection.
+
+The receipt binds source/target model and numeric hashes, the shared projected
+hash and unchanged position/token. Tests continue the actual compiled program
+from nonzero and signed-zero older histories through safe disk/fresh weights;
+pending field and phase vectors also continue exactly. Invalid hashes, arrays,
+heads, counters and nonfinite state reject. A guard forbids any forward during
+the projection. Ordinary cross-width restoration remains incompatible.
+
+This is a CPU-state API, not an automatic machine or controller migration.
+Past trace attribution must remain with its source coefficients. Existing
+controller model bindings must never be rewritten to disguise that lineage.
+No active commercial state has been migrated; full-memory and actual pretrained
+qualification still precede operational adoption.
