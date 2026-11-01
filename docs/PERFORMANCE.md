@@ -2048,3 +2048,64 @@ The initial four-pair execution passed its checks but its final report writer
 failed on an unsupported `Path.open(opener=...)` argument. The writer was fixed;
 the complete repeated run above is the retained private evidence. The earlier
 console-only measurements are not mixed into these tables.
+
+## Exact vector-cycle replay on the same full-memory workloads
+
+The opt-in standalone `FeedbackTape` is compared with physical execution of the
+same emitted vector circuit: complete DMG memory, 1 MiB recurrent ROM, MBC3 and
+fetch/read/write phases. Two trials run physical/replay, then replay/physical.
+All 20 runs match final numeric bits, logical position, canonical CPU/phase/input
+histories and host state. Every retirement/access is checked independently after
+timing. The full-frame pixels also match an independent C renderer and formula.
+
+| Workload | Records | Physical forwards, physical → replay | Mean workload wall s, physical → replay | Mean process CPU s, physical → replay |
+|---|---:|---:|---:|---:|
+| boundary17 | 17 | 259 → 259 | 0.241521 → 0.238060 | 0.234761 → 0.235326 |
+| store5 | 5 | 70 → 70 | 0.064726 → 0.060647 | 0.063520 → 0.060146 |
+| closed branch | 512 | 6,448 → 1,053 | 4.649797 → 1.458496 | 4.467547 → 1.434708 |
+| closed HALT | 512 | 5,146 → 1,386 | 2.844916 → 0.914684 | 2.733706 → 0.895955 |
+| striped frame | 8,837 | 113,583 → 59,834 | 94.222404 → 71.015135 | 87.887835 → 67.730942 |
+
+The short controls admit no reuse; their small timing differences establish no
+benefit. Mean process CPU drops 67.89% / 67.23% for the closed branch/HALT loops
+and 22.93% for this frame. Both paired frame CPU intervals improve:
+84.967179→65.077532 s and 90.808490→70.384351 s. Their wall intervals are
+87.436516→67.437529 s and 101.008292→74.592742 s. These two pairs do not establish
+variance or isolated latency. Three existing commercial CPU jobs remain active;
+no scoped qualification tests run concurrently on the shared Darwin arm64 host.
+
+The frame guest retains the original striped drawing code and replaces only its
+final recursive CALL with NOP/JR. Both measured variants use that identical ROM.
+Its first completed host frame ends at T=70,724; all 23,040 pixels match C and
+the coordinate formula, SHA-256
+`314045a8a5d6ea1661e9f7b261576167a39f973a5a32a4bf9edc3bde224ae5c9`.
+Its CPU/phase trace hashes are
+`8bd6ce86ca8e50fbd70e2dec945bb997be2f839da58fd8d5723b137b511344a2` /
+`15cea84108b7a8325137b8e18ebce541dfcf188378a4e74550d24575dd573331`.
+The PPU remains the disclosed legacy host profile. This is actual emitted
+execution with literal numeric reuse; no scalar CPU supplies execution results.
+
+Setup is excluded. Native compile/load takes 0.779054 s wall / 0.005621 s parent
+process CPU, excluding child compiler CPU. Circuit compile takes
+8.386210 / 7.942541 s wall/CPU; emission takes 21.001715 / 21.286958 s.
+Per-run construction, ROM initialization and seed forwards span
+1.535990–2.568231 s wall / 1.515957–2.124696 s CPU. Tape attachment is outside
+the workload interval and is not separately instrumented. Measured execution
+includes initial drawing and tape qualification; it is not warmed-cache latency.
+The cumulative process high-water RSS is 4,535,730,176 bytes, not a residency
+comparison. Coordinate payload is 446,007,540 bytes; dense bf16 would require
+69,106,462,720 bytes and is not allocated.
+
+The exact model hash is
+`5c34025bf7918470ec71a5d503f918c13ac8cfbc3894f6a7f75c1aeb6ed5e3bd`.
+The private matched report SHA-256 is
+`11bc0493e78bca7f0ba280090aae3678607b1af495eb9809cceb27038dcf1013`.
+It binds source and workload hashes, all raw measurements and reuse counters.
+No learned bank runs here; these ratios are not merged-model speedups or game
+FPS. The earlier clean merged comparison remains separate.
+
+```sh
+uv run python -m qwengameboy.feedback_tape_benchmark --repeat 2 \
+  --contention 'describe active workloads and host sharing' \
+  --private-report /path/to/private/vector-replay.json
+```

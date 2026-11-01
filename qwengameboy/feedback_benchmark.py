@@ -41,7 +41,14 @@ def numeric_hash(executor):
     return digest.hexdigest()
 
 
-def one(compiled, weights, image, vector):
+def one(compiled, weights, image, vector, *, replay=False, records=None, frames=None):
+    if replay and not vector:
+        raise ValueError("numeric replay requires the explicit vector circuit")
+    if records is not None and frames is not None:
+        raise ValueError("choose a fixed record count or completed-frame target")
+    for bound in (records, frames):
+        if bound is not None and (type(bound) is not int or bound <= 0):
+            raise ValueError("benchmark targets must be positive integers")
     cls, backend = (
         (FeedbackMachine, NativeFeedbackExecutor) if vector else (Machine, NativeExecutor)
     )
@@ -50,18 +57,32 @@ def one(compiled, weights, image, vector):
     )
     initial_inputs = machine.input_trace.copy()
     start_position = machine.backend.position
+    tape = None
+    if replay:
+        from .feedback_tape import FeedbackTape
+
+        tape = FeedbackTape(machine, atomic=True)
     spans = []
 
     def execute():
-        for _ in range(64):
+        for _ in range(records or (16384 if frames else 64)):
             start, cycle = len(machine.input_trace), machine.host.cycle
-            _, continuation = machine.instruction()
+            _, continuation = tape.step() if tape else machine.instruction()
             spans.append((start, len(machine.input_trace), cycle))
-            if continuation == core.HALT:
+            if (
+                frames and machine.host.completed_frames >= frames
+                or not frames and not records and continuation == core.HALT
+            ):
                 return
+        if records:
+            return
         raise AssertionError("bounded benchmark instruction budget exceeded")
 
-    _, steady = measured(execute)
+    try:
+        _, steady = measured(execute)
+    finally:
+        if tape:
+            tape.detach()
     forwards = machine.backend.position - start_position
     # No checker runs within the measured CPU/peripheral execution above.
     reference = oracle(image, mapper="mbc3", dmg_io=True)
@@ -77,7 +98,7 @@ def one(compiled, weights, image, vector):
         "setup_including_construct_rom_seed": setup,
         "steady": steady,
         "instructions": len(machine.commits),
-        "physical_forwards": forwards,
+        "physical_forwards": forwards - (tape.reused_forwards if tape else 0),
         "total_position": machine.backend.position,
         "canonical_trace_tokens": len(machine.commits) * (len(core.FIELDS) + 2),
         "t_cycles": machine.host.cycle,
@@ -86,6 +107,12 @@ def one(compiled, weights, image, vector):
         "numeric_state_sha256": numeric_hash(machine.backend),
         "independent_retirements_and_bus_clocks_checked": len(spans),
     }
+    if replay or records is not None or frames is not None:
+        report["logical_forwards"] = forwards
+        report["numeric_replay"] = None if tape is None else {
+            name: getattr(tape, name)
+            for name in ("closed_periods", "reused_forwards", "input_misses", "atomic_records")
+        }
     return report, machine
 
 

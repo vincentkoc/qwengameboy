@@ -3437,3 +3437,32 @@ This API qualification has no new latency or FPS claim. Combined-model ports,
 linked vector execution and HALT IO coalescing remain rejected by this path.
 The active commercial jobs continue their existing token circuits and caches.
 Next is a matched full-memory replay benchmark with checks outside timing.
+
+## Matched full-memory replay and actual full-frame proof
+
+The physical/replayed vector benchmark completes 20 alternating runs with full
+DMG memory, 1 MiB recurrent ROM and MBC3. Every CPU/access check runs after
+timing. Complete numeric bits, logical positions, CPU/phase/input histories and
+host states agree. The unchanged boundary17/store5 controls admit no reuse and
+establish no improvement. Closed branch/HALT mean process CPU costs fall
+4.467547→1.434708 s / 2.733706→0.895955 s, or 67.89% / 67.23%.
+
+The same 8,837-record striped-frame guest costs 87.887835→67.730942 s mean CPU
+(22.93% lower), 94.222404→71.015135 s mean wall, with physical forwards falling
+113,583→59,834. Both frame CPU pairs improve, 84.967179→65.077532 s and
+90.808490→70.384351 s. All 23,040 pixels match independent C and formula at
+T=70,724; image SHA-256 remains
+`314045a8a5d6ea1661e9f7b261576167a39f973a5a32a4bf9edc3bde224ae5c9`.
+The guest replaces the original draw program's final recursive CALL with
+NOP/JR; both variants use that identical ROM. Host PPU timing remains legacy.
+
+Native compile/load / circuit compile / emission take 0.779054 / 8.386210 /
+21.001715 s wall. Per-run construction/ROM/seed setup spans
+1.535990–2.568231 s wall and is excluded. Tape attachment is outside timing and
+not separately measured. Workload timing includes drawing and qualification;
+the three existing commercial jobs remain active. Cumulative high-water RSS is
+4,535,730,176 bytes. These are two contended pairs, with no new isolated,
+merged-bank or game-FPS claim. Ruff passes. The private matched report SHA-256 is
+`11bc0493e78bca7f0ba280090aae3678607b1af495eb9809cceb27038dcf1013`.
+Raw pairs, source/workload hashes and counters are retained privately; see
+`docs/PERFORMANCE.md` for details. Continuous cartridge gates remain active.

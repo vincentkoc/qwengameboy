@@ -183,3 +183,12 @@ uv run pytest -q tests/test_feedback_tape.py tests/test_forward_tape.py \
   tests/test_atomic_tape.py -k 'not stock_hf'
 uv run pytest -q tests/test_feedback_control.py
 ```
+
+The subsequent matched full-memory measurement completes 20 runs with all
+numeric, trace, input, host and logical-position comparisons exact. Mean process
+CPU drops 67.89% / 67.23% for closed branch/HALT loops and 22.93% for the
+8,837-record full-frame guest. The original boundary17/store5 controls admit no
+reuse. All 23,040 frame pixels also match independent C and formula. Setup,
+qualification, contention, raw pairs and remaining limits are recorded in
+[PERFORMANCE.md](PERFORMANCE.md). This standalone result does not admit replay
+inside the combined-model port.
