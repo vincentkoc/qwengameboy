@@ -4712,8 +4712,13 @@ USD3/hour estimate, not a provider invoice. No commercial assets left the host.
 [Raw samples, setup, provenance and limits](docs/PERFORMANCE.md#clean-phase-parallel-comparison).
 
 A separate commercial serial/phase differential completed512 new checked records
-and saved a matching continuation. Its fresh-loader tail stopped before execution
-because HALT-TIMA was admitted twice; only that failed tail needs recovery.
+and saved a matching continuation. Its first fresh-loader setup rejected duplicate
+HALT-TIMA admission before execution. Only that failed tail was recovered: two
+fresh loaders now pass eight additional independently checked records, exact
+CPU/access/input/phase/full host/reference/scheduler/controller state and every
+numeric CPU bit. All37 runtime hashes match`d623166`. Final counts are
+[2,538,676,2,512,917], with no new byte, frame or completed-trade claim.
+[Private-proof hashes and setup](docs/PHASED_LINK.md#commercial-phase-continuation).
 Existing onward battle/title/cable workers remain untouched. The latest observed
 battle is frame878, uninterrupted packet boot frame1260; neither final gate is
 claimed. A two-candidate generic qkv prefix experiment was withdrawn after its

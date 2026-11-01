@@ -532,3 +532,32 @@ eight-vCPU full-memory comparison measures28.031145% lower paired-frame wall
 time with nearly unchanged process CPU. All eight produced homebrew images and
 74,792 CPU/access records are checked independently outside timing.
 [Raw measurements and setup](PERFORMANCE.md#clean-phase-parallel-comparison).
+
+
+## Commercial phase continuation
+
+The immutable packet source is privately qualified with the same full-memory
+coefficients in serial and phase-parallel dispatch. The first512 new combined
+peer records, complete checked host/controller/scheduler gates and every numeric
+CPU bit agree. Its saved continuation is retained. The original driver then
+rejects duplicate HALT-TIMA admission before executing its fresh-loader tail;
+this is a setup failure, not a passing whole-driver run. Prior timings were not
+retained and are not reconstructed.
+
+Only the failed tail is recovered using two fresh loaders of that saved state,
+one serial and one phase-parallel. Both retain the already-admitted HALT-TIMA
+contract. Eight new combined records per variant pass independent CPU/access
+checking, complete CPU/input/phase/host/reference/controller/scheduler equality
+and exact full numeric CPU state. All37 recorded runtime hashes match published
+`d623166e81b8fc4ab82502f76808f1795129dc75`. Setup takes24.713871 wall/
+23.503846 process CPU seconds; the two checked tail streams together take
+0.184064/0.219859 s. These contended combined costs are not a dispatch speedup
+measurement. The phase stream uses12 parallel phase batches in this tail.
+
+Saved pre-tail counts are[2,538,672,2,512,913]; final counts are
+[2,538,676,2,512,917]. The original58-action controller remains unchanged, as do
+all live onward jobs and their newer prefixes. No new cable byte, full frame or
+completed trade is established. Saved-state SHA-256:
+`c622600dcf282d6cf15f862c68dcfe8ada47d37c75a57cb7eb1ae0611cdd4927`;
+recovered-tail report SHA-256:
+`c6d37d6548a6325df677e3d8fe00334d7ef5b6cb6dbccf237cebad5a0334b3da`.
