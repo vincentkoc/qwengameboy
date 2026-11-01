@@ -1,4 +1,5 @@
 import copy
+import hashlib
 
 import numpy as np
 import pytest
@@ -50,6 +51,10 @@ def combined(tmp_path_factory, request):
     model = MergedQwenSM83(language, circuit)
     path = tmp_path_factory.mktemp("merged") / "combined.safetensors"
     model.save(path)
+    again = path.with_name("again.safetensors")
+    model.save(again)
+    assert hashlib.sha256(path.read_bytes()).digest() == hashlib.sha256(again.read_bytes()).digest()
+    again.unlink()
     return path, language
 
 

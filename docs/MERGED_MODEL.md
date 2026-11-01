@@ -424,3 +424,36 @@ reproducing these new exact bundle bytes requires rebuilding the pinned inputs. 
 lease is released. Broker type-row deltas report 1,305 s and USD1.09 estimated
 and committed for this lease; this is not a provider invoice. Unrelated leases
 and all local commercial jobs remain untouched.
+
+
+## Reproducible container headers
+
+`safetensors` 0.8.0 varies metadata-map serialization order: twelve saves of the
+same synthetic tensors produce ten file hashes while payload bytes agree.
+`safe_file.save_file` retains its tensor validation and storage layout, sorts
+only the parsed JSON header, pads it to eight-byte alignment and copies the
+payload in 1 MiB chunks. A same-filesystem atomic replacement publishes the
+completed private file. This adds one streamed payload copy to save/setup work;
+it changes no inference path or numeric representation. Failure leaves the
+previous destination and removes task-created scratch. Existing files and
+format tags remain unchanged, and no snapshot bundle-hash check is bypassed.
+
+Repeated actual emitted CPU, runtime snapshot and tiny token/vector combined
+saves agree byte for byte. Two separate reduced-memory CPU emission processes
+with different Python hash seeds agree. Legacy snapshots and both combined
+state-bank continuations pass. New reports include checkpoint/writer source
+hashes; the exporter checks those when declared and preserves old proof support.
+This qualifies the tested fixtures and stable containers for identical inputs;
+it does not promise all compiler builds across toolchains are byte-identical.
+
+The retained full bf16 source file, SHA-256
+`53724db373232fa278bbd105f4df15d878cb840ce7ac91f7d449bb0132e6acc1`,
+is also checked using a disposable copy. Both saves produce canonical SHA-256
+`772adc50d5193bceb527359108e86cbe8520a8f4d7b328e8886494081e3b8318`.
+Its complete numeric payload remains
+`483fae4b336494ba750a8a887ddd35235794149c19ae9ae3b4d6188dc94b6dd0`;
+all metadata and descriptors agree, and the fresh combined loader succeeds.
+The 14.704659 s local correctness check includes rewrites, hash scans and loading.
+The disposable file is removed. Earlier qualified files, reports and their
+strict runtime snapshot bindings remain preserved; they are not silently
+converted to a new container hash.

@@ -167,6 +167,24 @@ def test_declared_source_revision_is_compared_to_each_retained_source_hash(retai
         verify_sources(report, "main")
 
 
+@pytest.mark.parametrize("writer", ["checkpoint.py", "safe_file.py"])
+def test_declared_packaging_source_hashes_are_checked(retained, monkeypatch, writer):
+    from types import SimpleNamespace
+
+    from qwengameboy.merged_demo import SOURCES
+
+    report, _ = retained
+    report["source_hashes"] = {name: digest(name.encode()) for name in SOURCES + (writer,)}
+    monkeypatch.setattr(
+        "qwengameboy.merged_demo.subprocess.run",
+        lambda args, **_: SimpleNamespace(stdout=args[2].split("/")[-1].encode()),
+    )
+    verify_sources(report, "a" * 40)
+    report["source_hashes"][writer] = "0" * 64
+    with pytest.raises(ValueError, match=writer):
+        verify_sources(report, "a" * 40)
+
+
 def test_vector_proof_discloses_generated_embeddings_and_requires_extra_sources(
     retained, monkeypatch
 ):

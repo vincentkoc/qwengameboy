@@ -15,7 +15,6 @@ from types import SimpleNamespace
 import torch
 import transformers
 from safetensors import safe_open
-from safetensors.torch import save_file
 from torch import nn
 from transformers import AutoModelForImageTextToText, Qwen3_5ForCausalLM, Qwen3_5TextConfig
 from transformers.cache_utils import DynamicCache
@@ -24,6 +23,7 @@ from . import checkpoint
 from .machine import Machine
 from .native_backend import NativeExecutor
 from .player import Action, ActionRun, observe
+from .safe_file import save_file
 from .sparse_weights import Coordinates, TensorCircuit
 
 FORMAT = "qwengameboy.merged-routed.v1"

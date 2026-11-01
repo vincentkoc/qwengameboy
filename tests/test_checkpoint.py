@@ -1,3 +1,5 @@
+import hashlib
+
 from qwengameboy import checkpoint, core
 from qwengameboy.core_validate import compare, oracle
 from qwengameboy.machine import Machine
@@ -11,6 +13,10 @@ def test_reload_standalone_sparse_checkpoint_without_ir(tmp_path):
     path = tmp_path / "cpu.safetensors"
     checkpoint.save(weights, path)
     restored = checkpoint.load(path)
+    again = tmp_path / "cpu-again.safetensors"
+    checkpoint.save(restored, again)
+    assert hashlib.sha256(path.read_bytes()).digest() == hashlib.sha256(again.read_bytes()).digest()
+    again.unlink()
     assert Executor(weights).model_hash == Executor(restored).model_hash
     program = bytes([0x31, 0x40, 0xC0, 0x3E, 42, 0xF5, 0xAF, 0xF1, 0x76]).ljust(32768, b"\0")
     machine = Machine(checkpoint.descriptor(restored), restored, program)
@@ -18,6 +24,9 @@ def test_reload_standalone_sparse_checkpoint_without_ir(tmp_path):
         machine.instruction()
     snapshot_path = tmp_path / "snapshot.safetensors"
     checkpoint.save_snapshot(machine.snapshot(), snapshot_path)
+    saved_hash = hashlib.sha256(snapshot_path.read_bytes()).digest()
+    checkpoint.save_snapshot(machine.snapshot(), snapshot_path)
+    assert hashlib.sha256(snapshot_path.read_bytes()).digest() == saved_hash
     assert machine.run()[core.A] == 42
     replay = Machine(checkpoint.descriptor(restored), restored, bytes(32768))
     replay.restore(checkpoint.load_snapshot(snapshot_path))

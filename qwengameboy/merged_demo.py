@@ -63,7 +63,12 @@ def verify_sources(report, commit):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("source commit must be a complete lowercase Git SHA")
     root = Path(__file__).resolve().parents[1]
-    for name in SOURCES + (FEEDBACK_SOURCES if vector_protocol(report) else ()):
+    sources = SOURCES + (FEEDBACK_SOURCES if vector_protocol(report) else ())
+    # Older retained proofs predate the canonical container writer.
+    sources += tuple(
+        name for name in ("checkpoint.py", "safe_file.py") if name in report["source_hashes"]
+    )
+    for name in sources:
         source = subprocess.run(
             ["git", "show", f"{commit}:qwengameboy/{name}"],
             cwd=root,

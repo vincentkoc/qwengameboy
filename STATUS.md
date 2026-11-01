@@ -3215,3 +3215,33 @@ candidate remains rejected. Existing meaningful commercial exports and the
 three active commercial routes are preserved. Next: their continuous battle,
 uninterrupted title/boot and paired Kadabra milestones, plus remaining bounded
 peripheral fidelity work; none is claimed complete by this integration result.
+
+
+## Stable safe-file packaging
+
+A bounded check finds ten distinct file hashes/metadata orders in twelve saves
+of identical tensors, despite identical numeric payloads. New CPU, combined and
+runtime snapshot writes now canonicalize only the safetensors JSON header,
+streaming the unchanged payload with a 1 MiB copy buffer. Writes use adjacent
+temporary files and atomic replacement; failure retains the previous file.
+New files are private mode 0600. No old checkpoint or snapshot is rewritten.
+Existing format tags/loaders and strict snapshot-to-bundle hash bindings remain.
+
+The initial safe-file/checkpoint/combined matrix passes 21 tests with one
+expected token-only skip in 39.52 s. Strengthened actual CPU/snapshot and both
+combined-protocol repeated-save cases plus two independent emission processes
+with different hash seeds pass four selected tests in 38.80 s. Mixed dtype,
+signed-zero and NaN bits survive exactly. Twenty proof-export/source-verification
+cases pass in 2.82 s, including optional new writer hashes; older retained
+proofs remain supported. Ruff passes.
+
+A disposable copy of the retained 1,951,565,892-byte combined bf16 file produces
+the same canonical SHA-256 on two independent saves,
+`772adc50d5193bceb527359108e86cbe8520a8f4d7b328e8886494081e3b8318`.
+All metadata/tensor descriptors and the complete numeric-payload hash match the
+original; a fresh full combined loader succeeds. This check takes 14.704659 s
+under existing local contention and is packaging/load evidence, not new
+inference latency. The copy is removed and the original bundle remains intact.
+New reports bind the writer source hashes. Rewriting a file changes its container
+hash even when coefficients match, so old runtime snapshots keep their original
+bundle binding. The earlier execution and benchmark results are not relabeled.

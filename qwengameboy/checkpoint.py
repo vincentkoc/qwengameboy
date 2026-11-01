@@ -10,8 +10,9 @@ from types import SimpleNamespace
 
 import torch
 from safetensors import safe_open
-from safetensors.torch import load_file, save_file
+from safetensors.torch import load_file
 
+from .safe_file import save_file
 from .sparse_weights import Coordinates, TensorCircuit
 
 FORMAT = "qwengameboy.sparse.v1"

@@ -289,6 +289,8 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
             for name in (
                 "merged.py",
                 "mergedproof.py",
+                "checkpoint.py",
+                "safe_file.py",
                 "language_int8.py",
                 "tensor_kernel.c",
                 "machine.py",

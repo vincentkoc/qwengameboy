@@ -291,6 +291,7 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
                 "phase_reference.py",
                 "core_validate.py",
                 "checkpoint.py",
+                "safe_file.py",
             )
         },
         "rom_sha256": hashlib.sha256(data).hexdigest(),
