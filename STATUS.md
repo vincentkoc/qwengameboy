@@ -4408,3 +4408,31 @@ profiles pass in57.94 s; the stage/physical-forward/private-path check passes
 in31.85 s. There is no new numeric replay, commercial execution claim or change
 to live jobs. Immutable verified private cartridge qualification follows this
 tested helper. Both CLI help, Ruff and whitespace checks pass.
+
+## Full-memory paired packet qualification
+
+The private immutable prepared Cable Club state now passes actual full-memory
+token/packet differential qualification at `bb86ee2`. Both physical streams
+independently check4,096 new records plus eight fresh-loader records. Final
+peer counts2,030,968/1,979,730 share T=12,293,176. All CPU/access/input/phase/
+scheduler/cable/controller results and complete final host/reference states
+agree; all active recurrent bits match at three genuine common gates. The
+saved packet CPU histories/positions/buffers restore exactly. All35 recorded
+source hashes match the published implementation. The cable stays at24 edges;
+there is no new byte, commercial pixel or trade claim.
+
+The same4,096-record interval uses159,650 versus32,674 physical forwards
+(79.533981% fewer), without numeric replay. Source restore/preparation,
+projection/setup and contended two-stream checking remain separate at
+29.010968,312.910364 and175.563254 wall seconds. Peak whole-process RSS is
+17,947,475,968 bytes; neither this functional timing nor the forward count
+establishes isolated speedup or game FPS. Existing commercial cable progress
+is preserved and will not be replaced by this older qualification prefix.
+
+An immutable later no-input boot source also passes pure-state projection:
+18,140,310 checked records at T=79,725,720, frame1118 and position677,676,588.
+Its original four-tap and subsequent field-token histories remain attributed
+correctly; all seven source hashes match `bb86ee2`. This is preparation for an
+accelerated uninterrupted compiled continuation, with the original process
+preserved. No title or new boot-pixel claim follows from conversion.
+[Exact scope, measurements and artifact hashes](docs/PACKET_STATE.md#verified-private-paired-continuation).

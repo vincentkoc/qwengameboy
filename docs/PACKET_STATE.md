@@ -259,3 +259,50 @@ python -m qwengameboy.packet_state_linked_proof \
   --packet-weights checkpoints/dmg-1m-phase-packet-one-tap.safetensors \
   --work "$PRIVATE/paired-packet-proof" --records 4096 --seek-records 4096
 ```
+
+## Verified private paired continuation
+
+At `bb86ee2`, the immutable prepared Cable Club continuation passes the actual
+full-memory proof. The one-tap source has2,028,198/1,978,396 checked peer records
+and is already at a shared quiescent boundary. Its earlier four-tap ancestry
+and pending 58-action controller remain intact. Neither CPU executes during
+projection; the intermediate controller identities and all historical prefixes
+remain disclosed. Both physical streams independently check4,096 new records,
+then eight further records after fresh saved-bank/snapshot loading. Final
+counts are2,030,968/1,979,730 at T=12,293,176. The cable remains at24 edges;
+this window establishes no newly completed byte, pixel or trade gate.
+
+Every new CPU/access/input/phase/scheduler/cable/controller result agrees.
+Complete final host/reference state and all active recurrent bits agree at the
+projection, continuation and fresh-tail gates. Exact same-model CPU histories,
+positions and buffers survive the fresh packet reload. All35 recorded source
+hashes match the published implementation. The source snapshot SHA-256 is
+`669643e39de8016cb80d769ea2faab344de6ef363f30f0eb00be1a677644f9d4`;
+the private continuation is
+`16968abfde031d27f16889ce00312cc226979193cd928c1dec000e6aee175c0c`;
+the proof report is
+`764577096d46615d04ced70fd631597e410af9e3c11ee0f0f3b16747179b762c`.
+
+Physical forwards for the same4,096-record interval are159,650 token versus
+32,674 packet (79.533981% fewer), with no numeric-forward replay. Source restore
+and preparation take29.010968 s wall/27.223212 s CPU; projection and target
+setup take312.910364/288.558038 s. The differential continuation takes
+175.563254/167.665101 s, including both physical streams, references and
+comparisons under local contention. These are functional-proof costs, not an
+isolated speedup. Whole-process peak RSS is17,947,475,968 bytes, including both
+CPU pairs, fresh loading and complete retained histories. Existing serial and
+parallel commercial workers retain their current progress; adopting a later
+safe source must not roll either back to this older qualification prefix.
+
+The separate immutable no-input boot source also passes projection without
+execution at `bb86ee2`:18,140,310 checked records, position677,676,588,
+T=79,725,720 and host frame1118. Its12,604,800-record four-tap ancestor and
+111,614,265 canonical phase tokens remain attributed to their actual models.
+All seven conversion source hashes match the published implementation. Source,
+projected state and private report SHA-256 values are respectively
+`efa130a46d66ac5d1e6d6b7883c39a3f92ed2e2c83fe6247fc6095db22f2656d`,
+`dadb3083ae73e94f801279709f8a90ea4b83e6155cea0e2f825183b1939f3ed9`,
+`85e3d57b5263d009ae98288ccf17f910e08f3e5814772a5cd754e154c731b784`.
+This preserves the uninterrupted compiled post-firmware lineage; conversion
+alone establishes no title or new pixel gate and the original boot process
+continues unchanged.
