@@ -4142,7 +4142,7 @@ USD1.985833 at the configured broker USD3/hour; this is not an invoice. No
 commercial assets enter the lease or Git.
 [Reproduction, samples and hashes](docs/PERFORMANCE.md#isolated-paired-full-memory-dispatch-comparison).
 
-## Merged cartridge int8 and lineage preparation
+## Verified merged MLP-int8 cartridge opening
 
 The cartridge runner now has explicit complete-MLP-int8 admission, strict
 unquantized stock greedy comparisons, separate lossy-logit metrics and an
@@ -4155,9 +4155,28 @@ existing merged regressions,
 across scoped runs.
 
 A local 1,670,820,292-byte token/one-tap combined bundle reloads with unchanged
-qualified MLP-int8 learned tensors and exact CPU model identity. The separate
-guided two-frame cartridge proof is running from the immutable, already
-CPU/pixel-checked opening frame776, with coefficient lineage retained. No new
-quantized cartridge frame or title is claimed before this gate completes.
-Commercial data and proof outputs remain private; continuous boot/battle/cable
-jobs retain their existing processes and outputs.
+qualified MLP-int8 learned tensors and exact CPU model identity. Actual merged
+execution checks 32,664 new CPU/access records from the immutable, already
+checked opening frame776. Both RIGHT/1 actions complete; safe disk rewind and
+fresh combined restoration preserve exact CPU state, language continuation and
+coefficient lineage. All 28 greedy choices match pinned unquantized stock;
+zero logit vectors are byte-identical, with maximum absolute error 1.71875.
+
+Every final compiled pixel matches pinned CPU-disabled C PPU replay. Both last
+capture clocks are 55,790,547 T; callback ordinals differ, so this establishes
+final-pixel equality without full startup/timing equivalence. The meaningful
+Gengar/Nidorino opening export is updated to merged frame778 with hashes and
+source preparation; the post-evolution export is preserved. The saved combined
+state retains 12,667,942 checked records at T=55,795,124, including the separately
+attributed 12,604,800-record four-tap prefix. This guided fork establishes no
+uninterrupted title, hardware firmware execution, autonomous battle or trade.
+
+Cached setup is 75.158990 s. The two CPU phases take 287.617911/282.197358 s
+wall and 280.969950/277.766558 s process CPU; language decisions take
+106.858992/94.789808 s wall. These contended local functional measurements
+establish no matched speedup or commercial FPS. Report/source hashes bind the
+actual implementation to published `8065fa3`; execution HEAD remains `2c6192e`.
+Commercial data and proof outputs remain private. Continuous boot/battle/cable
+jobs retain their processes; battle has checked 8,035,202 records through
+frame611, with 76/114 actions complete and its next budget active.
+[Combined cartridge proof and exact artifact hashes](docs/MERGED_MODEL.md#verified-mlp-int8-cartridge-opening).

@@ -698,4 +698,59 @@ contracts pass 28 cases in 11.05 s; the prepared merged-PPU consumer passes
 binding. Two additional pending-action/lineage cases pass in 23.71 s; button
 edges, deadlines, CPU state and language cache survive fresh safe-disk
 continuation. Three additional v2 lineage-disagreement cases pass in 1.98 s.
-Actual quantized cartridge qualification is still running.
+
+## Verified MLP-int8 cartridge opening
+
+A fresh token/one-tap combined bundle reuses every qualified learned tensor
+unchanged and retains exact CPU coefficients. Its 1,670,820,292-byte artifact
+has SHA-256 `c2a5239d93019260d7578f33ab07ceeff9d9bb8cc16cafc39a6e02daa9399d8f`;
+the exact CPU payload is 428,691,900 bytes. Preparation executes neither CPU.
+The source opening frame776 has SHA-256
+`b6743cc2e76ab5091cd5739d395cdab4a27ae8eb9c7f84025925ff59149b9109`.
+It retains an uninterrupted post-firmware compiled prefix, with an explicit
+four-to-one-tap projection after 12,604,800 checked records. No reference-
+prepared commercial game state or hardware firmware execution is introduced.
+
+Actual combined execution produces two strict RIGHT/1 actions, preserves the
+language cache during CPU phases and checks 32,664 new retirements/accesses
+independently, including eight fresh-continuation tail records. Safe disk
+rewind and fresh combined loading reproduce all CPU bits, positions, host and
+language continuation exactly. The saved state contains 12,667,942 checked
+records at T=55,795,124 and completed frame778; the tail is checked separately.
+All 28 greedy choices agree with pinned unquantized stock on the same token
+prefixes. None of the 28 logit vectors is byte-identical; maximum absolute
+error is **1.71875**. This is lossy learned MLP quantization, with exact CPU
+execution and limited guided language evidence.
+
+All 23,040 final compiled pixels equal pinned CPU-disabled SameBoy PPU replay
+at revision `1506d8046b411bd61c10cfd23c7c5c694d16535d`. Both last capture
+clocks equal 55,790,547 T at the fixed checked end clock, without searching
+images. Host frame778 and C callback780 differ; full startup, ordinal and
+timing equivalence remain unproved. The private boot-progress export contains
+the compiled Gengar/Nidorino opening pixels and adjacent provenance. The
+separate checked post-evolution export remains unchanged. This two-action fork
+establishes no uninterrupted compiled title, autonomous battle or trade.
+
+Cached setup takes 75.158990 s wall and 71.323793 s process CPU, excluding
+imports and prior native compilation. Frame phases take 287.617911/282.197358 s
+wall and 280.969950/277.766558 s process CPU, executing 16,331/16,325 records
+and 608,240/608,029 physical forwards. Language decisions take
+106.858992/94.789808 s wall, including 92.437220/80.131114 s prefill and
+14.388281/14.657815 s decode for 13 generated tokens each. Bridge delivery
+takes 0.017692/0.000064 s. Independent CPU replay takes 0.207620 s after timing;
+disk save takes 49.293136 s and fresh load 4.379244 s. Peak process RSS is
+25,927,024,640 bytes, including retained histories, snapshots, fresh/source
+bundles and stock Qwen. It is not a steady resident-memory estimate. Existing
+commercial continuations run concurrently; these functional measurements
+establish no matched speedup or commercial game FPS.
+
+The private report SHA-256 is
+`2082f0e2be517a234c23a40008587a81dda23a88a63aefdfcbb7de8bccdd9bc5`;
+the saved combined continuation is
+`7d2f8985da77f51ffc989288e1c90fe92266e5265699c1819249bdd3cf93fc40`.
+All reported runtime source hashes equal published implementation
+`8065fa3bd86f9efa57d2f5ab646d16023020ca7a`. The run began before that commit;
+its separately retained execution HEAD is
+`2c6192eb510c820849dc3ed745a0d6429f657463`. Reports, model artifacts and
+commercial images stay outside Git. The original continuous boot, battle and
+cable jobs preserve their separate outputs and attribution.
