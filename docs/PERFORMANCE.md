@@ -2817,3 +2817,13 @@ Single, paired and scripted projectors now use these measured helper bytes.
 All74 projection/continuation cases pass in708.22 s, two actual full-frame C
 replay/export cases pass in101.39 s and four fresh-loader proof cases pass in
 37.22 s. These contended test durations are correctness evidence.
+
+
+The subsequent complete commercial conversion at `e061f49` produces the exact
+old serialized snapshot bytes: SHA-256
+`f38df203599380f3dc71365218db1d39953220059a01e7dae837ec0a5217b13b`.
+All15 recorded source hashes match that published commit. This is a separate
+byte-equivalence check of the complete projected document, not an execution
+benchmark or a measured full-conversion speedup. No CPU executes during it.
+Its private report SHA-256 is
+`7bb472f750928cc41a561ad45e0492ca74342585eee509ddc665093629da03c7`.

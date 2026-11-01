@@ -4529,3 +4529,21 @@ Next: publish this copy-path adoption, continue the qualified packet battle,
 and check the uninterrupted boot's eventual title at the fixed saved clock.
 All original workers remain preserved; cable migration waits for its current
 bounded worker to finish.
+
+
+The published copy path also reproduces the immutable full-memory commercial
+projection byte for byte at `e061f49`. Both old and new numeric snapshots have
+SHA-256 `f38df203599380f3dc71365218db1d39953220059a01e7dae837ec0a5217b13b`.
+All15 recorded conversion source hashes match that published checkpoint;
+private report SHA-256 is
+`7bb472f750928cc41a561ad45e0492ca74342585eee509ddc665093629da03c7`.
+Conversion executes neither CPU. This verifies complete serialized equivalence,
+without adding a full-projection latency or inference/FPS claim.
+
+The qualified packet battle now continues under `e061f49` from its actual saved
+9,612,162-record/frame723/controller90 boundary, retaining all114 actions.
+A further41,216 checked records reach frame726/T=50,938,264. The original
+four-tap battle process and both original cable workers remain active. The
+uninterrupted packet boot reaches a further413,312 checked records, frame1141/
+T=82,159,640. These are ongoing CPU/access-checked continuations, with final
+battle/title pixels and completed-script gates still pending.
