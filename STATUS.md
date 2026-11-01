@@ -14,8 +14,10 @@ Frozen pretrained Qwen text layers and emitted CPU buffers also run inside one
 loadable custom routed model, with distinct preserved state banks. Two actual
 learned actions, returned observations, stock-logit equality, independent CPU/
 pixel checks and fresh-loader continuation pass, including owned vector replay.
-The matched standalone full-memory frame measurement reduces mean process CPU
-by 22.93% across two contended pairs. It is not a merged or game-FPS result.
+Distinct matched standalone full-memory frame measurements reduce mean process
+CPU by 22.93% for literal replay across two contended pairs and by 14.46% for
+emitted phase packets across two isolated pairs. These are separate comparisons;
+their ratios are not compounded into a merged or game-FPS claim.
 
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
@@ -35,9 +37,13 @@ not a hardware-completeness or commercial-compatibility claim.
   stock-HF/NumPy/native cases: 5 pass, 102.69 s; independent control/IRQ cases:
   32 pass, 34.38 s; pending-phase safe disk/fresh-weight continuation: 2 pass,
   17.88 s; paired clock/cable cases: 26 pass, 65.57 s; merged untrained fixtures:
-  9 pass, 27.85 s. Both bus sampling profiles are covered. Full-memory latency
-  and actual pretrained full-frame execution of this new opt-in protocol remain
-  the next gate. Four added phase runner/preparation cases pass within a
+  9 pass, 27.85 s. Both bus sampling profiles are covered. Twenty matched
+  full-memory runs now check 39,532 retirements/access phases and four complete
+  frames. Mean frame CPU falls 99.941018 to 85.490287 s (14.46%); forwards fall
+  113,583 to 78,235. The same five programs run before/after, with setup separate
+  and all independent checks outside timing. Actual pretrained full-frame
+  execution of this new opt-in protocol remains the next gate. Four added phase
+  runner/preparation cases pass within a
   seven-case selection in 158.43 s, including real boot/paired process resumes.
   Proof reports and the offline exporter now disclose phase packets and their
   exact ACK boundary; 43 exporter cases pass in 2.27 s, including rejection of

@@ -2109,3 +2109,61 @@ uv run python -m qwengameboy.feedback_tape_benchmark --repeat 2 \
   --contention 'describe active workloads and host sharing' \
   --private-report /path/to/private/vector-replay.json
 ```
+
+## Isolated full-memory emitted phase packets
+
+The same five original programs run with field-serialized timing/ACK tokens
+and the new emitted timing/ACK packet. Both circuits use vector register
+feedback, full DMG memory, 1 MiB MBC3 and phased DMG I/O. Twenty runs alternate
+field/packet then packet/field. They use no literal replay or pretrained language
+bank. Every one of 39,532 retirements and its bus accesses is independently
+checked after timing. CPU/phase/input/host traces match across circuits; numeric
+state and positions repeat within each circuit. Cross-circuit positions differ
+as expected. Four complete frames match all 23,040 pinned-C/formula pixels.
+
+| Program | Field mean CPU | Packet mean CPU | CPU reduction |
+|---|---:|---:|---:|
+| Boundary, 17 records | 0.301225 s | 0.262741 s | 12.78% |
+| Store/load, 5 records | 0.074259 s | 0.063420 s | 14.60% |
+| Closed branch, 512 records | 5.561584 s | 4.684896 s | 15.76% |
+| HALT, 512 records | 3.241061 s | 2.389833 s | 26.26% |
+| Striped frame, 8,837 records | 99.941018 s | 85.490287 s | 14.46% |
+
+Frame wall pairs are field 99.846376 / packet 85.896413 s, then packet
+85.098622 / field 100.052524 s. Corresponding CPU pairs are 99.837765 /
+85.889070 s and 85.091505 / 100.044272 s. Mean wall is 99.949450 to
+85.497517 s. Each frame executes 70,724 T-cycles including initialization;
+physical forwards fall from 113,583 to 78,235, exactly four per retirement.
+The original striped draw guest ends in NOP/JR instead of recursive CALL,
+identically in both circuits. The disclosed host PPU uses the legacy profile.
+
+Setup is separate: native compile/load 0.956695 s wall; field/packet circuit
+compilation 10.567720 / 10.797281 s, emission 30.626929 / 30.128634 s, checkpoint
+saving 1.160537 / 1.150634 s. Fresh-machine construction, ROM initialization and
+seeding take 2.182540–2.363474 s wall per run. Native library process-CPU timing
+excludes the child C compiler. The packet checkpoint is 446,796,872 bytes,
+18,804 bytes larger than the field circuit. Estimated dense bf16 size remains
+69.1 GB; full dense HF loading is not performed.
+
+The dedicated CPU box has eight logical CPUs, 16 GB RAM, AVX512, no observed
+GPU, Python 3.13.15, Torch 2.15.0+cpu, NumPy 2.5.4 and Transformers 5.22.1.
+No concurrent task compute runs there during measurement; bounded process/log
+observations occur outside the guest's instruction loop. Cumulative process
+peak RSS is 5,072,781,312 bytes, not a per-variant memory comparison. An initial
+transport-disconnected attempt has no completed report and is excluded. The
+qualified retry retains its process/log independently of the transport.
+
+Private report SHA-256:
+`13be08ffcdf8bfdab3593fa2768e895c334dd581f05f72d67e7ad1136cb58de2`.
+CPU trace: `8bd6ce86ca8e50fbd70e2dec945bb997be2f839da58fd8d5723b137b511344a2`;
+phase trace: `15cea84108b7a8325137b8e18ebce541dfcf188378a4e74550d24575dd573331`;
+raw pixels: `314045a8a5d6ea1661e9f7b261576167a39f973a5a32a4bf9edc3bde224ae5c9`.
+This is a two-pair standalone measurement, not a merged/pretrained or cartridge
+FPS result. It is separate from the earlier literal-replay comparison.
+
+```sh
+uv run python -m qwengameboy.phase_feedback_benchmark --repeat 2 \
+  --contention 'describe observed host sharing' \
+  --private-report /path/to/private/phase-feedback.json \
+  --private-checkpoints /path/to/private/new-cpu-checkpoints
+```

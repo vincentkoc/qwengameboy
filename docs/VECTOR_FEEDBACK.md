@@ -211,8 +211,8 @@ Thirty-two control, IRQ, HALT/STOP, schedule and exact ACK-embedding cases pass 
 in 17.88 s. Twenty-six paired clock/cable cases pass in 65.57 s, including literal
 and atomic replay. Nine merged-model fixture cases pass in 27.85 s, preserving
 language state and CPU state across their respective phases. Those language
-fixtures are untrained. The new protocol has no full-memory latency, actual
-pretrained full-frame or commercial execution result yet. Default checkpoints
+fixtures are untrained. Full-memory latency is now measured below; the protocol
+has no actual pretrained full-frame or commercial execution result yet. Default checkpoints
 and the ongoing cartridge jobs retain their existing protocols.
 
 An independent EI-delay case caught an early prototype that consumed a NOP-like
@@ -222,11 +222,20 @@ corrected before the reported checks. No native kernel changes were needed.
 The private boot/paired runners and reference-prepared HALT loader also pass
 four added phase-protocol cases within a seven-case selection in 158.43 s.
 These include actual process-boundary disk continuation, literal replay after
-loading and independent checking. Reports identify `cpu_phase_feedback` and
+loading and independent checking. Merged proof reports identify `cpu_phase_feedback` and
 `phase_feedback_boundary`. The offline exporter requires the exact ACK boundary
 for packet reports and displays the protocol explicitly; all 43 exporter cases
 pass in 2.27 s. Existing reports without phase metadata retain their serialized
 phase interpretation. An actual pretrained phase-frame report is still pending.
+
+Twenty alternating full-memory field/packet runs now check 39,532 retirements
+and access schedules outside timing. Four 8,837-record frames also match all
+23,040 independent C/formula pixels. Mean frame CPU falls from 99.941018 to
+85.490287 s (14.46%), while physical forwards fall from 113,583 to 78,235. Both
+circuits use full DMG memory, 1 MiB MBC3, the identical original draw/NOP/JR ROM
+and the same disclosed legacy host PPU. No literal replay or language bank is
+used in this comparison. Setup, pairs and limits are in
+[PERFORMANCE.md](PERFORMANCE.md). This does not establish merged or cartridge FPS.
 
 ## Owned combined-model replay
 
