@@ -270,6 +270,37 @@ def closed_report(report, replay=True):
         )
 
 
+def test_emitted_phase_packet_export_declares_exact_ack_boundary(retained):
+    from qwengameboy.merged_demo import PHASE_BOUNDARY
+
+    report, image = retained
+    closed_report(report)
+    report.update(cpu_phase_feedback=True, phase_feedback_boundary=PHASE_BOUNDARY)
+    data = evidence(report, image)
+    assert data["phase_packet"] is True
+    assert "emitted timing/ACK packet" in data["protocol"]
+    assert "emitted timing/ACK packet" in render(report, image, "a" * 40, "d" * 64)
+
+
+@pytest.mark.parametrize("corruption", ["boundary", "missing-boundary", "integer", "token"])
+def test_mislabeled_phase_packet_export_rejects(retained, corruption):
+    from qwengameboy.merged_demo import PHASE_BOUNDARY
+
+    report, image = retained
+    closed_report(report)
+    report.update(cpu_phase_feedback=True, phase_feedback_boundary=PHASE_BOUNDARY)
+    if corruption == "boundary":
+        report["phase_feedback_boundary"] = "host constructs ACK"
+    elif corruption == "missing-boundary":
+        report.pop("phase_feedback_boundary")
+    elif corruption == "integer":
+        report["cpu_phase_feedback"] = 1
+    else:
+        report["cpu_feedback"] = False
+    with pytest.raises(ValueError, match="phase packets"):
+        evidence(report, image)
+
+
 @pytest.mark.parametrize("replay", [False, True])
 def test_closed_guest_exports_honest_counts_flags_and_bound_sources(retained, monkeypatch, replay):
     from types import SimpleNamespace

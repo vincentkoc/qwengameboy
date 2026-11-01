@@ -19,7 +19,7 @@ from qwengameboy.native_runtime import native_machine, native_tape
 from qwengameboy.sparse_weights import emit
 
 
-@pytest.fixture(scope="module", params=[False, True], ids=["token", "vector"])
+@pytest.fixture(scope="module", params=[False, True, "phase"], ids=["token", "vector", "phase"])
 def compiled(request, tmp_path_factory):
     c = core.compile_core(
         core.dmg_pages(),
@@ -31,12 +31,13 @@ def compiled(request, tmp_path_factory):
         timed_fetches=True,
         timed_writes=True,
         dmg_io=True,
-        feedback=request.param,
+        feedback=bool(request.param),
+        phase_feedback=request.param == "phase",
     )
     weights = emit(c)
     path = tmp_path_factory.mktemp("native-protocol") / "cpu.safetensors"
     checkpoint.save(weights, path)
-    return c, weights, path, request.param
+    return c, weights, path, bool(request.param)
 
 
 def inputs(tmp_path):

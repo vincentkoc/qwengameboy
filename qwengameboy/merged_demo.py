@@ -40,6 +40,10 @@ REPLAY_SOURCES = (
 FEEDBACK_BOUNDARY = (
     "model-generated inputs_embeds and canonical trace readout; emitted GDN register commit"
 )
+PHASE_BOUNDARY = (
+    "emitted timing/ACK packet and exact generated ACK embedding; host consumes schedule"
+)
+SERIAL_PHASE_BOUNDARY = "serialized emitted timing/ACK tokens"
 TOKEN_BOUNDARY = "serialized generated field tokens update emitted register heads"
 REPLAY_BOUNDARY = (
     "literal numeric writes and generated buffers inside the owning merged CPU port; "
@@ -50,6 +54,13 @@ LOGICAL_COUNTING = "logical reserved-stream calls; physical/replayed counts sepa
 
 
 def vector_protocol(report):
+    phase = report.get("cpu_phase_feedback", False)
+    if type(phase) is not bool or (
+        phase and report.get("cpu_feedback") is not True
+    ) or report.get("phase_feedback_boundary", SERIAL_PHASE_BOUNDARY) != (
+        PHASE_BOUNDARY if phase else SERIAL_PHASE_BOUNDARY
+    ):
+        raise ValueError("phase packets require their explicit generated ACK boundary")
     version = report.get("format")
     if version != "qwengameboy.merged-proof.v3" and report.get("numeric_replay") is not None:
         raise ValueError("numeric replay requires its explicit proof version")
@@ -228,7 +239,10 @@ def evidence(report, encoded):
         "cpus": report["logical_cpu_count"],
         "replay": replay is not None,
         "closed_loop": closed,
-        "protocol": "generated inputs_embeds from two frozen projections; register updates in emitted GDN heads"
+        "phase_packet": report.get("cpu_phase_feedback", False),
+        "protocol": "generated inputs_embeds from two frozen projections; register updates in emitted GDN heads; "
+        + ("emitted timing/ACK packet" if report.get("cpu_phase_feedback", False)
+           else "serialized timing/ACK fields")
         if vector
         else "generated field tokens consumed by emitted register heads",
     }

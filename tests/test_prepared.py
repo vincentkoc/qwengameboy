@@ -12,7 +12,7 @@ from qwengameboy.reference_play import ReferencePlay
 from qwengameboy.sparse_weights import emit
 
 
-@pytest.mark.parametrize("feedback", [False, True], ids=["token", "vector"])
+@pytest.mark.parametrize("feedback", [False, True, "phase"], ids=["token", "vector", "phase"])
 def test_declared_prepared_halt_runs_actual_phases_and_independent_disk_replay(tmp_path, feedback):
     data = bytearray(original_cartridge())
     # Original reference guest enables VBlank IRQs and waits with HALT; its
@@ -40,7 +40,8 @@ def test_declared_prepared_halt_runs_actual_phases_and_independent_disk_replay(t
         timed_fetches=True,
         timed_writes=True,
         dmg_io=True,
-        feedback=feedback,
+        feedback=bool(feedback),
+        phase_feedback=feedback == "phase",
     )
     w = emit(c)
     m, ref = create(c, w, data, source)

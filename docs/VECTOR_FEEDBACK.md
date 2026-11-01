@@ -219,6 +219,15 @@ An independent EI-delay case caught an early prototype that consumed a NOP-like
 input instead of the emitted ACK and lost the IF-head update. The projection was
 corrected before the reported checks. No native kernel changes were needed.
 
+The private boot/paired runners and reference-prepared HALT loader also pass
+four added phase-protocol cases within a seven-case selection in 158.43 s.
+These include actual process-boundary disk continuation, literal replay after
+loading and independent checking. Reports identify `cpu_phase_feedback` and
+`phase_feedback_boundary`. The offline exporter requires the exact ACK boundary
+for packet reports and displays the protocol explicitly; all 43 exporter cases
+pass in 2.27 s. Existing reports without phase metadata retain their serialized
+phase interpretation. An actual pretrained phase-frame report is still pending.
+
 ## Owned combined-model replay
 
 The distinct `MergedFeedbackTape(model)` adapter now attaches only to an owned

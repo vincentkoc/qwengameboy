@@ -332,6 +332,12 @@ def run(
             },
         },
         "cpu_feedback": model.cpu_feedback,
+        "cpu_phase_feedback": bool(tables.get("phase_feedback")),
+        "phase_feedback_boundary": (
+            "emitted timing/ACK packet and exact generated ACK embedding; host consumes schedule"
+            if tables.get("phase_feedback")
+            else "serialized emitted timing/ACK tokens"
+        ),
         "cpu_feedback_boundary": "model-generated inputs_embeds and canonical trace readout; emitted GDN register commit"
         if model.cpu_feedback
         else "serialized generated field tokens update emitted register heads",

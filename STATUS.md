@@ -37,7 +37,11 @@ not a hardware-completeness or commercial-compatibility claim.
   17.88 s; paired clock/cable cases: 26 pass, 65.57 s; merged untrained fixtures:
   9 pass, 27.85 s. Both bus sampling profiles are covered. Full-memory latency
   and actual pretrained full-frame execution of this new opt-in protocol remain
-  the next gate. Existing checkpoints and commercial continuations retain their
+  the next gate. Four added phase runner/preparation cases pass within a
+  seven-case selection in 158.43 s, including real boot/paired process resumes.
+  Proof reports and the offline exporter now disclose phase packets and their
+  exact ACK boundary; 43 exporter cases pass in 2.27 s, including rejection of
+  mislabeled packets. Existing checkpoints and commercial continuations retain their
   protocols. [Protocol and corrected prototype limit](docs/VECTOR_FEEDBACK.md).
 
 - M1: independent scalar SM83 semantics and explicit trace contract. Pinned
