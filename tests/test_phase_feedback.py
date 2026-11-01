@@ -176,3 +176,47 @@ def test_pending_phase_packet_safe_disk_and_fresh_weight_continuation(circuits, 
 def test_phase_feedback_requires_explicit_parent_protocol(kwargs):
     with pytest.raises(ValueError, match="phase feedback requires"):
         core.compile_core(**kwargs)
+
+
+def test_all_base_and_cb_first_retirements_use_actual_phase_packets(circuits):
+    compiled, weights = circuits[1]
+    initial = {
+        core.PCLO: 64, core.A: 0x81, core.B: 0xC0, core.F: 0x10,
+        core.C: 1, core.D: 0xC0, core.E: 2, core.H: 0xC0, core.L: 3,
+        core.SPLO: 0x40, core.SPHI: 0xC0,
+    }
+    memory = {0xC001: 0x42, 0xC002: 0x24, 0xC003: 0x81, 0xC040: 0x10, 0xC041: 0}
+    for prefix in (False, True):
+        for opcode in range(256):
+            image = bytearray(128)
+            image[64:67] = bytes([0xCB, opcode, 0]) if prefix else bytes([opcode, 0x10, 0])
+            image = bytes(image)
+            machine = FeedbackMachine(
+                compiled, weights, image, initial, memory,
+                backend=NativeFeedbackExecutor, timing="reads",
+            )
+            if not prefix and opcode in core.ILLEGAL:
+                with pytest.raises(RuntimeError, match="undefined-opcode trap"):
+                    machine.instruction()
+                assert not machine.commits and machine.backend.next_token == core.TRAP
+                continue
+            reference = oracle(image, initial, memory, dmg_io=True)
+            previous = reference.bus
+            reference.bus = PhaseBus(
+                previous.rom, dmg_io=True, bus_start=compiled.tables["bus_start"]
+            )
+            reference.bus.__dict__.update(previous.__dict__)
+            for event, _ in machine.input_trace:
+                if event.address >= 0:
+                    reference.bus.ram[event.address] = event.value
+            start, cycle = len(machine.input_trace), machine.host.cycle
+            machine.instruction()
+            reference.bus.begin(machine.input_trace[start:], cycle)
+            try:
+                assert compare(machine.commits[-1], reference) == 1
+                reference.bus.finish(machine.commits[-1][core.FIELDS.index(core.CYCLES)] % 256)
+            except AssertionError as error:
+                raise AssertionError(
+                    f"{'CB' if prefix else 'base'} {opcode:02x}, "
+                    f"bus_start={compiled.tables['bus_start']}"
+                ) from error

@@ -49,6 +49,10 @@ not a hardware-completeness or commercial-compatibility claim.
   exact ACK boundary; 43 exporter cases pass in 2.27 s, including rejection of
   mislabeled packets. Existing checkpoints and commercial continuations retain their
   protocols. [Protocol and corrected prototype limit](docs/VECTOR_FEEDBACK.md).
+  A further actual-weight ISA sweep checks all 512 base/CB first decode cases
+  per bus profile: 501 valid retirements/access schedules and 11 intentional
+  undefined traps. Both profiles pass in 302.53 s. This is a fixed-operand sweep,
+  not exhaustive SM83 hardware conformance.
 
 - M1: independent scalar SM83 semantics and explicit trace contract. Pinned
   Peanut-GB C checks agree on tested base/CB cases and 2,000 random ALU/DAA cases.

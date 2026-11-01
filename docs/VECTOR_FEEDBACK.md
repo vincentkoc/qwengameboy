@@ -237,6 +237,13 @@ and the same disclosed legacy host PPU. No literal replay or language bank is
 used in this comparison. Setup, pairs and limits are in
 [PERFORMANCE.md](PERFORMANCE.md). This does not establish merged or cartridge FPS.
 
+An additional actual-weight sweep checks all 512 base/CB first decode cases
+under each bus profile: 501 valid retirements and independently replayed bus
+access schedules, plus 11 deliberate undefined-opcode traps. Both pytest cases
+pass in 302.53 s. The input ROMs are original 128-byte fixtures. Operands and
+initial flags are fixed; this does not establish exhaustive hardware conformance
+or full multi-instruction coverage for every opcode/condition combination.
+
 ## Owned combined-model replay
 
 The distinct `MergedFeedbackTape(model)` adapter now attaches only to an owned
