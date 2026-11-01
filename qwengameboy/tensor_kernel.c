@@ -401,6 +401,27 @@ int qgb_forward_input(Model *m,int token,const float *input,float *residual) {
            and numeric replay invalidate these flags through the usual caches. */
         int gdn_stable=la->maps[4].valid==2 && !la->conv_pending_count && !projection->changed_rows;
         int pending=0;
+        if(la->kernel==1) {
+            /* A one-sample history settles immediately. Keep its canonical
+               write/journal, then revisit only changed projection rows. */
+            for(int ci=0;ci<la->conv_pending_count;ci++) {
+                int i=la->conv_pending[ci];
+                if(la->support && i<2*nk*128)la->support[(i/128)%nk].valid=0;
+                float input=projection->cached[i],*hist=la->history+i;
+                uint32_t bits,old;memcpy(&bits,&input,4);memcpy(&old,hist,4);
+                if(la->conv_valid[i] && bits==old) {
+                    if(profiling)conv_hits++;la->conv_marked[i]=0;continue;
+                }
+                if(la->finite_conv && bits==0 && old==0) {
+                    qkv[i]=0;la->conv_valid[i]=1;la->conv_marked[i]=0;continue;
+                }
+                if(m->journal)journal_bits(m->journal,hist,bits);
+                else *hist=input;
+                float v=0;v+=hist[0]*la->conv[i];
+                v=bf(v);qkv[i]=v==0.0f?v:bf(silu(v));
+                la->conv_valid[i]=1;la->conv_marked[i]=0;
+            }
+        } else {
         for(int ci=0;ci<la->conv_pending_count;ci++) {
             int i=la->conv_pending[ci];
             if(la->support && i<2*nk*128)la->support[(i/128)%nk].valid=0;
@@ -430,6 +451,7 @@ int qgb_forward_input(Model *m,int token,const float *input,float *residual) {
             la->conv_cached[i]=qkv[i];la->conv_valid[i]=1;
             if(la->kernel!=4 || memcmp(hist,repeated,sizeof(repeated)))la->conv_pending[pending++]=i;
             else la->conv_marked[i]=0;
+        }
         }
         la->conv_pending_count=pending;
         if(profiling)conv_ns+=now_ns()-stage;

@@ -3911,3 +3911,29 @@ not full-memory execution qualification or a speed result. Width-one scheduling,
 full ISA/access, vector/replay, full-frame and actual pretrained merged tests
 remain next. Cross-width snapshots reject; there is no state converter, default
 change or migration of active commercial jobs. [Contract](docs/CURRENT_SAMPLE.md).
+
+## One-tap native scheduling qualification
+
+The generic tensor kernel now handles width-one convolution histories directly:
+it preserves canonical writes/journals and settles each row immediately. The
+four-tap arithmetic loop is retained. This dispatch depends on tensor shape,
+with no guest-opcode branch, interpreter or host instruction result.
+
+Actual one-tap field/phase packets pass 24 cases in 444.80 s: both bus profiles,
+all 1,002 valid base/CB first retirements plus 22 undefined-opcode traps,
+independent access clocks, nine interrupt/HALT/STOP/control cases per profile,
+pending-phase safe disk/fresh weights and real stock HF generated-vector
+execution with numeric journals. Five signed-zero/generic-tap/replay cases pass
+in 7.10 s. Twenty-three original native/journal/weight-spike regressions pass in
+95.71 s; six proof/helper cases pass in 13.28 s. Ruff and diff checks pass.
+
+A reproducible full-memory comparison runs the same five original homebrew
+programs with four/one-tap coefficients in reversed-order pairs. It separates
+coefficient/library and ROM/seed setup from execution and independently checks
+all CPU/access records and full-frame pixels outside timing. Numeric comparison
+covers the newest history sample, every recurrent matrix and generated buffer;
+the removed history prefix is explicitly outside that representation. Actual
+merged reports now record the CPU convolution width. Isolated full-memory and
+actual pretrained merged qualification are running on one bounded task-owned
+CPU lease; no speed result, production default or commercial-state migration
+is claimed yet.

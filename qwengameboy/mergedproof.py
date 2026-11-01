@@ -402,6 +402,7 @@ def run(
         "cpu_hidden": config["hidden_size"],
         "cpu_layers": weights.chip_layers,
         "cpu_vocab": config["vocab_size"],
+        "cpu_conv_kernel_dim": config["linear_conv_kernel_dim"],
         "cpu_memory_pages": len(tables["pages"]),
         "peripherals": {
             "bus_sampling": "start-of-M" if tables.get("bus_start", False) else "end-of-M",

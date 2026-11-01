@@ -32,9 +32,32 @@ matrices and the newest history sample have identical bits. Native execution
 also agrees for original, compacted and freshly loaded compacted weights.
 
 This is the bounded instruction/memory spike, not full-memory qualification or
-a latency result. Existing native scheduling is not yet optimized for width one.
+a latency result. Native scheduling now settles each width-one history immediately while
+retaining its exact numeric write/journal. Other widths retain their existing
+arithmetic. This is tensor-shape dispatch, with no guest-opcode decoding.
 Cross-width snapshots have different model hashes and must reject. There is no
 runtime-state converter, automatic default change or commercial-state migration;
-active boot, battle and cable controllers retain their current weights. Further
-gates are full ISA/access, disk/vector/replay, full-memory frame and actual
-pretrained merged-runtime qualification before any production adoption.
+active boot, battle and cable controllers retain their current weights. Full-memory frame and actual pretrained merged-runtime qualification remain
+required before any production adoption.
+
+
+Both bus profiles pass all 1,002 valid base/CB first retirements and 22 illegal
+opcode traps. Control/IRQ/HALT/STOP, pending-phase disk/fresh-weight restoration,
+actual stock HF vector execution, signed-zero state and literal numeric replay
+also pass. This does not yet establish full-memory or merged frame performance.
+
+The matched comparison is reproducible with the original full-memory bank:
+
+```sh
+python -m qwengameboy.current_sample_benchmark \
+  --cpu checkpoints/dmg-1m-phased-ram.safetensors \
+  --repeat 2 --contention 'describe actual host contention' \
+  --private-report /private/path/one-tap-comparison.json
+```
+
+Both variants execute the same native tensor kernel and the same five original
+homebrew programs. No instruction replay is enabled in this comparison. Setup
+is separate; independent scalar CPU/access and C/formula pixel checking run
+after measured execution. Full history hashes differ by representation; the
+shared newest sample, all recurrent matrices and generated buffers must match
+exactly. Source and coefficient hashes bind the measurement.
