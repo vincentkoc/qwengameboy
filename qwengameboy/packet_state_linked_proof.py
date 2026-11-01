@@ -281,6 +281,53 @@ def qualify(weights, saved, packet_path, work, *, records=4096, seek_records=409
     }
 
 
+def implementation_hashes():
+    from pathlib import Path
+
+    return {
+        name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+        for name in (
+            "packet_state_linked_proof.py",
+            "checked_copy.py",
+            "packet_state_proof.py",
+            "packet_state_linked.py",
+            "packet_state.py",
+            "packet_state_boot.py",
+            "linked_validation.py",
+            "current_sample_linked.py",
+            "current_sample_boot.py",
+            "current_sample_state.py",
+            "current_sample_weights.py",
+            "linked_actions.py",
+            "async_link.py",
+            "linked_proof.py",
+            "native_runtime.py",
+            "native_backend.py",
+            "numpy_backend.py",
+            "feedback.py",
+            "machine.py",
+            "tensor_kernel.c",
+            "peripherals.py",
+            "bootproof.py",
+            "bootstate.py",
+            "phase_reference.py",
+            "reference.py",
+            "core_validate.py",
+            "checkpoint.py",
+            "safe_file.py",
+            "trace_hash.py",
+            "history.py",
+            "packed_history.py",
+            "packed_events.py",
+            "halt_io.py",
+            "halt_tima.py",
+            "core.py",
+            "sparse_weights.py",
+            "idle_cache.py",
+        )
+    }
+
+
 def main():
     import argparse
     import subprocess
@@ -302,12 +349,14 @@ def main():
     args = parser.parse_args()
     private_path(args.source_state)
     private_path(args.work)
-    paths = [args.source_weights, args.source_state, args.packet_weights]
+    paths = [args.source_weights, args.source_state, args.packet_weights, args.manifest]
 
     def digest(path):
         with path.open("rb") as handle:
             return hashlib.file_digest(handle, "sha256").hexdigest()
 
+    execution_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    implementation = implementation_hashes()
     torch.set_num_threads(1)
     before = [digest(path) for path in paths]
     saved = checkpoint.load_snapshot(args.source_state)
@@ -325,54 +374,16 @@ def main():
     )
     if [digest(path) for path in paths] != before:
         raise ValueError("paired proof source files changed during qualification")
+    if implementation_hashes() != implementation:
+        raise ValueError("paired proof implementation changed during qualification")
     report.update(
-        execution_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        execution_commit=execution_commit,
         source_weights_sha256=before[0],
         source_state_sha256=before[1],
         packet_weights_sha256=before[2],
-        verified_manifest_sha256=digest(args.manifest),
+        verified_manifest_sha256=before[3],
         rom_sha256=[hashlib.sha256(program).hexdigest() for program in data],
-        source_sha256={
-            name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-            for name in (
-                "packet_state_linked_proof.py",
-                "checked_copy.py",
-                "packet_state_proof.py",
-                "packet_state_linked.py",
-                "packet_state.py",
-                "packet_state_boot.py",
-                "linked_validation.py",
-                "current_sample_linked.py",
-                "current_sample_boot.py",
-                "current_sample_state.py",
-                "current_sample_weights.py",
-                "linked_actions.py",
-                "async_link.py",
-                "linked_proof.py",
-                "native_runtime.py",
-                "native_backend.py",
-                "numpy_backend.py",
-                "feedback.py",
-                "machine.py",
-                "tensor_kernel.c",
-                "peripherals.py",
-                "bootproof.py",
-                "bootstate.py",
-                "phase_reference.py",
-                "reference.py",
-                "core_validate.py",
-                "checkpoint.py",
-                "safe_file.py",
-                "trace_hash.py",
-                "history.py",
-                "packed_history.py",
-                "halt_io.py",
-                "halt_tima.py",
-                "core.py",
-                "sparse_weights.py",
-                "idle_cache.py",
-            )
-        },
+        source_sha256=implementation,
     )
     write_private(args.work / "proof.json", (json.dumps(report, indent=2) + "\n").encode())
     print(

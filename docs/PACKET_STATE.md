@@ -424,3 +424,9 @@ The token and packet snapshot SHA-256 values are respectively
 `0a9c63ab52c9bed3e72f298b840707f788758b548cf1e84663a85f1d051f9d44`;
 the private comparison report is
 `b008d8ec2dc80763eb5332ad8f496cbc03358a65cfd2cabb0fdb3a6f462e56c2`.
+
+The paired physical-proof CLI captures its execution commit and runtime hashes
+before setup and qualification. It rejects changed implementation bytes or
+cartridge-manifest bytes before writing the final proof receipt. The dependency
+manifest includes exact packed event storage. Existing proof bodies and their
+historical attribution remain unchanged.

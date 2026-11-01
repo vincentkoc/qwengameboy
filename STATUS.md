@@ -4580,3 +4580,12 @@ The bounded parallel cable worker is nearing its existing record limit; its
 latest state will be migrated only after clean completion, retaining all58
 controller actions and checked history. Completed battle/title/trade pixel
 and game-state gates remain pending.
+
+Paired physical-proof receipts now capture the execution commit and37 runtime
+source hashes before loading/qualification, including packed event storage.
+Changed source bytes or cartridge-manifest bytes reject before the final proof
+receipt is written. A later HEAD observation cannot relabel an earlier run.
+Four focused CLI provenance cases and both actual paired future/fresh-loader
+cases pass:6 passed,18 unrelated cases deselected in67.23 s. Ruff, CLI help and
+whitespace checks pass. This corrects attribution for future runs; it does not
+retroactively alter prior commercial execution or add a gameplay claim.
