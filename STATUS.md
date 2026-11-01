@@ -4247,3 +4247,13 @@ and outside-timing independent checks; an isolated source-only CPU lease is
 preparing the reversed-order before/after measurement. No commercial assets
 are transferred. Existing boot/battle/cable jobs keep their loaded contracts.
 [Delivery and measurement contract](docs/PERFORMANCE.md#halt-tima-delivery-contract).
+
+The next completed menu-turn budget retains 9,083,778 checked records at
+T=47,530,648, frame677, with 84/114 ordinary-input actions complete. It checks
+1,048,576 new records in 3,017.961631 s wall, with 173.433565 s of separate
+saving. Its original four-tap coefficients and action plan are unchanged.
+After its clean exit, a further bounded continuation explicitly enables TIMA
+delivery coalescing; every new CPU result/access remains independently checked.
+The single/paired and merged-cartridge source manifests now include the TIMA
+implementation, including when its version2 contract arrives through restore.
+The menu-choice-to-complete-turn gate remains pending.

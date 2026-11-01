@@ -185,6 +185,7 @@ def main():
                 "trace_hash.py",
                 "checkpoint.py",
                 "halt_io.py",
+                "halt_tima.py",
                 "forward_tape.py",
                 "native_backend.py",
                 "tensor_kernel.c",

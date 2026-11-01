@@ -361,6 +361,7 @@ def run(
                 "numpy_backend.py",
                 "tensor_kernel.c",
                 "halt_io.py",
+                "halt_tima.py",
                 "player.py",
                 "playerproof.py",
                 "phase_reference.py",

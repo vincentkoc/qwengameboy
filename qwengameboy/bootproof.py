@@ -491,6 +491,7 @@ def main():
                 "checkpoint.py",
                 "forward_tape.py",
                 "halt_io.py",
+                "halt_tima.py",
                 "native_backend.py",
                 "tensor_kernel.c",
                 "frame_capture.py",
