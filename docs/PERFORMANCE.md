@@ -2632,3 +2632,42 @@ The exact task-owned lease is released after collecting both receipts. Its
 class usage delta is 2,383 runtime seconds with zero remaining active
 m7a.large leases. At the configured broker estimate of USD3/hour, this is
 USD1.985833, an estimate rather than an invoice; no account policies change.
+## HALT TIMA delivery contract
+
+`qwengameboy.halt_tima.enable(machine)` explicitly upgrades the ordinary HALT
+delivery contract at a complete CPU boundary. Only FF05 events with source
+`timer` may wait while the last emitted CPU status remains HALT. The existing
+contract synchronizes current host values before any possible wake boundary.
+Timer reloads/reload writes, IF, DMA memory and serial events remain immediate.
+The host timer and PPU still tick every T-cycle; all emitted CPU records and
+their literal numeric replay checks remain present. This is input delivery
+coalescing, with no host opcode execution.
+
+Pending TIMA and all prior counters use a strict version2 HALT snapshot.
+Version1 remains the default. Restoring version2 dispatches its own validation
+before numeric mutation. `bootproof` and `linked_proof` accept the explicit
+`--coalesce-halt-tima` option; already restored version2 states retain it, and
+first paired admission requires complete peer boundaries.
+
+The original full-memory `timer-wake` and `timer-frame` workloads can be rerun
+with the same exact 1 MiB MBC3 emitted bank:
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m qwengameboy.halt_tima_benchmark \
+  --cpu checkpoints/one-tap.safetensors --repeat 2 \
+  --contention 'describe the observed execution environment' \
+  --private-report /private-output/comparison.json
+```
+
+Both variants use ordinary HALT IO, identical ROM/coefficients and native
+physical forwards plus independently proved literal replay. Only TIMA delivery
+differs. ABBA order, setup/initial seeding, steady execution and independent
+CPU/access checking are separated. Canonical CPU/access/phase traces, host
+state, newest convolution history and every recurrent bit must match across
+all runs. Both final homebrew frames must equal independent pinned C/formula
+pixels. Inputs and logical positions may differ because the declared host
+delivery schedule differs; every pending value flushes before completion.
+Physical/replayed/logical counts are steady deltas after constructor seeding.
+Source and coefficient hashes are checked before/after; process peak RSS is
+cumulative, without a variant residency comparison. No learned layers or
+commercial program run in this benchmark, so its results imply no game FPS.

@@ -118,6 +118,11 @@ def main():
         action="store_true",
         help="opt-in host IO delivery during emitted HALT",
     )
+    p.add_argument(
+        "--coalesce-halt-tima",
+        action="store_true",
+        help="opt-in HALT IO plus ordinary TIMA increment delivery deferral",
+    )
     p.add_argument("--private-report", type=Path, required=True)
     p.add_argument("--save-state", type=Path, required=True)
     p.add_argument("--records", type=int, default=512)
@@ -222,6 +227,17 @@ def main():
                 if state["stage"] != "boundary":
                     p.error("first HALT IO admission requires complete peer boundaries")
                 m.enable_halt_io()
+    if args.coalesce_halt_tima:
+        from .halt_tima import HaltTIMA, enable
+
+        for m, state in zip(machines, driver.scheduler.states):
+            if not isinstance(m.halt_io, HaltTIMA):
+                if state["stage"] != "boundary":
+                    p.error("first TIMA HALT IO admission requires complete peer boundaries")
+                try:
+                    enable(m)
+                except ValueError as error:
+                    p.error(str(error))
     if args.forward_tape or args.atomic_records:
         driver.scheduler.enable_forward_tapes(atomic=args.atomic_records)
     setup = time.perf_counter() - start

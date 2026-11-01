@@ -369,6 +369,11 @@ def main():
         help="opt-in host IO delivery during emitted HALT",
     )
     parser.add_argument(
+        "--coalesce-halt-tima",
+        action="store_true",
+        help="opt-in HALT IO plus ordinary TIMA increment delivery deferral",
+    )
+    parser.add_argument(
         "--loop-cache",
         action="store_true",
         help="opt-in bit-proved periods of up to sixteen records",
@@ -573,6 +578,14 @@ def main():
         )
     if args.coalesce_halt_io and machine.halt_io is None:
         machine.enable_halt_io()
+    if args.coalesce_halt_tima:
+        from .halt_tima import HaltTIMA, enable
+
+        if not isinstance(machine.halt_io, HaltTIMA):
+            try:
+                enable(machine)
+            except ValueError as error:
+                parser.error(str(error))
     tape = None
     if args.forward_tape or args.atomic_records:
         tape = native_tape(machine, atomic=args.atomic_records)

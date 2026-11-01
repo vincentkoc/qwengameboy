@@ -67,6 +67,10 @@ class HaltIO:
 
     @classmethod
     def from_snapshot(cls, machine, saved, commits):
+        if isinstance(saved, dict) and saved.get("version") == 2:
+            from .halt_tima import HaltTIMA
+
+            return HaltTIMA.from_snapshot(machine, saved, commits)
         if (
             not isinstance(saved, dict)
             or set(saved)

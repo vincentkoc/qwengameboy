@@ -4217,3 +4217,33 @@ changes, from 3,000 to 1,400 intervals. Earlier-wait cuts and a 1,200-interval
 final wait fail the final party/menu/pixel gate. The tested future recipe stays
 private and changes neither live controller. Compiled trade remains unverified.
 [Projection contract and scoped checks](docs/CURRENT_SAMPLE.md#explicit-paired-continuation-projection).
+
+## Opt-in TIMA delivery during emitted HALT
+
+`HaltTIMA` extends the existing HALT IO contract with ordinary FF05 timer
+increments. Reloads, interrupt flags, DMA and serial remain immediate. Every
+CPU record and peripheral T-cycle still executes; pending values synchronize
+before a possible wake. This changes host input delivery, without computing
+guest opcodes or skipping compiled CPU transitions. Old snapshots/defaults
+retain version1; explicit admission and restored pending TIMA use version2.
+Single/paired runners expose `--coalesce-halt-tima` at complete CPU boundaries.
+
+Eight new timer/button, pending-disk-restore and rejection cases pass in
+28.39 s; six existing timer/admission cases pass in 59.96 s. Actual stock-HF
+greedy forwards agree with the literal replay path (one case, 443.97 s).
+Three benchmark admission cases pass in 2.59 s; Ruff passes. A full-memory
+1 MiB MBC3 timer-wake program checks all 1,038 records/accesses through T=4,228
+and ends with identical host, phase and shared numeric state. The matched
+steady physical forwards fall from 20,351 to 679; both constructors use 93
+seeding forwards, excluded from those counts. Local wall timing is contended
+and establishes no isolated speedup or game FPS.
+
+The opt-in full-memory original homebrew completes a frame with 17,597 checked
+records through T=70,736. Every one of its 23,040 pixels matches independent
+C/formula output, raw SHA-256
+`314045a8a5d6ea1661e9f7b261576167a39f973a5a32a4bf9edc3bde224ae5c9`.
+The reproducible matched benchmark now separates construction, steady execution
+and outside-timing independent checks; an isolated source-only CPU lease is
+preparing the reversed-order before/after measurement. No commercial assets
+are transferred. Existing boot/battle/cable jobs keep their loaded contracts.
+[Delivery and measurement contract](docs/PERFORMANCE.md#halt-tima-delivery-contract).
