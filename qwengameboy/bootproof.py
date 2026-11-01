@@ -107,6 +107,7 @@ def validate(
     stop_at_frame=None,
     initial_input_offset=None,
     controller=None,
+    frame_capture=None,
 ):
     if forward_tape is not None:
         from .forward_tape import ForwardTape
@@ -134,6 +135,12 @@ def validate(
     ):
         raise ValueError("invalid initial input-trace offset")
     prefix, start_cycle = len(machine.commits), machine.host.cycle
+    if frame_capture is not None:
+        from .frame_capture import FrameCapture
+
+        if not isinstance(frame_capture, FrameCapture) or save_path is None:
+            raise ValueError("checked frame capture requires FrameCapture and a saved snapshot")
+        frame_capture.begin(machine)
     start = time.perf_counter()
     save_seconds, last_saved = 0.0, None
     stop_reason = "instruction_budget"
@@ -178,6 +185,8 @@ def validate(
             controller.checked_instruction()
         if c_oracle:
             c_oracle.check(fields)
+        if frame_capture is not None:
+            frame_capture.checked(machine, reference)
         if save_path and save_every and (n + 1) % save_every == 0:
             io_start = time.perf_counter()
             save_validated(machine, reference, data, save_path, controller=controller)
@@ -260,6 +269,8 @@ def validate(
         report["last_saved_commits"] = len(machine.commits)
     if controller is not None:
         report["action_script"] = controller.snapshot()
+    if frame_capture is not None:
+        report["frame_capture"] = frame_capture.finish(report, save_path)
     return report
 
 
@@ -304,6 +315,17 @@ def main():
     )
     parser.add_argument("--save-state", type=Path, help="private checked-boundary snapshot")
     parser.add_argument("--resume", type=Path, help="resume model and independent reference")
+    parser.add_argument(
+        "--private-frames",
+        type=Path,
+        help="new private directory for checked VBlank PNGs; requires --save-state",
+    )
+    parser.add_argument(
+        "--capture-limit",
+        type=int,
+        default=600,
+        help="bounded capture prefix; execution continues after the limit",
+    )
     parser.add_argument(
         "--packed-histories", action="store_true", help="lossless chunked CPU/phase trace storage"
     )
@@ -361,6 +383,10 @@ def main():
         parser.error("forward tape cannot combine with another reuse policy")
     if args.save_every < 0 or args.save_every and not args.save_state:
         parser.error("--save-every requires --save-state and a positive interval")
+    if args.private_frames and not args.save_state:
+        parser.error("--private-frames requires --save-state")
+    if not 1 <= args.capture_limit <= 4096:
+        parser.error("--capture-limit must be in 1..4096")
     if args.instructions <= 0:
         parser.error("positive instruction budget required")
     if args.stop_at_frame is not None and args.stop_at_frame < 1:
@@ -400,7 +426,7 @@ def main():
         except (ValueError, TypeError) as error:
             parser.error(str(error))
     try:
-        for path in (args.private_report, args.save_state, args.resume):
+        for path in (args.private_report, args.save_state, args.resume, args.private_frames):
             if path is not None:
                 private_path(path)
     except ValueError as error:
@@ -426,10 +452,23 @@ def main():
                 "halt_io.py",
                 "native_backend.py",
                 "tensor_kernel.c",
+                "frame_capture.py",
             )
         },
     }
     source_sha256 = hashlib.sha256(args.resume.read_bytes()).hexdigest() if args.resume else None
+    frame_capture = None
+    if args.private_frames:
+        from .frame_capture import FrameCapture
+
+        try:
+            frame_capture = FrameCapture(
+                args.private_frames,
+                limit=args.capture_limit,
+                provenance=dict(provenance, resume_source_sha256=source_sha256),
+            )
+        except ValueError as error:
+            parser.error(str(error))
     if args.checkpoint.exists():
         weights = checkpoint.load(args.checkpoint)
         c = checkpoint.descriptor(weights)
@@ -482,6 +521,11 @@ def main():
 
         tape = ForwardTape(machine, atomic=args.atomic_records)
     setup = time.perf_counter() - start
+    if frame_capture is not None:
+        from .frame_capture import file_digest
+
+        frame_capture.provenance["coefficient_checkpoint_sha256"] = file_digest(args.checkpoint)
+        setup = time.perf_counter() - start
     player_report = None
     if args.local_player:
         from .playerproof import choose_local_action
@@ -523,6 +567,7 @@ def main():
             loop_cache=args.loop_cache,
             forward_tape=tape,
             controller=controller,
+            frame_capture=frame_capture,
             **options,
         )
     except (AssertionError, RuntimeError, ValueError) as error:

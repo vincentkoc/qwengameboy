@@ -158,13 +158,33 @@ def test_checked_script_resumes_released_action_without_repress_or_new_deadline(
         )
         assert json.loads(cli_report.read_text())["action_script"] == json.loads(json.dumps(saved))
         subprocess.run(
-            common + ["--resume", str(cli_state), "--continue-actions", "--instructions", "3"],
+            common
+            + [
+                "--resume",
+                str(cli_state),
+                "--continue-actions",
+                "--instructions",
+                "3",
+                "--private-frames",
+                str(tmp_path / "cli-frames"),
+            ],
             check=True,
             capture_output=True,
             timeout=60,
         )
         assert json.loads(cli_report.read_text())["action_script"] == json.loads(
             json.dumps(end["action_script"])
+        )
+        capture = json.loads((tmp_path / "cli-frames/capture.json").read_text())
+        assert capture["status"] == "cpu_and_access_checked_frames" and capture["frames"] == []
+        assert capture["provenance"]["resume_source_sha256"]
+        assert (
+            capture["provenance"]["coefficient_checkpoint_sha256"]
+            == hashlib.sha256(weights.read_bytes()).hexdigest()
+        )
+        assert (
+            capture["source_checkpoint_sha256"]
+            == hashlib.sha256(cli_state.read_bytes()).hexdigest()
         )
         ref, state = restore_validated(m, data, cli_state, include_controller=True)
         assert json.loads(json.dumps(ActionScript.restore(m, state).snapshot())) == json.loads(

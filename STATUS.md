@@ -2227,3 +2227,22 @@ portrait from its explicitly separate prepared display condition. Original
 evolution, uninterrupted boot, battle and paired-trade continuations remain
 active; no new continuous commercial frame or full animation is claimed by the
 homebrew timing proof.
+
+The optional private frame recorder captures only new VBlank images after
+successful scalar CPU/access retirement. It excludes the source image, binds
+PNGs to checked records/model positions and conservative cycle bounds, and
+finalizes against the saved snapshot and complete CPU/phase trace only after
+validation succeeds. A bounded prefix limit does not stop CPU execution.
+Failed checks retain an explicitly unfinalized manifest; independent pixel
+comparison and clip assembly remain separate gates.
+
+Five capture/API/admission cases pass across a 56.35-s four-case selection and
+a 10.10-s added atomic-replay case. Actual fixed-point and atomic runs retain
+every numeric bit, token/phase/input history, model position and host state
+against execution without capture. The near-VBlank output fixture is disclosed
+and is not a new full-frame PPU proof. Six atomic/controller/action/resume cases
+also pass in 39.67 s, including the actual CLI's new capture and snapshot/hash
+bindings. Existing commercial runs stay intact; capture will start at a
+natural evolution budget boundary.
+The final owner/corrupt-history admission case also passes in 7.10 s and rejects
+missing intermediate frames without exporting guessed pixels.

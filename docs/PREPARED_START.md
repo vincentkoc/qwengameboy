@@ -248,3 +248,25 @@ The report separates full completed intervals, captured displays without a
 LY=0 tail, C on/off event counts and raw callbacks. `frame_export` recomputes
 the same host epoch admission, binds those counts and observer hashes to the
 checked source/report, and exports only newly captured compiled-host pixels.
+
+### Private checked-frame capture
+
+At a natural resume boundary, `bootproof --private-frames /private/path/frames`
+can record new VBlank images into a new private directory. It requires
+`--save-state`; `--capture-limit` bounds the recorded prefix (default 600,
+maximum 4,096) while CPU execution continues beyond that limit. Existing
+directories reject. Keep the final checked checkpoint immutable for later
+clip verification; replacing it invalidates the manifest's file hash.
+
+The recorder runs only after an instruction's scalar CPU and bus-access checks
+pass. It never supplies machine inputs or copies the prepared source image.
+Each PNG is bound to its absolute capture index, checked record/model position,
+pixel/file hashes and surrounding retirement-cycle bounds. Those bounds are
+not invented exact VBlank timestamps. The mode-0600 manifest starts unfinalized
+and gains a final snapshot hash and CPU/phase trace binding only after validation
+and saving succeed. The directory is mode 0700. A failed check cannot finalize
+or record that instruction's new image; missed captures reject rather than
+invent intermediate pixels. This does not perform independent C pixel checks
+or prove a full animation. The host PPU and initial-condition limits remain
+explicit. Review-clip assembly and independent per-frame comparison are later
+consumers of these files.
