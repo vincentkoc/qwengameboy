@@ -219,7 +219,7 @@ publishing a fresh numeric snapshot and report outside Git:
 
 ```sh
 python -m qwengameboy.packet_state_linked \
-  --source-weights checkpoints/dmg-1m-one-tap.safetensors \
+  --source-weights checkpoints/dmg-1m-phased-ram-one-tap.safetensors \
   --source-state "$PRIVATE/paired-quiescent.safetensors" \
   --packet-weights checkpoints/dmg-1m-phase-packet-one-tap.safetensors \
   --output-state "$PRIVATE/paired-packet.safetensors" \
@@ -233,3 +233,29 @@ compiled runtime. Budget exhaustion or a completed script may leave an
 ineligible source; conversion then rejects. Existing commercial jobs are
 unchanged. A commercial future differential qualification remains necessary
 before adopting this protocol for their continuation.
+
+`packet_state_linked_proof` reproduces a separate full-memory differential
+qualification. It restores an immutable checked token source, seeks a genuine
+quiescent boundary through independently checked execution, projects both
+CPUs and verifies an existing saved packet bank. Both future physical streams
+are independently CPU/access checked and compared at every completion, input,
+phase, scheduler/cable transition and controller update. Complete host/reference
+state and all active recurrent bits agree at three shared quiescent gates.
+A numeric safe snapshot is loaded with a fresh packet bank before at least
+eight more checked tail records; the report retains exact actual counts.
+No numeric-forward replay is enabled. It writes only a private continuation
+and proof report and checks the immutable input hashes again at completion.
+Functional timings include both streams and comparisons under contention;
+physical-forward counts are separated from the historical model positions.
+Two original-homebrew helper cases pass in57.94 s. A further31.85 s case
+checks its stage receipts, physical-forward accounting and private output guard.
+
+```sh
+python -m qwengameboy.packet_state_linked_proof \
+  --manifest "$PRIVATE/verified.json" \
+  --left-name pokered.gbc --right-name pokered.gbc \
+  --source-weights checkpoints/dmg-1m-phased-ram-one-tap.safetensors \
+  --source-state "$PRIVATE/paired-one-tap-qualified.safetensors" \
+  --packet-weights checkpoints/dmg-1m-phase-packet-one-tap.safetensors \
+  --work "$PRIVATE/paired-packet-proof" --records 4096 --seek-records 4096
+```

@@ -430,3 +430,46 @@ def test_private_paired_cli_retains_sources_and_verifies_existing_packet_bank(
     assert all(p.stat().st_mode & 0o777 == 0o600 for p in paths[3:])
     with pytest.raises(SystemExit):
         main()
+
+
+def test_reproducible_paired_future_helper_checks_fresh_actual_cpu_tail(paired_boundary, tmp_path):
+    from qwengameboy.packet_state_linked_proof import qualify
+
+    weights, document, _ = paired_boundary
+    packet = compact(emit(compile_cpu(weights.machine.get("bus_start", False), True)))
+    path = tmp_path / "packet.safetensors"
+    checkpoint.save(packet, path)
+    work = tmp_path / "future"
+    stages = []
+    report = qualify(
+        weights, document, path, work, records=12, seek_records=64, progress=stages.append
+    )
+    assert report["succeeded"]
+    assert report["source_preparation_steps"] == 0
+    assert report["new_checked_records_per_variant"] >= 12
+    assert report["fresh_tail_checked_records_per_variant"] >= 8
+    assert [s["stage"] for s in stages] == [
+        "restore_checked_token_source",
+        "quiescent_source",
+        "projected_packet_cpu_pair",
+        "differential_future_passed",
+        "saved_packet_continuation",
+    ]
+    assert sum(report["differential_physical_forwards"]["token"]) > sum(
+        report["differential_physical_forwards"]["packet"]
+    )
+    assert report["peak_process_rss_bytes"] > 0
+    assert (
+        report["protocol_lineage"]["source_coefficient_lineage"] == document["coefficient_lineage"]
+    )
+    assert (
+        sum(report["final_checked"])
+        == sum(document["checked"])
+        + report["new_checked_records_per_variant"]
+        + report["fresh_tail_checked_records_per_variant"]
+    )
+    saved = checkpoint.load_snapshot(work / "continuation.safetensors")
+    assert checked_protocol_lineage(saved) == report["protocol_lineage"]
+    assert (work / "continuation.safetensors").stat().st_mode & 0o777 == 0o600
+    with pytest.raises(ValueError, match="fresh private"):
+        qualify(weights, document, path, work)

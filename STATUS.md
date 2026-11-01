@@ -4397,3 +4397,14 @@ surfaces pass. This prepares a separately checked future commercial adoption;
 existing boot, battle and cable processes keep running unchanged. No new title,
 full battle, trade, commercial pixel or isolated speedup claim is added.
 [Paired contract and reproduction](docs/PACKET_STATE.md#checked-paired-protocol-admission).
+
+The separate reproducible paired proof helper now performs bounded actual
+token/packet continuation against both independent CPU/access references,
+with per-completion/input/phase/scheduler/cable/controller comparison. Complete
+host/reference state and all active recurrent bits are compared at three real
+shared quiescent gates. A fresh packet-bank loader resumes a safe numeric
+snapshot for at least eight further records. Both original-homebrew bus
+profiles pass in57.94 s; the stage/physical-forward/private-path check passes
+in31.85 s. There is no new numeric replay, commercial execution claim or change
+to live jobs. Immutable verified private cartridge qualification follows this
+tested helper. Both CLI help, Ruff and whitespace checks pass.
