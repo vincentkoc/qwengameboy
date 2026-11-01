@@ -3879,3 +3879,16 @@ budget. The completed peripheral-20 source is admitted under schema 21 at this
 explicit continuation boundary; CPU coefficients/recurrent state are retained.
 Final menu-choice-to-turn pixels/markers remain pending, as do compiled title
 and authentic trade. Original boot and paired-cable jobs keep advancing.
+
+## Rejected native cache experiment
+
+An additional guarded current-sample activation cache passes exact correctness
+but increases mean full-memory frame process CPU 207.339768→224.331435 s (8.20%)
+and wall 211.938893→227.523047 s (7.35%). All five workload means regress in two
+contended reversed-order pairs. Twenty actual-weight runs check 39,532 CPU/
+access records, equal canonical input/host/numeric/position results and all
+23,040 pixels in four original full frames. Source/driver/report remain private;
+the experiment is withdrawn and the published native kernel stays unchanged.
+No extra lease is needed to reject this screen. Native, journal, exceptional-
+window, fresh-process three-protocol, stock-HF/vector/arithmetic and both packet
+ISA sweeps pass. [Raw means and exact qualification counts](docs/PERFORMANCE.md#rejected-guarded-current-sample-cache).

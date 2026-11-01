@@ -1,5 +1,37 @@
 # Emitted-tensor runtime acceleration
 
+## Rejected guarded current-sample cache
+
+A native experiment reuses activations for finite zero-prefix filters when
+their newest input is bit-identical, while retaining every history/journal
+write. It passes correctness but regresses every mean in two local reversed-
+order full-memory pairs. The experiment is withdrawn; its source patch,
+driver and raw comparison remain private. The prior published kernel is retained.
+
+Both variants use the same full 1 MiB/MBC3 token coefficients. The exact prior
+Python/C backend is loaded from local commit
+`0f322d27251f5b590787cda43f014eba7a9e5d68`, with each class using its own C ABI.
+Twenty runs compare 39,532 CPU/access records, all canonical inputs/host state,
+numeric-state hashes and positions. Four completed original frames match every
+C/formula pixel. Checking stays outside steady-state timing; native compilation,
+construction, ROM installation and seeding are separate.
+
+| Same full-memory workload | Prior mean CPU s | Candidate mean CPU s |
+|---|---:|---:|
+| Boundary / 17 records | 0.448695 | 0.465316 |
+| Store/load / 5 records | 0.107214 | 0.121459 |
+| Branch / 512 records | 9.752151 | 10.172937 |
+| HALT / 512 records | 7.933576 | 8.799282 |
+| Complete striped frame / 8,837 records | 207.339768 | 224.331435 |
+
+Frame wall time also increases 211.938893→227.523047 s. Thus frame CPU and wall
+regress 8.20% and 7.35%. This contended Darwin arm64 screen has no isolated
+variance claim; it supplies no reason to adopt the extra guards. Twelve native/
+journal cases pass in 10.19 s, eight enhanced exceptional-window cases in
+9.60 s, eleven three-protocol process-resume cases in 163.49 s, seventeen stock
+HF/vector/arithmetic cases in 362.47 s, and both packet-ISA sweeps in 333.19 s
+(1,002 valid first retirements and 22 deliberate undefined traps).
+
 ## Provenance-bound frame export
 
 Prepared-frame export now uses the existing bounded, byte-exact trace hash
