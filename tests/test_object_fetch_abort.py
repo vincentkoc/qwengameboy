@@ -207,6 +207,6 @@ def test_clipped_hidden_progress_snapshot_rejects_unknown_future_state(sources):
         old["version"] = 19
         del old["state"]["ppu_hidden"]
         p.restore(old)
-        assert p.snapshot()["version"] == 20 and p.ppu_hidden == 0
+        assert p.snapshot()["version"] >= 20 and p.ppu_hidden == 0
     finally:
         checker.close()

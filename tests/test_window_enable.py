@@ -40,11 +40,13 @@ def test_disabled_window_insertion_requires_an_enabled_wy_match(
             write(0x8001 + 2 * row, 255)  # Original solid shade-3 background/window.
         tick(75000)
         write(0xFF40, 0xB1 if enabled_before else 0x91)
+        assert not p.window_y_triggered
+        tick(4)
         assert p.window_y_triggered is (enabled_before and wy == 0)
         # Startup's blank callback is excluded. Disable during line 2 HBlank
         # of the next frame, after an enabled WY comparison when requested.
         hblank = 2 * 456 + 350
-        tick(70222 + hblank)
+        tick(70222 + hblank - 4)
         assert p.ly == 2 and p.mirror[0xFF41] & 3 == 0
         write(0xFF0F, 0)
         write(0xFF40, 0x91)
@@ -67,7 +69,8 @@ def test_disabled_window_insertion_requires_an_enabled_wy_match(
 
 
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
-def test_actual_never_enabled_window_full_frame(sources, bus_start):  # noqa: F811
+@pytest.mark.parametrize("scheduled", [False, True], ids=("never-enabled", "delayed-wy"))
+def test_actual_window_enable_history_full_frame(sources, bus_start, scheduled):  # noqa: F811
     from qwengameboy import core
     from qwengameboy.bootproof import post_firmware, validate
     from qwengameboy.native_runtime import native_machine, native_tape
@@ -76,14 +79,29 @@ def test_actual_never_enabled_window_full_frame(sources, bus_start):  # noqa: F8
     data = bytearray(cartridge(0))
     # Original program: LCD off, a long guest delay, solid tile, LCD on, HALT.
     body = bytearray.fromhex("f3 af e0 40 01 00 10 0b 78 b1 20 fb 21 00 80 06 10 3e ff 22 05 20 fc")
-    for register, value in ((0x47, 0xE4), (0x4A, 0), (0x4B, 7), (0x43, 0), (0x40, 0x91)):
+    if scheduled:
+        body += bytes.fromhex("06 08 af 22 3e ff 22 05 20 f8")  # Window shade 2.
+        body += bytes.fromhex("21 00 9c 0e 04 06 00 3e 01 22 05 20 fc 0d 20 f5")
+        body += bytes.fromhex("3e 01 ea ff ff af e0 0f fb")  # Ordinary VBlank IRQ + EI.
+        data[0x40] = 0xD9  # RETI; no host callback changes guest control flow.
+    for register, value in (
+        (0x47, 0xE4), (0x4A, 200 if scheduled else 0), (0x4B, 95 if scheduled else 7),
+        (0x43, 0), (0x40, 0xF1 if scheduled else 0x91),
+    ):
         body += bytes([0x3E, value, 0xE0, register])
     body += b"\x76"
+    if scheduled:
+        # The first startup frame is blank. After its IRQ, wait for visible
+        # line 2 of the second frame and change WY before the window's x=88.
+        body += bytes.fromhex("f0 44 fe 00 20 fa f0 44 fe 02 20 fa 3e 02 e0 4a 76 18 fd")
     data[0x150:] = bytes(len(data) - 0x150)
     data[0x150 : 0x150 + len(body)] = body
     data = bytes(data)
+    pages = core.DEFAULT_PAGES + (
+        tuple((a, "ram") for a in range(0x9C00, 0xA000, 128)) if scheduled else ()
+    )
     compiled = core.compile_core(
-        core.DEFAULT_PAGES,
+        pages,
         rom_size=len(data),
         mapper="mbc3",
         compact_address_gates=True,
@@ -107,7 +125,10 @@ def test_actual_never_enabled_window_full_frame(sources, bus_start):  # noqa: F8
     finally:
         tape.detach()
     assert result["stop_reason"] == "completed_frame_target"
-    assert machine.host.last_frame == bytes([3]) * 23040
+    expected = bytes(
+        2 if scheduled and y >= 2 and x >= 88 else 3 for y in range(144) for x in range(160)
+    )
+    assert machine.host.last_frame == expected
     checker = SameBoyPPUTrace(data, sources, capacity=12)
     try:
         checked = checker.replay(machine.phase_tokens, machine.host.cycle)
@@ -115,6 +136,9 @@ def test_actual_never_enabled_window_full_frame(sources, bus_start):  # noqa: F8
         assert len(frames) == 2 and frames[-1]["pixels"] == machine.host.last_frame
         assert frames[0]["pixels"] == bytes(23040)
         assert checked["cpu_executed"] is False
-        print({"bus_start": bus_start, "checked_records": result["instructions"], **checked})
+        print({
+            "bus_start": bus_start, "scheduled_wy": scheduled,
+            "checked_records": result["instructions"], **checked,
+        })
     finally:
         checker.close()

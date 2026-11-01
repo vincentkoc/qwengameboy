@@ -702,3 +702,43 @@ that retained image is not pixel-qualified or replaced in place. A later
 actual continuation must produce and independently qualify new pixels before
 an export is promoted. This fix does not implement SameBoy's delayed mid-line
 WY-check scheduling or a complete background FIFO.
+
+## Delayed WY writes in the DMG profile
+
+DMG WY/LCDC writes now schedule a comparison on the display's four-T strobe.
+They evaluate the current registers when the strobe arrives; a subsequent write
+can cancel a not-yet-latched match, while an already latched match persists.
+The natural visible-line comparison follows the internal comparator edge.
+The latch survives VBlank and resets at the internal frame boundary, four T
+before the public LY/mode-2 edge. Legacy LCD timing retains its old behavior.
+
+The read-only pinned PPU observer exposes WY latches and comparison clocks only
+inside tests. Forty-eight fixed-clock full-image cases cover WY and LCDC writes,
+six line positions including both line-boundary sides, and four LCD-enable
+phases. Ten before/after-strobe mutation cases check the next eight T-cycles.
+Four startup/reset cases check the pinned oracle's early strobe/reset ordering,
+including its temporary one-T latch in off-clock phase 2. These are comparisons
+with pinned SameBoy, without a hardware-measurement claim.
+
+Snapshot schema 21 stores a pending comparison deadline and LCD-off phase.
+It rejects malformed/missing latches and downgrade of active new state. A safe
+disk round trip retains a pending comparison exactly. Older schemas default to
+no pending check and off phase zero; they do not reconstruct a past LCD-off
+clock. Startup-phase equivalence after such a legacy off-state restore requires
+a later generated off/on reset that establishes the new phase.
+
+Original emitted packet-CPU homebrew enables ordinary VBlank IRQ/EI, waits
+through the startup blank, then changes WY on line 2 of the second frame before
+x=88. Both bus profiles produce the complete shade-3/shade-2 image, agreeing
+with the independent CPU-disabled PPU and coordinate formula. Every CPU/access
+record is checked: 53,834/53,833 retirements at T=280,792/280,788, with 1,071
+generated writes each. The never-enabled controls check 51,562/51,561 records
+at T=255,688/255,684. All four actual runs pass in 166.61 s including setup and
+checking; these costs do not establish throughput. The 79 host/window cases
+pass in 35.41 s, 50 DMA/snapshot cases in 32.98 s, two enhanced disk/observer
+admission cases in 4.42 s and two fresh-process packet boot/paired resumes in
+54.87 s. Full background FIFO and arbitrary mid-pixel re-triggering remain
+outside this qualification.
+
+The final-code LCD/STAT/startup/raster/window/serial regression selection also
+passes 545 cases in 157.17 s. Ruff and diff checks pass.

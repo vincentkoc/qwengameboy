@@ -252,6 +252,12 @@ int qgb_sameboy_ppu_signals(void *context,uint8_t *out){
     out[8]=p->gb.vram_write_blocked;return 0;
 }
 /* Read-only fetch diagnostics; neither CPU execution nor PPU state is supplied. */
+int qgb_sameboy_ppu_window(void *context,uint16_t *out){
+    struct qgb_sameboy *p=context;if(!p->ppu_frames)return -1;
+    out[0]=p->gb.wy_triggered;out[1]=p->gb.wy_check_scheduled;
+    out[2]=p->gb.wy_check_modulo;out[3]=p->gb.current_line;
+    out[4]=p->gb.ly_for_comparison;return 0;
+}
 int qgb_sameboy_ppu_object(void *context,uint16_t *out){
     struct qgb_sameboy *p=context;if(!p->ppu_frames)return -1;
     out[0]=p->gb.during_object_fetch;out[1]=p->gb.mode2_y_bus;

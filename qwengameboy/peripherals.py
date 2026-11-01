@@ -68,6 +68,8 @@ class Peripherals:
     window_line: int = 0
     window_y_triggered: bool = False
     window_bg_shift: int = 0
+    window_check_at: int = 0
+    window_off_phase: int = 0
     dmg_io: bool = False
     lcd_startup: str = "legacy"
     startup_blank: bool = False
@@ -228,12 +230,15 @@ class Peripherals:
                 self.abort_object_fetches()
             self.emit(address, value, "cpu-mirror")
             if was_on and not value & 128:
+                if self.lcd_timing == "dmg":
+                    self.window_off_phase = 0
                 self.lcd_dot, self.ly, self.stat_line = 0, 0, False
                 self.stat_write_until = 0
                 self.stat_write_mask = 0
                 self.window_line = 0
                 self.window_y_triggered = False
                 self.window_bg_shift = 0
+                self.window_check_at = 0
                 self.line_sprites = []
                 self.object_fetches = []
                 self.object_reads, self.object_rows = [], {}
@@ -246,11 +251,10 @@ class Peripherals:
                 self.startup_blank = bool(value & 128) and self.lcd_startup == "dmg"
                 self.lcd_first_line = bool(value & 128) and self.lcd_timing == "dmg"
                 self.ppu_hblank_at = 0
-                if value & 128:
-                    self.window_y_triggered = self.ly == self.mirror[0xFF4A] and (
-                        self.lcd_timing == "legacy" or bool(value & 32)
-                    )
+                if value & 128 and self.lcd_timing == "legacy":
+                    self.window_y_triggered = self.ly == self.mirror[0xFF4A]
                 self.update_stat()
+            self.schedule_window_check()
         elif address == 0xFF46:
             self.mirror[address] = value
             if self.dma_timing in ("dmg", "dmg-cycle"):
@@ -287,6 +291,8 @@ class Peripherals:
             self.mirror[address] = value
             if address == 0xFF45:
                 self.update_stat(io_write=self.stat_timing == "dmg")
+            elif address == 0xFF4A:
+                self.schedule_window_check()
 
         if 0xFF00 <= address < 0xFF80 and self.mirror[address] != value:
             correction = Event(self.cycle, address, self.mirror[address], "io-feedback")
@@ -408,6 +414,39 @@ class Peripherals:
             if self.serial_timing == "divider":
                 self.serial_bits = 0
 
+    def schedule_window_check(self):
+        if self.lcd_timing != "dmg" or not self.mirror[0xFF40] & 128 or self.window_y_triggered:
+            self.window_check_at = 0
+            return
+        # DMG comparison strobes every four T relative to LCD enable. The
+        # short line 0 and delayed public LY edges determine its current phase.
+        phase = self.lcd_dot + (
+            0 if self.lcd_first_line or self.ly >= 144 else 2 if self.ly == 0 else 1
+        )
+        delay = 4 - ((phase + 1) & 3)
+        if self.lcd_first_line and self.lcd_dot == 0:
+            # A strobe one T after enable precedes the startup latch reset.
+            # Otherwise the restarted display clock reaches its strobe at +3.
+            delay = 1 if self.window_off_phase == 2 else 3
+        self.window_check_at = self.cycle + delay
+
+    def check_window_write(self):
+        if self.window_y_triggered:
+            self.window_check_at = 0
+        elif self.window_check_at == self.cycle:
+            self.window_check_at = 0
+            comparison = self.mirror[0xFF44]
+            if (
+                0 < self.ly < 144 and self.lcd_dot == 0
+                or self.ly == 143 and self.lcd_dot >= 453
+                or 144 <= self.ly < 153 and (self.lcd_dot < 2 or self.lcd_dot >= 454)
+            ):
+                comparison = None
+            if self.ly == 153:
+                comparison = 153 if 4 <= self.lcd_dot < 6 else 0 if self.lcd_dot >= 10 else None
+            if self.mirror[0xFF40] & 32 and comparison == self.mirror[0xFF4A]:
+                self.window_y_triggered = True
+
     def tick(self, cycles, *, serial=True):
         divider_serial = self.serial_timing == "divider"
         if not serial and divider_serial:
@@ -479,6 +518,10 @@ class Peripherals:
                 self.update_stat()
             if self.mirror[0xFF40] & 128:
                 self.tick_ppu()
+            elif self.lcd_timing == "dmg":
+                self.window_off_phase = (self.window_off_phase + 1) & 3
+            if self.window_check_at:
+                self.check_window_write()
             if (
                 self.stat_timing == "dmg" and self.stat_write_until
                 and self.cycle >= self.stat_write_until
@@ -684,6 +727,16 @@ class Peripherals:
         self.lcd_dot += 1
         m = self.mirror
         precise = self.lcd_timing == "dmg"
+        if precise and self.lcd_first_line and self.lcd_dot == 2:
+            self.window_y_triggered = False
+        if precise and self.ly == 153 and self.lcd_dot == 454:
+            # The internal frame boundary precedes public LY's mode-2 edge.
+            self.window_y_triggered = bool(m[0xFF40] & 32 and m[0xFF4A] == 0)
+        if (
+            precise and 0 < self.ly < 144 and self.lcd_dot == 1
+            and m[0xFF40] & 32 and self.ly == m[0xFF4A]
+        ):
+            self.window_y_triggered = True
         dot = self.lcd_dot - int(precise and 0 < self.ly < 144)
         if self.ly < 144:
             if 0 < dot <= 80 and dot % 2 == 0 and not self.lcd_first_line:
@@ -818,7 +871,8 @@ class Peripherals:
             self.ppu_hidden = 0
             self.ppu_x = 0
             if self.ly == 144:
-                self.window_y_triggered = False
+                if not precise:
+                    self.window_y_triggered = False
                 self.window_bg_shift = 0
                 if precise:
                     if not self.stat_line and m[0xFF41] & 32:
@@ -830,10 +884,12 @@ class Peripherals:
                 self.frame_cycles.append(self.cycle)
                 self.window_line = 0
                 self.frame_pixels = bytearray(160 * 144)
+                if not precise:
+                    self.window_y_triggered = False
             if (
                 self.ly < 144
                 and self.ly == m[0xFF4A]
-                and (not precise or m[0xFF40] & 32)
+                and (not precise or self.ly == 0 and m[0xFF40] & 32)
             ):
                 # DMG WY comparison requires window enable; a match already
                 # latched while enabled survives a later disable.
@@ -861,7 +917,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 20, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 21, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -884,11 +940,33 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        pending_wy = state.get("window_check_at", 0)
+        off_phase = state.get("window_off_phase", 0)
+        if (
+            snapshot["version"] >= 21 and "window_off_phase" not in state
+            or type(off_phase) is not int or not 0 <= off_phase < 4
+        ):
+            raise ValueError("invalid window off-clock phase")
+        if snapshot["version"] < 21 and off_phase:
+            raise ValueError("legacy snapshot cannot carry window off-clock phase")
+        if (
+            snapshot["version"] >= 21 and "window_check_at" not in state
+            or type(pending_wy) is not int
+            or pending_wy != 0 and not state["cycle"] < pending_wy <= state["cycle"] + 4
+            or pending_wy and (
+                state.get("lcd_timing") != "dmg"
+                or not state["mirror"][0xFF40] & 128
+                or state["window_y_triggered"]
+            )
+        ):
+            raise ValueError("invalid pending WY comparison")
+        if snapshot["version"] < 21 and pending_wy:
+            raise ValueError("legacy snapshot cannot carry pending WY comparison")
         hidden = state.get("ppu_hidden", 0)
         if (
             snapshot["version"] >= 20 and "ppu_hidden" not in state
@@ -1151,6 +1229,8 @@ class Peripherals:
         # Legacy states outside pixel transfer acquire a fresh latch at dot 80.
         self.__dict__.setdefault("line_scx_fine", 0)
         self.__dict__.setdefault("window_bg_shift", 0)
+        self.__dict__.setdefault("window_check_at", 0)
+        self.__dict__.setdefault("window_off_phase", 0)
         self.__dict__.setdefault("lyc_line", self.mirror[0xFF44] == self.mirror[0xFF45])
         self.__dict__.setdefault("serial_timing", "fixed")
         self.__dict__.setdefault("serial_master_clock", False)

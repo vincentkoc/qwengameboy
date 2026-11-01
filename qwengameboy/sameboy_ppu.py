@@ -164,6 +164,14 @@ class SameBoyPPUTrace:
             raise RuntimeError("independent PPU position observation failed")
         return dict(zip(("line", "cycles_for_line", "lcd_x", "fetch_x_u8", "mode", "ly"), values))
 
+    def window_pipeline(self):
+        """Read-only independent WY latches; never an execution input."""
+        self._probe.check_open()
+        values = (c.c_uint16 * 5)()
+        if self._probe.lib.qgb_sameboy_ppu_window(self._probe.context, values):
+            raise RuntimeError("independent PPU window observation failed")
+        return dict(zip(("triggered", "scheduled", "modulo", "line", "ly_comparison"), values))
+
     def object_pipeline(self):
         """Read-only fetch latches for bounded tests, never an execution input."""
         self._probe.check_open()

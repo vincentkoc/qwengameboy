@@ -3770,3 +3770,27 @@ post-evolution export. PNG SHA-256:
 This is uninterrupted post-firmware-entry CPU lineage with a disclosed renderer
 revision, not hardware-firmware execution, title arrival or complete timing
 equivalence. Original longer boot, battle and paired controllers keep running.
+
+## Delayed window comparisons and new emitted frames
+
+The opt-in DMG host profile now schedules WY/LCDC comparisons at the four-T
+display strobe, preserves the enabled match through VBlank, and resets it at
+the internal frame boundary. Snapshot schema 21 retains the pending deadline
+and LCD-off phase; legacy timing remains unchanged. The pinned PPU observer is
+read-only and never supplies model inputs. Older snapshots do not reconstruct
+missing historic off-clock phase; later generated off/on reset is required for
+that startup-phase qualification. Full FIFO behavior is still outside scope.
+
+Seventy-nine window cases pass in 35.41 s, including 48 complete-image cases
+and clock-by-clock writes around the strobe. Fifty DMA/snapshot cases pass in
+32.98 s. Two enhanced pending-disk/observer admission cases pass in 4.42 s;
+two fresh-process packet boot/paired resumes pass in 54.87 s.
+The final-code LCD/STAT/startup/raster/window/serial selection passes another
+545 cases in 157.17 s. Ruff and diff checks pass.
+
+Four actual emitted packet-CPU homebrew runs pass in 166.61 s. Two write WY
+before x=88 on line 2 of a new visible frame, using an ordinary VBlank IRQ;
+their 53,834/53,833 retirements and all 23,040 C/formula pixels agree under
+both bus profiles. The two never-enabled controls check 51,562/51,561 records.
+No host opcode execution, CPU coefficient change or commercial artifact is
+introduced. [Clock, snapshot and startup limits](docs/FRAME_PROOF.md).
