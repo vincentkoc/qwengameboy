@@ -147,7 +147,7 @@ def test_damaged_compression_counts_sources_and_flags_reject(paired):
     for column, number in (
         (3, -1),
         (3, len(sources)),
-        *([(4, -1), (4, 1 << 62), (5, 4)] if paired else []),
+        *([(4, -1), (4, 0), (4, 1 << 62), (5, 4)] if paired else []),
     ):
         words = np.frombuffer(raw, dtype="<i8").copy()
         words[column] = number
@@ -206,3 +206,18 @@ def test_speculative_peripheral_tick_rolls_back_exactly_across_a_chunk():
     plain.restore(before)
     assert packed.tick(20000) == plain.tick(20000)
     assert packed.snapshot() == plain.snapshot()
+
+
+def test_admission_validates_chunks_without_constructing_discarded_event_rows(monkeypatch):
+    original = PackedEvents(rows(ROWS * 2))
+    encoded = original.encoded()
+    with monkeypatch.context() as guard:
+        guard.setattr(
+            PackedEvents,
+            "_decode",
+            lambda *args: pytest.fail("admission must not decode Event objects"),
+        )
+        restored = PackedEvents.from_encoded(*encoded)
+        assert restored.encoded() == encoded
+        assert restored.token_count == original.token_count
+    assert restored == list(original)

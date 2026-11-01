@@ -2917,3 +2917,34 @@ copy helper, discarding replaced CPU snapshots before copying other fields.
 Its24 pending-phase/controller/cable/fresh-reload cases pass in136.69 s,
 including explicit no-execution and source-retention guards. This adopts the
 measured copy path without claiming a newly measured whole-migration speedup.
+
+### Bounded chunk admission
+
+Packed event loading now validates numeric headers and aggregate token counts
+without constructing Event objects that admission immediately discards. Sources,
+flags, nonnegative counts, per-row upper bounds, exact token totals, compressed
+stream boundaries and decoded-size bounds remain enforced before admission.
+The bounded per-row count check makes the int64 sum safe from overflow. Actual
+reads still reconstruct the same typed event/token values lazily.
+
+An ABBA comparison loads the identical83,663,752-byte two-history file,
+SHA-256 `8d0a185c920c86b3401ed98bd6f474ef49f6f589c07e8653f43727b685b614be`.
+The original loader is pinned at`74f79d8`. Encoded bytes and tail containers
+agree in each run. A separate complete reconstruction comparison checks all
+24,296,097 input and626,215 host rows through both decoders outside timing.
+Input and candidate source hashes remain unchanged.
+
+| Loader order | Wall s | Process CPU s |
+|---|---:|---:|
+| pinned original | 29.286280 | 28.747299 |
+| bounded admission | 0.686613 | 0.679193 |
+| bounded admission | 0.697915 | 0.695570 |
+| pinned original | 28.345445 | 28.018627 |
+
+Imports, pinned-source preparation, GC and all equality checks are outside load
+timing. This is contended local storage loading, without inference speedup,
+FPS or resident-memory reduction claims. Private report SHA-256:
+`7f1640a2e2bc792d5738f8cf4c4f53697e47cb375c21375ca08c076ecfbc42fe`.
+The report retains base`84f3e7a` and the exact uncommitted candidate bytes.
+All45 focused corruption/storage/snapshot/pending-peer continuation cases pass
+in24.58 s; Ruff format/lint and whitespace checks pass.

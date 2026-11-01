@@ -4607,3 +4607,24 @@ checked records/T=15,738,704/controller11 of58. Its immutable latest source is
 retained for the next migration; action deadline16,014,060 and all completed
 bindings remain unchanged. This later prefix supersedes the earlier qualification
 source for onward execution; there is no new cable byte or completed trade claim.
+
+Packed event admission now checks compressed numeric chunks without constructing
+millions of Event objects solely to discard them. Every source/count/flag/size/
+stream check remains enforced, including overflow-safe exact token totals.
+The identical83,663,752-byte full-history file loads in29.286280/28.345445 wall
+seconds with pinned`74f79d8`, versus0.686613/0.697915 s with bounded admission.
+All compressed bytes and tail containers agree per run; a separate full
+24,922,312-row reconstruction agrees through both old and new decoders outside
+timing. Source and candidate hashes stay unchanged. These are contended storage
+measurements, without inference speedup or FPS claims. All45 focused corruption/
+storage/snapshot/pending-peer continuation cases pass in24.58 s.
+[Raw costs, bounds and provenance](docs/PERFORMANCE.md#bounded-chunk-admission).
+
+The immutable latest cable state now passes zero-execution one-tap migration,
+with every existing target coefficient verified. All16 conversion source hashes
+match`84f3e7a`; pending deadline16,014,060, index11/all58 actions and the exact
+[2,536,368,2,510,609]/T=15,738,704 prefix survive. Both peers are already at a
+common instruction boundary. Next: actual packet differential continuation and
+fresh-loader checks from this later source, then onward compiled cable execution.
+The independent battle and uninterrupted boot continue at frame750/T=52,670,632
+and frame1170/T=84,214,184 respectively; their final gates remain pending.

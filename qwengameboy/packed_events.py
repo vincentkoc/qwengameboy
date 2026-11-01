@@ -97,7 +97,7 @@ class PackedEvents(Sequence):
         for value in self.copy() if values is self else values:
             self.append(value)
 
-    def _decode(self, payload):
+    def _unpack(self, payload):
         if type(payload) is not bytes or len(payload) < 9:
             raise ValueError("invalid event history chunk")
         count = struct.unpack("<Q", payload[:8])[0]
@@ -117,9 +117,20 @@ class PackedEvents(Sequence):
         if np.any(headers[:, 3] < 0) or np.any(headers[:, 3] >= len(self.sources)):
             raise ValueError("invalid event history source index")
         if self.paired and (
-            np.any(headers[:, 4] < 0) or np.any(headers[:, 5] < 0) or np.any(headers[:, 5] > 3)
+            np.any(headers[:, 4] < 0)
+            or np.any(headers[:, 4] > count)
+            or np.any(headers[:, 5] < 0)
+            or np.any(headers[:, 5] > 3)
         ):
             raise ValueError("invalid event history payload counts or flags")
+        # Each count is bounded above, so ROWS * MAX_TOKENS cannot overflow int64.
+        if self.paired and int(headers[:, 4].sum()) != count:
+            raise ValueError("event history token count differs from payload")
+        return headers, flat
+
+    def _decode(self, payload):
+        headers, flat = self._unpack(payload)
+        count = len(flat)
         rows, offset = [], 0
         for values in headers.tolist():
             cycle, address, number, source = values[:4]
@@ -222,7 +233,7 @@ class PackedEvents(Sequence):
         result.sources = sources.copy()
         result._source_ids = {source: i for i, source in enumerate(sources)}
         for payload in chunks:
-            result._decode(payload)
+            result._unpack(payload)
         result._chunks = chunks.copy()
         result._tokens = sum(struct.unpack("<Q", p[:8])[0] for p in chunks)
         for row in tail:
