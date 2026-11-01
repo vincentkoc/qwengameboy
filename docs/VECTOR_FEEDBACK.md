@@ -211,8 +211,8 @@ Thirty-two control, IRQ, HALT/STOP, schedule and exact ACK-embedding cases pass 
 in 17.88 s. Twenty-six paired clock/cable cases pass in 65.57 s, including literal
 and atomic replay. Nine merged-model fixture cases pass in 27.85 s, preserving
 language state and CPU state across their respective phases. Those language
-fixtures are untrained. Full-memory latency is now measured below; the protocol
-has no actual pretrained full-frame or commercial execution result yet. Default checkpoints
+fixtures are untrained. Full-memory latency is measured below; the separate actual
+pretrained full-frame gate now passes, also recorded below. Default checkpoints
 and the ongoing cartridge jobs retain their existing protocols.
 
 An independent EI-delay case caught an early prototype that consumed a NOP-like
@@ -226,7 +226,7 @@ loading and independent checking. Merged proof reports identify `cpu_phase_feedb
 `phase_feedback_boundary`. The offline exporter requires the exact ACK boundary
 for packet reports and displays the protocol explicitly; all 43 exporter cases
 pass in 2.27 s. Existing reports without phase metadata retain their serialized
-phase interpretation. An actual pretrained phase-frame report is still pending.
+phase interpretation. The actual pretrained phase-frame report now passes.
 
 Twenty alternating full-memory field/packet runs now check 39,532 retirements
 and access schedules outside timing. Four 8,837-record frames also match all
@@ -301,3 +301,11 @@ Each peer has isolated numeric state, generated buffers and tape. The host
 cable still supplies only transport. HALT IO coalescing remains rejected for
 vector peers. This does not migrate active commercial jobs or establish trade
 or a speedup; see [PHASED_LINK.md](PHASED_LINK.md).
+
+The separate actual-pretrained packet gate now passes at source `2e81be2`.
+Both field and packet circuits use the same owned replay and closed guest:
+17,632 independently checked retirements/phases, 23,040 C/formula pixels,
+28 bit-identical stock logit calls, and exact disk/fresh-loader continuation per
+run. One isolated matched pair measures 96.424282 to 88.897506 s mean frame
+process CPU (7.81% lower); standalone and merged ratios are not compounded.
+See [MERGED_MODEL.md](MERGED_MODEL.md) and [PERFORMANCE.md](PERFORMANCE.md).

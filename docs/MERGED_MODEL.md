@@ -544,3 +544,40 @@ replay, and includes `--closed-loop --numeric-replay` in its reproduction
 command. Its actual four-step Node navigation, final physical/replayed count
 and allowlist checks pass. GUI visual QA remains unqualified. The page performs
 no inference and makes no new cartridge, autonomous strategy or trade claim.
+
+## Actual pretrained emitted timing/ACK packets
+
+At source `2e81be2`, the same pinned official bf16 learned bank and original
+closed guest now pass with `cpu_phase_feedback: true`. Timing and IRQ ACK are
+emitted as a packet; the host consumes the schedule and feeds the generated
+exact ACK embedding. CPU register packets, language context and host peripherals
+remain distinct. The unchanged stock Qwen model is used only for checking after
+timing, never to compute CPU results.
+
+Both field and packet runs complete the same two guided RIGHT/1 actions:
+17,632 independently replayed retirements/access schedules, 23,040 final pixels
+matching pinned C/formula, 28 bit-identical stock logit vectors, and exact
+safe-disk/fresh-loader continuation each. A dedicated CPU-only matched pair
+measures mean frame process CPU 96.424282 to 88.897506 s, 7.81% lower.
+See [PERFORMANCE.md](PERFORMANCE.md) for separate setup, language, frame, forward
+and memory costs. One pair does not establish variance or game FPS.
+
+The collected actual packet report has SHA-256
+`36e6a37b9dd07c76d9be36a3e5bfd28e27f48cbf551e74989f3d9371430876ff`.
+Its 1,951,599,576-byte combined file has SHA-256
+`4d56ce95a0fe5a80d6aac9215f9ba570febc7667a28a2919f600cf187f44ceb2`.
+After bulk transfer timed out, that file was reconstructed locally from the
+previously retained identical frozen learned bank and regenerated CPU tensors:
+its bytes match the actual measured remote file. Both exact generic CPU
+checkpoints, the actual reports and actual PNGs are retained privately.
+Remote continuation snapshots were not collected; their successful exact
+continuation check is retained in the report. No new local inference is implied
+by reconstructing a byte-identical model.
+
+The source-bound 9,717-byte offline packet demo has SHA-256
+`9c23ebeb1d9aa5098e04b804788775d9393d78622748de7e7fbb029b770e71e8`.
+Actual Node navigation checks all four stages, the final physical/replayed
+counts, protocol disclosure and a private-data allowlist. GUI visual QA remains
+unqualified. The demo replays recorded evidence without inference or downloads.
+It adds no commercial title, post-evolution, autonomous strategy or trade proof.
+The one-hour task lease is released; no commercial assets left the local host.

@@ -2167,3 +2167,79 @@ uv run python -m qwengameboy.phase_feedback_benchmark --repeat 2 \
   --private-report /path/to/private/phase-feedback.json \
   --private-checkpoints /path/to/private/new-cpu-checkpoints
 ```
+
+## Isolated actual-pretrained merged phase comparison
+
+Source `2e81be2` uses the same full-DMG/1 MiB MBC3 original closed guest,
+frozen official bf16 Qwen3.5-0.8B, four Torch threads and owned literal numeric
+replay in both variants. The only circuit difference is field-serialized versus
+emitted-packet timing/ACK feedback. Both variants execute sequentially on the
+same dedicated c7a.2xlarge box described above, with no concurrent task compute.
+
+| Frame | Field wall / process CPU (s) | Packet wall / process CPU (s) |
+|---|---:|---:|
+| 1, 8,843 instructions | 96.835584 / 96.844573 | 89.207521 / 89.219246 |
+| 2, 8,778 instructions | 95.992263 / 96.003991 | 88.565349 / 88.575766 |
+| Mean | 96.413923 / 96.424282 | 88.886435 / 88.897506 |
+
+Mean frame process CPU falls **7.80589%** in this one sequential matched pair.
+This is neither a variance estimate nor a cartridge game-FPS result. No ratio
+is compounded with the standalone measurements. Logical calls per frame fall
+113,669/112,743 to 78,297/77,631, exactly four per retirement. Physical forwards
+fall 63,493/62,319 to 43,961/43,123; literal reuses change from 50,176/50,424 to
+34,336/34,508. Every logical call still enters its owning combined model.
+
+All independent checking occurs after frame timing: 17,632 retirements/access
+schedules per run; all 23,040 final pixels equal pinned C/formula; all 28 retained
+language logit vectors equal unchanged stock pretrained Qwen bit for bit.
+Safe disk rewind and a fresh combined loader preserve both banks exactly.
+CPU trace is `0c5c0ac2cbd161756420204062a752705d6eb2ae80f1236473cd41fb1e7b508f`;
+raw pixels are `ac6074d11ff11b47f8e6692f6a4fea483dc20d099ed979e5dc65eb29567127c9`.
+The host supplies the disclosed legacy peripherals and guided RIGHT/1 bridge.
+
+| Setup, wall seconds | Field | Packet |
+|---|---:|---:|
+| Total through prepared boundary | 30.477230 | 30.867901 |
+| Cached CPU checkpoint load | 1.506940 | 1.509130 |
+| Native compile/load | 0.961313 | 0.957237 |
+| Official language-file verification | 1.078455 | 1.075230 |
+| Language source load | 3.448674 | 3.475697 |
+| Combined save/hash | 14.833546 | 15.330946 |
+| Combined load/hash | 5.693553 | 5.670953 |
+| Machine/ROM initialization | 1.994265 | 1.959079 |
+| Tokenizer | 0.427723 | 0.399405 |
+| Guest preparation | 0.044948 | 0.042136 |
+
+Setup excludes Python imports and cached CPU compilation. Total setup process
+CPU is 17.270586/17.211240 s; parent counters exclude the C compiler child.
+Replay attachment is separately measured at 0.000033621/0.000035891 s wall.
+After timing, snapshot save costs 0.830890/0.835279 s and fresh combined load
+5.787138/5.776712 s. Final high-water RSS, including fresh-loader/stock checks,
+is 10,896,625,664/10,858,672,128 bytes; this is not a memory-savings comparison.
+
+| Language stage, wall seconds | Field decision 1 / 2 | Packet decision 1 / 2 |
+|---|---:|---:|
+| Whole decision | 2.076927 / 1.901164 | 2.191480 / 1.907303 |
+| Prefill | 1.215581 / 1.043343 | 1.339551 / 1.045561 |
+| First token | 1.216575 / 1.044303 | 1.340543 / 1.046514 |
+| Decode | 0.821243 / 0.856751 | 0.819788 / 0.860702 |
+| Bridge | 0.008416679 / 0.000093641 | 0.006747180 / 0.000099870 |
+
+Decision process CPU is 8.194492/7.603934 s field and 8.682928/7.628056 s
+packet. Both consume the same 582/485 input tokens and generate 13 tokens per
+decision. Language costs are separate from CPU frame execution; no learned
+generation acceleration is claimed.
+
+The strict `qwengameboy.phase_compare` admission binds actual report/PNG bytes,
+source hashes, guest, decisions, observations, hardware, counts and checks.
+Ten admission/mismatch tests pass. Private comparison report SHA-256:
+`b43a09cabf8994fbd8b5cde8920369c1de45cbc52cda1c5047cc5f063dbd85ff`.
+Field proof: `aa892e1430b455cf96c2df2316f222a00161571b98a7ed3be89ef3814e735573`;
+packet proof: `36e6a37b9dd07c76d9be36a3e5bfd28e27f48cbf551e74989f3d9371430876ff`.
+
+```sh
+python -m qwengameboy.phase_compare --field PRIVATE_FIELD/proof.json \
+  --packet PRIVATE_PACKET/proof.json --field-image PRIVATE_FIELD/compiled-homebrew.png \
+  --packet-image PRIVATE_PACKET/compiled-homebrew.png \
+  --contention 'describe observed host sharing' --report PRIVATE_COMPARISON.json
+```

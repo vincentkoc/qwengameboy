@@ -17,7 +17,10 @@ pixel checks and fresh-loader continuation pass, including owned vector replay.
 Distinct matched standalone full-memory frame measurements reduce mean process
 CPU by 22.93% for literal replay across two contended pairs and by 14.46% for
 emitted phase packets across two isolated pairs. These are separate comparisons;
-their ratios are not compounded into a merged or game-FPS claim.
+their ratios are not compounded. A subsequent isolated actual-pretrained merged
+pair uses 7.81% less mean frame process CPU with phase packets and the same owned
+literal replay in both variants. This is two guided homebrew frames per variant,
+not commercial game FPS; all CPU, pixel and stock-language checks pass.
 
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
@@ -42,7 +45,7 @@ not a hardware-completeness or commercial-compatibility claim.
   frames. Mean frame CPU falls 99.941018 to 85.490287 s (14.46%); forwards fall
   113,583 to 78,235. The same five programs run before/after, with setup separate
   and all independent checks outside timing. Actual pretrained full-frame
-  execution of this new opt-in protocol remains the next gate. Four added phase
+  qualification now passes as recorded below. Four added phase
   runner/preparation cases pass within a
   seven-case selection in 158.43 s, including real boot/paired process resumes.
   Proof reports and the offline exporter now disclose phase packets and their
@@ -3609,3 +3612,38 @@ and these tests add no speed or completed trade claim.
 
 Six paired-vector timer/serial/atomic cases also pass in 32.44 s after the
 shared tape selector is wired into the scheduler. Ruff and diff checks pass.
+
+## Actual pretrained phase packets: matched isolated pair
+
+Source `2e81be2` runs both field and packet checkpoints in the same merged
+pretrained Qwen runtime, with owned literal numeric replay enabled in both.
+Each run completes two learned RIGHT/1 actions on the identical original closed
+homebrew. Each independently checks 17,632 CPU retirements/access schedules,
+23,040 final pixels against pinned C/formula, and 28 stock Qwen logit vectors
+bit for bit. Safe disk rewind and fresh combined-loader continuation pass.
+
+Mean frame process CPU is 96.424282 s field versus 88.897506 s packet,
+a measured 7.81% reduction. Mean wall is 96.413923 versus 88.886435 s.
+This is one sequential matched pair on a dedicated eight-CPU, four-Torch-thread,
+CPU-only box, without concurrent task compute. It establishes no variance,
+commercial game FPS, autonomous strategy or trade result. Setup and language
+generation are separate; [PERFORMANCE.md](docs/PERFORMANCE.md) records them.
+
+The strict report/image comparison command passes on actual retained artifacts;
+ten admission/mismatch tests pass in 2.04 s. The source-bound offline HTML passes
+actual four-step Node navigation, final forward-count and private-data checks.
+GUI visual QA remains unqualified. The exact combined packet file is retained
+locally: 1,951,599,576 bytes, SHA-256
+`4d56ce95a0fe5a80d6aac9215f9ba570febc7667a28a2919f600cf187f44ceb2`.
+It was reconstructed locally from the already retained identical learned bank
+and regenerated exact CPU weights; its bytes match the actual remote proof.
+The proof reports and actual PNGs were collected before the lease was released.
+Bulk transfer failed, so the remote continuation snapshots were not retained;
+the successful remote continuation check is evidence, not a retained local state.
+
+The one-hour task lease is released. Its broker-estimated cost is USD 2.96 for
+3,555 seconds, not a final invoice. No commercial assets were sent there. The
+original local battle and paired controllers continue their saved action plans;
+uninterrupted cartridge boot also continues. No old commercial state is migrated
+to the packet protocol. Meaningful post-evolution pixels and the remaining
+continuous battle/boot/trade gates still require their own checked execution.
