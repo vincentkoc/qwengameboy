@@ -59,6 +59,7 @@ class Peripherals:
     line_scx_fine: int = 0
     line_sprites: list = field(default_factory=list)
     sprite_done: set = field(default_factory=set)
+    object_fetches: list = field(default_factory=list)
     considered_tiles: set = field(default_factory=set)
     window_started: bool = False
     window_line: int = 0
@@ -229,6 +230,7 @@ class Peripherals:
                 self.window_y_triggered = False
                 self.window_bg_shift = 0
                 self.line_sprites = []
+                self.object_fetches = []
                 self.ppu_x = 0
                 self.line_scx_fine = 0
                 self.frame_pixels = bytearray(160 * 144)
@@ -416,6 +418,16 @@ class Peripherals:
             self.emit(0xFF04, self.divider >> 8, "timer")
             if old and not self.timer_signal():
                 self.increment_timer()
+            # Attribute fetch observes the old DMA word on a coincident copy
+            # edge; external OAM observation sees the copy after this T.
+            if self.object_fetches:
+                pending = []
+                for cycle, index in self.object_fetches:
+                    if cycle == self.cycle:
+                        self.latch_object(index)
+                    else:
+                        pending.append((cycle, index))
+                self.object_fetches = pending
             if self.dma_tail:
                 self.dma_tail -= 1
             if self.dma_index < 160:
@@ -494,6 +506,18 @@ class Peripherals:
         if self.dma_timing == "dmg-cycle":
             return bool(self.dma_pending_source is not None or self.dma_index < 160 or self.dma_tail)
         return self.dma_index < 160
+
+    def latch_object(self, index):
+        # DMG OAM selection retains Y/X. Tile/flags are read later, during
+        # fetch, from the current DMA word when the data pipeline is active.
+        base = index * 4 + 2
+        if 0 < self.dma_index < 160:
+            base = self.dma_index & ~1
+        tile, flags = self.mirror[0xFE00 + base:0xFE02 + base]
+        self.line_sprites = [
+            (i, (obj[0], obj[1], tile, flags)) if i == index else (i, obj)
+            for i, obj in self.line_sprites
+        ]
 
     @staticmethod
     def dma_address(source, index):
@@ -640,6 +664,8 @@ class Peripherals:
                                 else 6
                                 + (max(0, 5 - (xx & 7)) if tile not in self.considered_tiles else 0)
                             )
+                            if self.dma_timing == "dmg-cycle":
+                                self.object_fetches.append((self.cycle + stall - 5, i))
                             self.considered_tiles.add(tile)
                     if stall:
                         self.ppu_stall = stall - 1
@@ -701,6 +727,7 @@ class Peripherals:
             self.lcd_first_line = False
             self.emit(0xFF44, self.ly, "ppu")
             self.line_sprites = []
+            self.object_fetches = []
             self.ppu_x = 0
             if self.ly == 144:
                 self.window_y_triggered = False
@@ -740,7 +767,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 17, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 18, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -763,11 +790,33 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        fetches = state.get("object_fetches", [])
+        if (
+            type(fetches) is not list
+            or snapshot["version"] >= 18 and "object_fetches" not in state
+            or any(
+                type(item) is not tuple or len(item) != 2
+                or type(item[0]) is not int or not state["cycle"] < item[0] <= state["cycle"] + 120
+                or type(item[1]) is not int or not 0 <= item[1] < 40
+                or item[1] not in state["sprite_done"]
+                or item[1] not in {i for i, _ in state["line_sprites"]}
+                for item in fetches
+            )
+            or len({item[1] for item in fetches}) != len(fetches)
+            or fetches and (
+                snapshot["version"] < 18 or state.get("dma_timing") != "dmg-cycle"
+                or not state["mirror"][0xFF40] & 128 or not state["ppu_stall"]
+                or state["ly"] >= 144 or state["ppu_x"] >= 160
+            )
+            or snapshot["version"] < 18 and state.get("dma_timing") == "dmg-cycle"
+            and state["sprite_done"] and state["ly"] < 144 and state["mirror"][0xFF40] & 128
+        ):
+            raise ValueError("invalid or legacy active object fetch timing")
         if state.get("dma_timing") == "dmg-cycle" and (
             snapshot["version"] < 17 or state.get("lcd_timing") != "dmg"
             or state.get("split_bus") is not True
@@ -957,6 +1006,7 @@ class Peripherals:
         self.__dict__.setdefault("split_bus", False)
         self.__dict__.setdefault("stat_timing", "legacy")
         self.__dict__.setdefault("stat_write_mask", 0)
+        self.__dict__.setdefault("object_fetches", [])
 
 
 @dataclass

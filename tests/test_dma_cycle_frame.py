@@ -4,11 +4,13 @@ import hashlib
 import json
 import time
 
+import pytest
 from test_sameboy_reference import sources  # noqa: F401
 
 from qwengameboy import core
 from qwengameboy.bootproof import new_reference, post_firmware, validate
 from qwengameboy.bootstate import restore_validated, save_validated
+from qwengameboy.core_validate import compare
 from qwengameboy.forward_tape import ForwardTape
 from qwengameboy.idle_cache import same_state
 from qwengameboy.machine import Machine
@@ -17,18 +19,24 @@ from qwengameboy.sameboy_reference import SameBoyReference
 from qwengameboy.sparse_weights import emit
 
 
-def cartridge():
+def cartridge(late=False):
     data = bytearray(32768)
     data[0x100:0x103] = b"\xc3\x50\x01"
     data[0x134:0x13F] = b"QGBDMACYCLE"
     body = bytearray(b"\xf3\xaf\xe0\x40\xe0\x0f\xe0\xff\xe0\x41")
     objects = bytes([16, 8, 1, 0, 16, 16, 1, 0]) + bytes(152)
     # Every tile, source byte and HRAM instruction comes from ordinary stores.
-    routine = b"\x3e\xc0\xe0\x46\x06\x28\x05\x20\xfd\x00\xc3\x00\x20"
-    for address, values in (
+    wait = b"\x16\x11\x06\x00\x05\x20\xfd\x15\x20\xf8\x06\x2b\x05\x20\xfd"
+    # A genuine nested CPU loop places late DMA on line 1 of the first
+    # visible frame, after both old objects were selected. No host jump/skip.
+    routine = (wait if late else b"") + b"\x3e\xc0\xe0\x46\x06\x28\x05\x20\xfd\x00\xc3\x00\x20"
+    stores = [
         (0x8000, bytes([0xAA, 0x55] * 8 + [255, 255] * 8)),
         (0xC000, objects), (0xFF80, routine),
-    ):
+    ]
+    if late:
+        stores.insert(2, (0xFE00, bytes([16, 16, 1, 0, 16, 24, 1, 0]) + bytes(152)))
+    for address, values in stores:
         body += bytes([0x21, address & 255, address >> 8])
         for value in values:
             body += bytes([0x3E, value, 0x22])
@@ -44,10 +52,18 @@ def cartridge():
     return bytes(data), objects
 
 
-def test_actual_full_memory_active_lcd_dma_frames_and_pending_disk_continuation(sources, tmp_path):  # noqa: F811
-    data, objects = cartridge()
+@pytest.mark.parametrize("late", [False, True], ids=("startup", "visible-overlap"))
+def test_actual_full_memory_active_lcd_dma_frames_and_pending_disk_continuation(sources, tmp_path, late):  # noqa: F811
+    run_actual_full_memory(sources, tmp_path, late)
+
+
+def run_actual_full_memory(oracle_sources, tmp_path, late, *, pending_source=None):
+    data, objects = cartridge(late)
     expected = bytes(
-        3 if x < 16 and y < 8 else 1 if x % 2 == 0 else 2
+        3 if (
+            (y == 0 and 8 <= x < 24 or 3 <= y < 8 and x < 16)
+            if late else x < 16 and y < 8
+        ) else 1 if x % 2 == 0 else 2
         for y in range(144) for x in range(160)
     )
     start = time.perf_counter()
@@ -69,18 +85,30 @@ def test_actual_full_memory_active_lcd_dma_frames_and_pending_disk_continuation(
     machine.enable_halt_io()
     reference = new_reference(machine, data)
     construct_seconds = time.perf_counter() - start
+    restore_seconds = None
+    if pending_source is not None:
+        start = time.perf_counter()
+        reference = restore_validated(machine, data, pending_source)
+        restore_seconds = time.perf_counter() - start
     # Save the actual checked initial warmup, before the first data byte.
     start = time.perf_counter()
-    for _ in range(1000):
-        validate(machine, data, 1, reference=reference)
-        if machine.host.dma_pending_source is not None:
-            break
-    else:
-        raise AssertionError("original DMA guest did not reach its write")
-    prefix_seconds = time.perf_counter() - start
+    if pending_source is None:
+        for _ in range(11000):
+            offset, cycle = len(machine.input_trace), machine.host.cycle
+            fields, _ = machine.instruction()
+            reference.bus.begin(machine.input_trace[offset:], cycle)
+            compare(list(machine.commits[-1]), reference)
+            reference.bus.finish(fields[core.CYCLES])
+            if machine.host.dma_pending_source is not None:
+                break
+        else:
+            raise AssertionError("original DMA guest did not reach its write")
+    prefix_seconds = time.perf_counter() - start if pending_source is None else None
+    assert machine.host.dma_pending_source == 0xC000
     assert machine.host.mirror[0xFF40] & 128 and machine.host.dma_index == 160
-    pending_path = tmp_path / "pending.safetensors"
-    save_validated(machine, reference, data, pending_path)
+    pending_path = pending_source or tmp_path / "pending.safetensors"
+    if pending_source is None:
+        save_validated(machine, reference, data, pending_path)
     saved_count = len(machine.commits)
 
     def finish(machine, reference):
@@ -96,15 +124,23 @@ def test_actual_full_memory_active_lcd_dma_frames_and_pending_disk_continuation(
     execution_seconds = time.perf_counter() - start
     assert result["stop_reason"] == "completed_frame_target"
     assert machine.host.mirror[0xFE00:0xFEA0] == objects
-    assert machine.host.mirror[0xC100:0xC103] == bytes([16, 16, 42])
+    markers = bytes([255 if late else 16, 16, 42])
+    assert machine.host.mirror[0xC100:0xC103] == markers
     assert machine.host.last_frame == expected
-    independent = SameBoyReference(data, sources)
+    independent = SameBoyReference(data, oracle_sources)
     independent.begin_write_trace(capacity=512)
     try:
-        for _ in range(6):
+        # Late DMA changes a transient visible frame. Compare the declared
+        # second normal callback, rather than a later settled image.
+        for _ in range(8):
             assert independent.frame()["frame_callback_complete"]
+            if independent.frame_events()["counts"]["normal"] == 2:
+                break
+        else:
+            raise AssertionError("second independent normal frame not reached")
+        independent_events = independent.frame_events()
         assert independent.pixels() == expected
-        assert independent.memory()[0xC100:0xC103] == bytes([16, 16, 42])
+        assert independent.memory()[0xC100:0xC103] == markers
         assert independent.dma_state()["oam"] == objects
         observed_dma = [(e["clock_8mhz"] // 2, e["value"])
                         for e in independent.write_trace() if e["address"] == 0xFF46]
@@ -114,7 +150,7 @@ def test_actual_full_memory_active_lcd_dma_frames_and_pending_disk_continuation(
                    in generated_writes(machine.phase_tokens, machine.host.cycle)
                    if address == 0xFF46]
     assert emitted_dma == observed_dma
-    checker = SameBoyPPUTrace(data, sources, capacity=8, stat_writes="dmg")
+    checker = SameBoyPPUTrace(data, oracle_sources, capacity=8, stat_writes="dmg")
     try:
         proof = checker.replay(machine.phase_tokens, machine.host.cycle)
         frames = [f for f in checker.frames() if f["type"] == 0 and f["lcd_enabled"]]
@@ -134,12 +170,18 @@ def test_actual_full_memory_active_lcd_dma_frames_and_pending_disk_continuation(
     assert list(machine.input_trace) == list(peer.input_trace)
     for key in ("trace_sha256", "phase_trace_sha256", "t_cycles"):
         assert result[key] == replay[key]
-    print(json.dumps({
+    report = {
+        "late": late,
         "compile_seconds": compile_seconds, "emit_seconds": emit_seconds,
         "construct_seconds": construct_seconds, "prefix_execution_seconds": prefix_seconds,
+        "pending_restore_seconds": restore_seconds,
         "following_execution_seconds": execution_seconds, "saved_at_record": saved_count,
         "instructions": result["instructions"], "t_cycles": result["t_cycles"],
         "dma_write_t": emitted_dma, "ppu": proof,
+        "full_c_callback": independent_events,
         "frame_hashes": machine.host.frame_hashes,
-        "scope": "full memory, active first-frame DMA, stable visible frame; no active sprite-fetch collision claim",
-    }))
+        "scope": "full memory and generated DMA; visible WRAM-DMA fetch collision" if late
+        else "full memory, active first-frame DMA and stable visible frame",
+    }
+    print(json.dumps(report), flush=True)
+    return report

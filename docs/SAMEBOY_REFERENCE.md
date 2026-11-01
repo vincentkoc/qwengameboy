@@ -470,3 +470,22 @@ pending-pipeline disk continuation preserves complete numeric state and historie
 This is still a disclosed host DMA/PPU. A visible diagnostic identifies eight
 stale object pixels for DMA beginning after selection and before fetch; sprite
 fetch collisions and OAM corruption remain outside this profile's qualification.
+
+The subsequent `dmg-cycle` renderer separates selected Y/X from tile/flag fetch.
+It reads the current DMA OAM word at the delayed attribute clock, before a
+coincident byte copy. Pending fetch deadlines live in schema 18; older active
+fetches cannot be resumed with guessed latches. Read-only independent fetch
+metadata verifies five exact clocks and cannot enter compiled execution.
+Eighty visible overlap frames (including multiple objects and edge writes)
+match every independent pixel. This qualifies the tested WRAM-source attribute
+collisions; general scan-bus latching, VRAM-source conflicts and OAM corruption
+remain separate.
+
+An original full-memory CPU guest additionally delays DMA through real nested
+instructions until the first visible frame. Its checked pending checkpoint is
+continued exactly; both generated-write PPU images, the transient second normal
+C callback, the coordinate formula and markers `FF,16,42` match. The first
+marker is a genuine blocked mode-3 OAM read, not a raw-memory observation. A
+second disk continuation preserves every numeric bit and complete histories.
+The complete run has 26,961 checked records / 146,724 T; the actual prefix is
+reused after correcting the marker assertion, not replaced with C preparation.

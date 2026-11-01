@@ -142,6 +142,7 @@ def library(root):
             lib.qgb_sameboy_ppu_stat_write.argtypes = [c.c_void_p, c.c_uint8]
             lib.qgb_sameboy_ppu_position.argtypes = [c.c_void_p, c.POINTER(c.c_uint16)]
             lib.qgb_sameboy_ppu_signals.argtypes = [c.c_void_p, c.POINTER(c.c_uint8)]
+            lib.qgb_sameboy_ppu_object.argtypes = [c.c_void_p, c.POINTER(c.c_uint16)]
             lib.qgb_sameboy_ppu_frame.argtypes = [
                 c.c_void_p,
                 c.c_uint,

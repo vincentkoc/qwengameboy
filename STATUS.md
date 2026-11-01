@@ -2650,3 +2650,43 @@ dots 0 / 300 matches; dots 20 / 76 differ on eight pixels in row 1. This new
 profile qualifies data/STAT timing and the stable actual frame, not complete
 sprite-fetch collision or OAM-corruption behavior. Active commercial runs keep
 their already selected profiles.
+
+## Delayed object attributes during WRAM DMA
+
+The per-T DMA profile now retains selected object Y/X and latches tile/flags
+later during fetch. An active data pipeline redirects those reads to its
+current OAM word; a coincident copy follows the attribute read. Existing
+profiles retain their old renderer. Schema 18 stores pending fetch deadlines
+and rejects missing/corrupt latches or an ambiguous older active fetch.
+Read-only C fetch diagnostics remain outside production execution.
+
+The expanded independent matrix passes 78 cases in 41.55 s: 72 complete visible
+frames, five exact latch clocks with pending-state replay, and strict snapshot
+admission. Eight multiple-object/priority frames pass in 9.57 s. All 1,843,200
+pixels across those 80 visible images match the independent PPU, including
+writes immediately around fetch and copy edges. Compatibility, raw DMA and
+PPU-mode selection pass another 86 cases in 9.85 s.
+
+The actual startup full-memory guest still passes 35,434 records / 143,912 T,
+both PPU images, full-C markers/frame, the formula and exact pending-DMA disk
+continuation (71.28 s). Compile/emission/construction are 6.152918 / 25.447930 /
+3.132307 s; prefix/following execution are 17.511872 / 4.850773 s.
+
+A second original full-memory guest executes a genuine nested delay loop and
+starts DMA on the first visible frame, after old objects were selected. Its
+initial assertion incorrectly expected an unblocked OAM read: the generated
+mode-3 access returns `FF`, as independent C confirms. Its fully scalar-checked
+pending checkpoint at record 9,625 is retained and continued, with no CPU state
+replacement or repeated delay loop. The corrected current continuation passes
+26,961 total records / 146,724 T, both PPU images, all 23,040 transient frame
+pixels against the separate C CPU and coordinate formula, markers `FF,16,42`,
+and an exact second disk continuation. C callback ordinal 2 is declared before
+comparison; later settled pixels are not substituted. Emitted/C DMA write
+clocks agree at T=76,980. Compile/emission/construction/restore take 5.447360 /
+20.725191 / 2.613415 / 1.645239 s; following execution takes 4.301486 s. The
+earlier failed test's 509.82 s total is not a separately measured prefix cost.
+
+This closes the diagnosed stale-attribute cases. It does not qualify VRAM-source
+DMA conflicts, every OAM scan-bus latch interaction, OAM corruption or the full
+hardware FIFO. Commercial jobs continue their own selected profiles; their
+frames are not reclassified by homebrew evidence.

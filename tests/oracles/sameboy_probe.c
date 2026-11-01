@@ -251,6 +251,15 @@ int qgb_sameboy_ppu_signals(void *context,uint8_t *out){
     out[6]=p->gb.oam_write_blocked;out[7]=p->gb.vram_read_blocked;
     out[8]=p->gb.vram_write_blocked;return 0;
 }
+/* Read-only fetch diagnostics; neither CPU execution nor PPU state is supplied. */
+int qgb_sameboy_ppu_object(void *context,uint16_t *out){
+    struct qgb_sameboy *p=context;if(!p->ppu_frames)return -1;
+    out[0]=p->gb.during_object_fetch;out[1]=p->gb.mode2_y_bus;
+    out[2]=p->gb.object_flags;out[3]=p->gb.object_low_line_address;
+    out[4]=p->gb.n_visible_objs;out[5]=p->gb.dma_current_dest;
+    out[6]=p->gb.fetcher_state;out[7]=(uint8_t)p->gb.position_in_line;
+    out[8]=p->gb.lcd_x;out[9]=p->gb.cycles_for_line;return 0;
+}
 
 /* Legitimate battery-backed cartridge input, only before any guest execution.
    The game still loads and validates its own save through ordinary code. */
