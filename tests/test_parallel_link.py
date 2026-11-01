@@ -187,3 +187,24 @@ def test_timer_irq_and_ack_stack_schedules_retain_independent_oracles(circuit, m
     finally:
         for pair in created:
             pair.close()
+
+
+def test_mixed_sampling_and_protocol_peers_keep_exact_divider_reads(circuit, monkeypatch, tmp_path):
+    import test_async_link
+
+    created = []
+
+    def scheduler(left, right):
+        result = ParallelCommitMachines(left, right)
+        created.append(result)
+        return result
+
+    monkeypatch.setattr(test_async_link, "PhasedLinkedMachines", scheduler)
+    monkeypatch.setattr(test_async_link, "Machine", native_machine)
+    try:
+        test_async_link.test_mixed_sampling_reads_div_edge_and_replays_complete_numeric_state(
+            (checkpoint.descriptor(circuit), circuit), tmp_path
+        )
+    finally:
+        for pair in created:
+            pair.close()

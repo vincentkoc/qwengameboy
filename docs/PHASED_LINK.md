@@ -474,3 +474,29 @@ continue one another's checked CPU/cable state. The report discloses dispatch
 and session-only parallel commit batches; thread state is never serialized.
 This option does not change coefficient identity, controller bindings or the
 host schema admitted during ordinary restoration.
+
+The private real-controller CLI continuation is also checked for 16,384 new
+records (8,192 per peer) from the same frozen source. Its original 58-action
+plan remains at index8 through T=11,182,524, with unchanged deadline and
+coefficient bindings. Both CPU traces and complete numeric-state hashes equal
+the serial diagnostic, including the 1,861 parallel commit batches. This
+separate bounded output leaves the existing live cable job untouched and
+establishes no trade.
+
+`qwengameboy.parallel_benchmark` provides a matched original-homebrew comparison
+with no numeric replay. It requires a full-DMG, 1 MiB MBC3 phased-I/O coefficient
+bank. Each trial runs serial and parallel dispatch on the same branch loop and
+on two complete striped frames; the second trial reverses dispatch order.
+Construction and independent CPU/access/pixel checks stay outside execution
+timing. Full numeric state, canonical histories, inputs, host state, scheduler
+state and cable edges must agree across every run. Worker shutdown is outside
+this benchmark's timing. See [measurements](PERFORMANCE.md) for the qualified
+lease, counters, setup and limits.
+
+Two direct actual-stock-HF cases additionally compare asymmetric one-tap
+phase-vector peers against concurrent native dispatch in both sampling
+profiles. A shared first instruction requires a real simultaneous commit; all
+retirements and bus accesses are independently checked. Canonical phase/trace/
+input/host state and generated positions/tokens match after every scheduler
+step. Both pass in 133.59 s. Four mixed-protocol/sampling cases pass in
+33.09 s; the benchmark helper's nine cases pass locally and on the lease.

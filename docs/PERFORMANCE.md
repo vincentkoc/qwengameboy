@@ -2561,3 +2561,74 @@ schedules, profiling exclusion, isolated executors and worker error/interrupt
 cleanup. Six fresh-process cases switch serial/parallel in both directions
 across token/field-vector/phase-packet protocols. Five existing serial/native
 regressions also pass. Coefficients and live controllers remain unchanged.
+
+## Isolated paired full-memory dispatch comparison
+
+A task-owned AWS m7a.large lease supplies 2 vCPUs, 7,731 MiB observed RAM,
+AVX512 and no GPU. Linux x86_64, Python 3.13.15, torch 2.15.0+cpu and fp32
+native generated-state arithmetic run one benchmark process; ordinary OS/SSH
+services remain active. Two paired trials reverse serial/parallel order. There
+is no numeric replay, learned layer, stock-HF inference or reference execution
+inside these timing intervals. The host PPU, timer, DMA and cable remain
+external. This measurement does not establish commercial game FPS.
+
+The source runtime is `40d8367`; the new benchmark helper is bound by its source
+hash in the private receipt and unchanged when committed. Full DMG memory,
+1 MiB MBC3, phased I/O and one-tap field-token coefficients have numeric model
+ID `36da094fd6ab69570612e886d0d025e83aec80304aeed811984a078445b7ab36`.
+The freshly emitted file is 429,461,812 bytes, SHA-256
+`c23eee2b8bc638c8de33abedb55e18355687385c3ba5b02dd8dba1882c483c00`.
+It shares the qualified numeric identity with the local bank; file metadata
+bytes differ, so byte identity is not claimed. Preparation takes 43.291256 s
+outside the comparison; coefficient loading takes 1.543974 s and native library
+compile/load takes 0.844638 s separately.
+
+Each frame case checks 8,837 completed records and 352,182 physical forwards
+per peer, through T=70,724. Serial and parallel execute identical work. Both
+complete 160×144 frames match pinned independent C rendering and the original
+coordinate formula, SHA-256
+`314045a8a5d6ea1661e9f7b261576167a39f973a5a32a4bf9edc3bde224ae5c9`.
+All canonical histories, inputs, phases, host/scheduler/cable state, positions,
+next tokens and full numeric-state hashes agree across all eight runs.
+
+| Original paired workload | Serial wall mean s | Parallel wall mean s | Serial process CPU mean s | Parallel process CPU mean s | Wall reduction |
+|---|---:|---:|---:|---:|---:|
+| 1,024 combined branch-loop records | 21.731524 | 14.565397 | 21.728319 | 22.241105 | 32.975722% |
+| One complete striped frame per peer | 425.775067 | 275.517067 | 425.714727 | 428.698748 | 35.290465% |
+
+Full-frame serial wall samples are 425.831518 / 425.718617 s; parallel samples
+are 275.331834 / 275.702301 s. Frame process CPU rises 0.700944%; parallel uses
+8,837 simultaneous commit batches. Construction/reset/ROM seeding takes
+4.357181–4.476570 s per frame run. Independent CPU/access checking is
+0.185774–0.312434 s per frame run, outside execution timing. Independent C
+rendering, formula comparison, complete state equality, hashing, GC and worker
+shutdown also remain outside execution timing. Peak process RSS is
+3,752,472,576 bytes. Two repeat pairs are the measured sample, not a general
+variance or throughput guarantee.
+
+The 1,024-record case executes 512 records and 20,272 physical forwards per
+peer. Construction is 4.421984–4.914698 s; independent checking is
+0.010981–0.011116 s, each outside timing. This case uses 512 parallel batches
+and 2.359988% more process CPU. These wall reductions do not compound with
+previous one-tap or replay measurements.
+
+Reproduce with the qualified full-memory one-tap bank and a fresh private path:
+
+```sh
+uv run python -m qwengameboy.parallel_benchmark \
+  --cpu checkpoints/dmg-1m-phased-ram-one-tap.safetensors --repeat 2 \
+  --contention 'describe the actual device and other workloads here' \
+  --private-report "$HOME/.local/state/qwengameboy-handoff/paired-comparison.json"
+```
+
+The private comparison receipt SHA-256 is
+`5a2e6ce305690b65e6bee542888ffa3adf2e77a7a503409be6e700c34d453354`;
+preparation receipt SHA-256 is
+`7acbf0b31c1c3368db6d63fa23c6083da744d9c6a8034c1253ac1c0f68aee692`.
+Only source, original homebrew and generated coefficients enter the lease.
+Commercial inputs, saves and assets stay local; reports stay outside Git.
+
+The exact task-owned lease is released after collecting both receipts. Its
+class usage delta is 2,383 runtime seconds with zero remaining active
+m7a.large leases. At the configured broker estimate of USD3/hour, this is
+USD1.985833, an estimate rather than an invoice; no account policies change.

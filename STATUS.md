@@ -4098,3 +4098,46 @@ record save cadence. The prior budget spends 2,845.830523 s saving and
 and running processes. No hardware firmware execution, verified boot-to-title
 or commercial game FPS is established.
 [Exact opening evidence](docs/BOOT_PROOF.md#one-tap-opening-animation-continuation).
+
+## Isolated paired full-memory frame benchmark
+
+A clean two-vCPU CPU lease qualifies the opt-in parallel dispatcher using the
+same full-DMG, 1 MiB MBC3 one-tap field-token bank and two original homebrew
+programs. Two repeat pairs reverse dispatch order. Every completed retirement
+and bus access is checked independently after timing; both complete 23,040-
+pixel frames match pinned C/formula. Canonical traces, inputs, host/scheduler/
+cable state, positions, next tokens and all numeric bits agree across eight
+runs. No numeric replay or host opcode interpreter substitutes for inference.
+
+Mean paired-frame wall time falls 425.775067→275.517067 s, 35.290465% lower.
+Process CPU rises 425.714727→428.698748 s, 0.700944%. Each peer executes the
+same 8,837 records and 352,182 physical forwards. Construction is
+4.357181–4.476570 s and independent checking 0.185774–0.312434 s per run,
+separate from execution. Coefficient preparation, loading, native compilation,
+pixel checking, full-state comparison and worker shutdown are also outside
+execution timing. The 1,024-record branch pair improves wall time 32.975722%;
+its process CPU rises 2.359988%. These are paired-homebrew measurements, with
+no learned layers timed, commercial FPS or trade claim.
+
+The new rerunnable `parallel_benchmark` helper passes nine scoped cases locally
+and on the isolated lease. Four additional mixed-sampling/protocol cases pass
+in 33.09 s. Two actual stock-HF comparisons pass in 133.59 s: asymmetric
+one-tap phase-vector peers exercise real simultaneous commits in both clock
+profiles, with independent CPU/access checks. This brings parallel functional
+coverage to 50 distinct cases across scoped runs, alongside the prior six CLI
+resume and five serial/native regressions. Ruff and diff checks pass.
+
+The real original 58-action cable controller separately restores and checks
+16,384 new records. Its CPU traces and full numeric hashes match the serial
+diagnostic through T=11,182,524; original deadlines, plan and coefficients are
+retained. This bounded output does not replace the existing live cable job.
+No trade is established. All three commercial continuations remain active;
+latest observed boot frame833 and battle frame567 are progress, not new
+independently checked image/title/complete-turn gates.
+
+Both isolated receipts are collected privately and their source hashes match
+locally. The exact task-owned m7a.large lease is released, cleanup complete,
+with no provisioning resource remaining. Its 2,383-s usage delta estimates
+USD1.985833 at the configured broker USD3/hour; this is not an invoice. No
+commercial assets enter the lease or Git.
+[Reproduction, samples and hashes](docs/PERFORMANCE.md#isolated-paired-full-memory-dispatch-comparison).
