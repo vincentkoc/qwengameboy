@@ -140,6 +140,7 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(
     bus_start,
     lcd_timing,
     split_bus=False,
+    configure_off=False,
 ):
     data, expected = cartridge(0), expected_frame(0)
     compiled = core.compile_core(
@@ -163,13 +164,29 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(
         initial,
         memory,
         timing="reads",
-        lcd_startup="dmg",
-        lcd_timing=lcd_timing,
+        lcd_startup="legacy" if configure_off else "dmg",
+        lcd_timing="legacy" if configure_off else lcd_timing,
     )
     machine.enable_halt_io()
     reference = new_reference(machine, data)
+    declaration = None
+    if configure_off:
+        prefix = validate(machine, data, 4, reference=reference)
+        assert prefix["instructions"] == 4 and not machine.host.mirror[0xFF40] & 128
+        numeric, host = machine.backend.snapshot(), machine.host.snapshot()
+        inputs, phases = list(machine.input_trace), list(machine.phase_tokens)
+        declaration = machine.configure_lcd_while_off(timing=lcd_timing, startup="dmg")
+        assert (
+            same_state(numeric, machine.backend) and machine.backend.position == numeric["position"]
+        )
+        assert list(machine.input_trace) == inputs and list(machine.phase_tokens) == phases
+        expected_host = host["state"]
+        expected_host.update(lcd_timing=lcd_timing, lcd_startup="dmg")
+        assert machine.host.snapshot() == host
     tape = ForwardTape(machine, atomic=True)
     capture = FrameCapture(tmp_path / "frames", limit=2)
+    if declaration is not None:
+        capture.provenance["inactive_lcd_configuration"] = declaration
     try:
         result = validate(
             machine,
@@ -213,6 +230,7 @@ def test_actual_two_frames_match_cpu_disabled_sameboy_ppu(
                     "bus_start": bus_start,
                     "lcd_timing": lcd_timing,
                     "split_bus": split_bus,
+                    "inactive_lcd_configuration": declaration,
                     **proof,
                     "instructions": result["instructions"],
                     "callbacks": [{k: v for k, v in f.items() if k != "pixels"} for f in callbacks],

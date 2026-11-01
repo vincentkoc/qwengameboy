@@ -1791,3 +1791,25 @@ clear per active head in the first candidate. The second initializes only its
 valid flag, removing that clear without changing arithmetic. Both corrected
 CPU pairs still regress. Both implementations are rejected at this early
 screen; no long qualification campaign or production adoption follows.
+
+### Rejected output-sensitive support invalidation
+
+A temporary generic kernel retains the query/key support cache when a pending
+convolution produces bit-identical output, instead of invalidating before
+checking stable windows. No arithmetic or CPU semantics change. The same frozen
+full-memory source runs 16 physical warmup records / 627 forwards and 512
+measured records / 20,175 forwards in baseline/candidate/candidate/baseline order.
+Every numeric bit, token, position, CPU/phase/input history and host/scalar state
+matches. Coefficient loading takes 1.252079 s, outside all steady measurements.
+
+| Backend / order | Construction / restore / warmup s | Steady wall / CPU s |
+|---|---|---|
+| original / 0 | 2.308503 / 20.481047 / 0.724186 | 23.788426 / 21.196797 |
+| candidate / 0 | 2.249622 / 12.831651 / 0.657110 | 29.429635 / 20.379814 |
+| candidate / 1 | 2.248451 / 17.699805 / 0.692235 | 21.928918 / 20.287463 |
+| original / 1 | 2.254198 / 16.384924 / 0.667499 | 21.300457 / 19.839158 |
+
+One CPU pair improves and the other regresses. Existing project jobs remain
+active; wall times include scheduling contention. The candidate is rejected,
+its temporary library is removed and production keeps the qualified kernel.
+There is no new speed claim or further favorable-subset measurement.

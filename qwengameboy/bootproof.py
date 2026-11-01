@@ -316,6 +316,11 @@ def main():
     parser.add_argument("--save-state", type=Path, help="private checked-boundary snapshot")
     parser.add_argument("--resume", type=Path, help="resume model and independent reference")
     parser.add_argument(
+        "--configure-lcd-off",
+        choices=("legacy", "dmg"),
+        help="select LCD clock/output profiles at an inactive checked resume boundary",
+    )
+    parser.add_argument(
         "--private-frames",
         type=Path,
         help="new private directory for checked VBlank PNGs; requires --save-state",
@@ -379,6 +384,8 @@ def main():
     )
     parser.add_argument("--player-threads", type=int, default=4)
     args = parser.parse_args()
+    if args.configure_lcd_off is not None and not args.resume:
+        parser.error("--configure-lcd-off requires a checked --resume with LCD off")
     if (args.forward_tape or args.atomic_records) and (args.idle_cache or args.loop_cache):
         parser.error("forward tape cannot combine with another reuse policy")
     if args.save_every < 0 or args.save_every and not args.save_state:
@@ -507,6 +514,17 @@ def main():
             parser.error("resume the pending script before starting another")
     else:
         reference = restore_validated(machine, data, args.resume) if args.resume else None
+    if args.configure_lcd_off is not None:
+        try:
+            declaration = machine.configure_lcd_while_off(
+                timing=args.configure_lcd_off,
+                startup=args.configure_lcd_off,
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        provenance["inactive_lcd_configuration"] = declaration
+        if frame_capture is not None:
+            frame_capture.provenance["inactive_lcd_configuration"] = declaration
     if args.packed_histories:
         machine.enable_packed_histories()
     if actions is not None:

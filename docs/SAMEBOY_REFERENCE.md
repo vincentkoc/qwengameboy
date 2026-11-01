@@ -276,9 +276,19 @@ short first LCD-on line, LY readback preceding mode 2, the one-T OAM IRQ pulse,
 the later HBlank IRQ edge, VBlank entry and the line-153 comparison sequence.
 The first wrap is enable+70,222 T and subsequent wraps are 70,224 T apart.
 Normal VBlank callbacks occur at enable+65,663 T and +135,887 T. The profile is
-reset-entry only with emitted reads/writes; snapshots retain its latches in
+reset-entry at construction with emitted reads/writes; snapshots retain its latches in
 peripheral schema 14 (current schema 15 also retains the access ABI). Existing
 states restore their legacy clocks.
+
+An existing checked run can select clock and output profiles with
+`Machine.configure_lcd_while_off(timing="dmg", startup="dmg")` after a complete
+LCD-off retirement. It rejects an active LCD, partial CPU phases, pending clock
+intervals or uncleared PPU latches/pixels. It changes no CPU tensor, input or
+phase history, returns the cycle/retirement count and prior/selected profiles,
+and invalidates idle-cache bindings. Retain that declaration in proof provenance.
+`bootproof --resume ... --configure-lcd-off dmg` performs this admission and
+records the declaration in its report and checked capture provenance. It never
+retimes a prepared active scanline or guesses a PPU phase.
 
 The test adapter's read-only `signals()` returns LY/STAT/IF, IRQ latches and
 independent read/write bus gates. Eight original cases compare the first five

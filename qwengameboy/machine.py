@@ -210,6 +210,46 @@ class Machine:
         if self.commits:
             self.halt_io.active = bool(self.commits[-1][k.FIELDS.index(k.STATUS)] % 256 & 4)
 
+    def configure_lcd_while_off(self, *, timing, startup):
+        """Select disclosed LCD profiles at an inactive, complete CPU boundary.
+
+        No active PPU phase is inferred and no numeric CPU state is changed.
+        The returned declaration belongs in the caller's proof provenance.
+        """
+        if timing not in ("legacy", "dmg") or startup not in ("legacy", "dmg"):
+            raise ValueError("invalid inactive LCD configuration")
+        h = self.host
+        if (
+            self.timing != "reads"
+            or not self.compiled.tables.get("timed_writes")
+            or self.pending_events is not None
+            or self.decoder
+            or self.read_elapsed
+            or self.phase_writes
+            or self.phase_attempts
+            or h.mirror[0xFF40] & 128
+            or h.ly
+            or h.lcd_dot
+            or h.ppu_x
+            or h.lcd_first_line
+            or h.startup_blank
+            or h.ppu_hblank_at
+            or any(h.frame_pixels)
+        ):
+            raise ValueError(
+                "LCD configuration requires a complete boundary with LCD off and reset latches"
+            )
+        declaration = {
+            "cycle": h.cycle,
+            "retired_records": len(self.commits),
+            "previous": {"timing": h.lcd_timing, "startup": h.lcd_startup},
+            "selected": {"timing": timing, "startup": startup},
+            "condition": "LCD off; no active PPU phase or CPU numeric state imported",
+        }
+        h.lcd_timing, h.lcd_startup = timing, startup
+        self.inference_epoch += 1
+        return declaration
+
     def inject(self, events):
         if self.halt_io is not None:
             events = self.halt_io.filter(events)

@@ -2493,3 +2493,28 @@ coupled-bus, documented base/CB phase and DMA cases pass in 239.37 s; 42 clock,
 snapshot and legacy host cases pass in 17.85 s. The CLI rejects split access
 with omitted bus gates (one case, 2.90 s). DMA/PPU overlap, active STAT writes and OAM
 corruption remain separate fidelity gates.
+
+## Checked inactive LCD profile admission
+
+An existing checked run can now select the qualified clock/output profiles at
+a fully reset LCD-off boundary with `configure_lcd_while_off`. Active display,
+partial CPU state, pending intervals and uncleared latches/pixels reject before
+mutation. Numeric CPU state, position, input and phase histories remain exact.
+The returned declaration records the cycle, retirement count and prior/selected
+profiles. The `bootproof --resume ... --configure-lcd-off dmg` route retains it
+in both report and capture provenance; it does not retarget an active prepared
+PPU or import inferred latches.
+
+Two actual original guests switch after the fourth independently checked
+retirement (T=36), then match both full independent PPU images and exact disk
+continuation under the end/start compiled bus profiles: two passes in 36.58 s.
+Inactive/admission checks pass in 10.94 s and the CLI requires a checked resume
+(one pass, 2.77 s). Commercial evolution is separately advancing to its generated
+LCD-off boundary before this option is applied; the existing export and clip
+claims are unchanged.
+
+A temporary output-sensitive support-invalidation screen also retains complete
+numeric/trace/reference equality on the same 512-record full-memory interval.
+CPU pairs are 21.196797→20.379814 s and 19.839158→20.287463 s: mixed, so rejected.
+PERFORMANCE.md separates construction, restore, warmup and steady costs.
+Production retains the previously qualified generic tensor kernel.

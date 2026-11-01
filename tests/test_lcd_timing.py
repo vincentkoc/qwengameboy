@@ -5,11 +5,17 @@ from types import SimpleNamespace
 
 import pytest
 from test_palette_priority import cartridge
+from test_sameboy_ppu_trace import (
+    test_actual_two_frames_match_cpu_disabled_sameboy_ppu as actual_two_frames,
+)
 from test_sameboy_reference import sources  # noqa: F401
 
+from qwengameboy import core
+from qwengameboy.idle_cache import same_state
 from qwengameboy.machine import Machine
 from qwengameboy.peripherals import Peripherals
 from qwengameboy.sameboy_ppu import SameBoyPPUTrace
+from qwengameboy.sparse_weights import emit
 
 
 def powered(oracle_sources, lyc=0, enables=0):
@@ -172,3 +178,83 @@ def test_generated_clock_palette_edge_matches_all_independent_pixels(sources, do
         assert p.last_frame == normal[-1]["pixels"] == expected
     finally:
         checker.close()
+
+
+@pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
+def test_actual_off_boundary_configuration_keeps_cpu_and_matches_frames(
+    sources,  # noqa: F811
+    tmp_path,
+    bus_start,
+):
+    actual_two_frames(sources, tmp_path, bus_start, "dmg", configure_off=True)
+
+
+def test_inactive_configuration_rejects_active_or_partial_state_without_mutation():
+    compiled = core.compile_core(
+        bus_control=True, timed_reads=True, timed_fetches=True, timed_writes=True
+    )
+    m = Machine(compiled, emit(compiled), b"", timing="reads")
+    numeric = m.backend.snapshot()
+    for options in (
+        {"timing": "unknown", "startup": "dmg"},
+        {"timing": "dmg", "startup": "unknown"},
+    ):
+        with pytest.raises(ValueError, match="LCD configuration"):
+            m.configure_lcd_while_off(**options)
+    for owner, name, value in (
+        (m, "pending_events", 0),
+        (m, "decoder", [0]),
+        (m, "read_elapsed", 1),
+        (m, "phase_writes", [(1, 0xFF40, 0)]),
+        (m, "phase_attempts", [(1, 0xFF40, 0)]),
+        (m.host, "lcd_dot", 1),
+        (m.host, "ly", 1),
+        (m.host, "ppu_x", 1),
+        (m.host, "startup_blank", True),
+        (m.host, "lcd_first_line", True),
+        (m.host, "ppu_hblank_at", 1),
+    ):
+        old = getattr(owner, name)
+        setattr(owner, name, value)
+        before = m.host.snapshot()
+        with pytest.raises(ValueError, match="LCD configuration"):
+            m.configure_lcd_while_off(timing="dmg", startup="dmg")
+        assert m.host.snapshot() == before and same_state(numeric, m.backend)
+        setattr(owner, name, old)
+    m.host.mirror[0xFF40] = 128
+    with pytest.raises(ValueError, match="LCD configuration"):
+        m.configure_lcd_while_off(timing="dmg", startup="dmg")
+    m.host.mirror[0xFF40] = 0
+    m.host.frame_pixels[0] = 1
+    with pytest.raises(ValueError, match="LCD configuration"):
+        m.configure_lcd_while_off(timing="dmg", startup="dmg")
+    m.host.frame_pixels[0] = 0
+    declaration = m.configure_lcd_while_off(timing="dmg", startup="dmg")
+    assert declaration["retired_records"] == 0 and declaration["cycle"] == 0
+    assert declaration["previous"] == {"timing": "legacy", "startup": "legacy"}
+    assert declaration["selected"] == {"timing": "dmg", "startup": "dmg"}
+    assert same_state(numeric, m.backend) and m.backend.position == numeric["position"]
+
+
+def test_configuration_cli_requires_checked_resume(monkeypatch, tmp_path):
+    from qwengameboy.bootproof import main
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "bootproof",
+            "--manifest",
+            str(tmp_path / "absent.json"),
+            "--name",
+            "original",
+            "--checkpoint",
+            str(tmp_path / "absent.safetensors"),
+            "--private-report",
+            str(tmp_path / "report.json"),
+            "--configure-lcd-off",
+            "dmg",
+        ],
+    )
+    with pytest.raises(SystemExit) as raised:
+        main()
+    assert raised.value.code == 2 and not (tmp_path / "report.json").exists()
