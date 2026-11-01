@@ -70,6 +70,9 @@ def test_checked_script_resumes_released_action_without_repress_or_new_deadline(
     assert saved["index"] == 1 and saved["completed"][0]["target_frames"] == 1
     assert saved["pending"]["target_frames"] == 2 and saved["pending"]["instructions"] == 1
     assert m.host.buttons == 0 and ref.bus.ram[0xC000] == 0xEE
+    with pytest.raises(ValueError, match="pending script"):
+        controller.append_actions(actions[:1])
+    assert controller.snapshot() == saved
     # A plain resume must reject before changing model state or losing the plan.
     position, host = m.backend.position, m.host.snapshot()
     with pytest.raises(ValueError, match="--continue-actions"):
@@ -110,6 +113,18 @@ def test_checked_script_resumes_released_action_without_repress_or_new_deadline(
     again = validate(complete, data, 5, reference=ref, controller=script)
     assert again["new_instructions"] == 0
     assert (complete.backend.position, len(complete.input_trace)) == (position, inputs)
+
+    original = script.snapshot()
+    extended = script.append_actions(actions[1:])
+    assert script.snapshot() == original and script.done
+    assert not extended.done and extended.start_frames == 0 and extended.index == 1
+    extended_result = validate(complete, data, 4, reference=ref, controller=extended)
+    assert extended_result["action_script"] == end["action_script"]
+    assert complete.commits == expected["commits"]
+    assert complete.phase_tokens == expected["phase_tokens"]
+    assert complete.input_trace == expected["inputs"]
+    assert complete.host.snapshot() == expected["host"]
+    assert same_state(expected["cpu"], complete.backend)
 
     if bus_start:
         # The real CLI round trip must preserve the same script, model bits and
@@ -193,6 +208,49 @@ def test_checked_script_resumes_released_action_without_repress_or_new_deadline(
         assert m.host.snapshot() == expected["host"] and m.phase_tokens == expected["phase_tokens"]
         assert same_state(expected["cpu"], m.backend)
 
+        # Append through two fresh processes: preserve the original source,
+        # completed deadline and all CPU/phase records, with no frame reset.
+        plan.write_text(json.dumps(actions[:1]))
+        subprocess.run(
+            common + ["--resume", str(source), "--actions", str(plan), "--instructions", "5"],
+            check=True,
+            capture_output=True,
+            timeout=60,
+        )
+        first_cli = checkpoint.load_snapshot(cli_state)
+        assert first_cli["controller"]["index"] == 1
+        plan.write_text(json.dumps(actions[1:]))
+        subprocess.run(
+            common
+            + [
+                "--resume",
+                str(cli_state),
+                "--actions",
+                str(plan),
+                "--append-actions",
+                "--instructions",
+                "4",
+            ],
+            check=True,
+            capture_output=True,
+            timeout=60,
+        )
+        appended = checkpoint.load_snapshot(cli_state)
+        appended_report = json.loads(cli_report.read_text())
+        assert appended_report["action_script"] == json.loads(json.dumps(end["action_script"]))
+        for name in ("action_script.py", "player.py"):
+            from pathlib import Path
+
+            source_file = Path(__file__).parents[1] / "qwengameboy" / name
+            assert (
+                appended_report["runtime_source_sha256"][name]
+                == hashlib.sha256(source_file.read_bytes()).hexdigest()
+            )
+        assert appended["machine"]["commits"] == expected["commits"]
+        assert appended["machine"]["phase_tokens"] == expected["phase_tokens"]
+        assert appended["machine"]["inputs"] == expected["inputs"]
+        assert appended["machine"]["host"] == expected["host"]
+
 
 def test_action_script_strict_input_contract():
     for value in (
@@ -207,3 +265,62 @@ def test_action_script_strict_input_contract():
     ):
         with pytest.raises(ValueError):
             parse_actions(value)
+
+
+def test_append_rejects_overflow_and_stale_binding_without_mutation():
+    from types import SimpleNamespace
+
+    m = SimpleNamespace(
+        backend=SimpleNamespace(model_hash="fixture", position=0),
+        host=SimpleNamespace(cycle=0, completed_frames=0, buttons=0),
+        commits=[],
+        input_trace=[],
+    )
+    script = ActionScript(m, [{"buttons": [], "frames": 1}] * 4096)
+    script.index = len(script.actions)
+    # Overflow is checked before restoring any synthetic completed history.
+    with pytest.raises(ValueError, match="1..4096"):
+        script.append_actions([{"buttons": [], "frames": 1}])
+    assert len(script.actions) == 4096 and script.done
+    m.backend.position += 1
+    with pytest.raises(ValueError, match="does not match"):
+        script.append_actions([{"buttons": [], "frames": 1}])
+    assert len(script.actions) == 4096 and script.done
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        [],
+        ["--resume", "ignored"],
+        ["--actions", "ignored"],
+        ["--resume", "ignored", "--actions", "ignored", "--continue-actions"],
+    ],
+)
+def test_append_cli_rejects_incomplete_or_conflicting_options_before_io(monkeypatch, options):
+    from qwengameboy import bootproof
+
+    def unexpected_io(*args, **kwargs):
+        pytest.fail("invalid append options must reject before cartridge IO")
+
+    monkeypatch.setattr(bootproof, "verified_input", unexpected_io)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "bootproof",
+            "--manifest",
+            "ignored",
+            "--name",
+            "ignored",
+            "--checkpoint",
+            "ignored",
+            "--private-report",
+            "ignored",
+            "--append-actions",
+            *options,
+        ],
+    )
+    with pytest.raises(SystemExit) as error:
+        bootproof.main()
+    assert error.value.code == 2

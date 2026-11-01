@@ -174,6 +174,13 @@ the usual manifest, coefficient checkpoint, report and save arguments. Do not
 pass the original action file again for an incomplete script. A plain resume
 rejects before changing model state if it would discard this continuation.
 After a completed script, `--actions` can explicitly start another.
+To retain one comparison interval from the original prepared source, use
+`bootproof --resume /private/path/checked.safetensors --actions /private/path/more.json --append-actions`.
+This requires a finished, position-bound controller. It retains completed
+deadlines and every CPU/phase/input record, then adds new ordinary actions;
+the new combined plan must still contain at most 4,096 actions. Save/resume
+continues with `--continue-actions`. No guest state or original frame clock
+is reset. Independent completed-script replay then checks the combined plan.
 
 A bounded budget does not complete an action or reapply its press. Guest STOP
 is reported separately, even if the script has pending actions. An already

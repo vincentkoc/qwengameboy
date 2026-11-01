@@ -742,3 +742,13 @@ outside this qualification.
 
 The final-code LCD/STAT/startup/raster/window/serial regression selection also
 passes 545 cases in 157.17 s. Ruff and diff checks pass.
+
+The private continuous prepared battle controller also completes 464 frames:
+5,933,954 CPU/access records pass independent scalar checking, and all 23,040
+final pixels match exact pinned C replay. Enemy HP 20→17, Scratch PP 35→34 and
+eight other selected WRAM bytes agree across all three views. The final frame
+shows the returned FIGHT menu. The initial source is reference-prepared after
+move selection, before damage calculation; this is continuous attack resolution,
+not compiled menu selection or cold boot. C VBlank and emitted LY=0 button
+deadlines retain their disclosed clock difference. The frame/provenance export
+is private. [Counts, hashes and the next menu-input gate](../STATUS.md#continuous-prepared-battle-resolution).

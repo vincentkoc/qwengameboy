@@ -110,7 +110,9 @@ def validate(
     frame_capture=None,
 ):
     if machine.vector_feedback and (idle_cache or loop_cache):
-        raise ValueError("vector feedback requires literal forward tape, not legacy idle/loop reuse")
+        raise ValueError(
+            "vector feedback requires literal forward tape, not legacy idle/loop reuse"
+        )
     if forward_tape is not None:
         from .forward_tape import ForwardTape
 
@@ -384,6 +386,11 @@ def main():
         "--continue-actions", action="store_true", help="resume the script embedded in --resume"
     )
     parser.add_argument(
+        "--append-actions",
+        action="store_true",
+        help="append --actions to a completed --resume script, retaining its source/trace",
+    )
+    parser.add_argument(
         "--local-player", type=Path, help="explicit pinned local Qwen3.5-0.8B directory"
     )
     parser.add_argument(
@@ -394,7 +401,8 @@ def main():
     args = parser.parse_args()
     if args.configure_stat_off is not None and (
         args.configure_lcd_off is None
-        or args.configure_stat_off == "dmg" and args.configure_lcd_off != "dmg"
+        or args.configure_stat_off == "dmg"
+        and args.configure_lcd_off != "dmg"
     ):
         parser.error("--configure-stat-off requires --configure-lcd-off; DMG STAT needs DMG LCD")
     if args.configure_lcd_off is not None and not args.resume:
@@ -413,6 +421,8 @@ def main():
         parser.error("positive completed-frame target required")
     action = None
     actions = None
+    if args.append_actions and (not args.resume or not args.actions or args.continue_actions):
+        parser.error("--append-actions requires --resume and --actions, not --continue-actions")
     if args.actions or args.continue_actions:
         if (
             args.action
@@ -477,6 +487,8 @@ def main():
                 "native_backend.py",
                 "tensor_kernel.c",
                 "frame_capture.py",
+                "action_script.py",
+                "player.py",
             )
         },
     }
@@ -529,6 +541,10 @@ def main():
             and not ActionScript.restore(machine, saved_controller).done
         ):
             parser.error("resume the pending script before starting another")
+        elif args.append_actions:
+            if saved_controller is None:
+                parser.error("appending requires a completed checked action script")
+            controller = ActionScript.restore(machine, saved_controller)
     else:
         reference = restore_validated(machine, data, args.resume) if args.resume else None
     if args.configure_lcd_off is not None:
@@ -548,7 +564,11 @@ def main():
     if actions is not None:
         from .action_script import ActionScript
 
-        controller = ActionScript(machine, actions)
+        controller = (
+            controller.append_actions(actions)
+            if args.append_actions
+            else ActionScript(machine, actions)
+        )
     if args.coalesce_halt_io and machine.halt_io is None:
         machine.enable_halt_io()
     tape = None

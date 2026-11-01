@@ -28,8 +28,9 @@ Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
 implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
 validation is active. Prepared battle rendering and an authentic HP application
-pass below. Separate damage-calculation and normal-evolution completion intervals
-also pass; continuous full turns, full evolution animations and authentic trade
+pass below. Continuous prepared attack resolution through both moves and return
+to FIGHT now passes, as do separate normal-evolution completion intervals.
+Menu-choice-to-turn execution, full evolution animations and authentic trade
 remain unverified.
 This is a staged DMG implementation,
 not a hardware-completeness or commercial-compatibility claim.
@@ -78,7 +79,7 @@ not a hardware-completeness or commercial-compatibility claim.
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
   mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
-  peripherals 20. Serial-idle
+  peripherals 21. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
@@ -3815,3 +3816,40 @@ and malformed-late-row cases pass in 2.23 s, including signed 64-bit extremes,
 container flags and rejection beyond the first batch. Fresh-process token boot
 and packet linked resumes pass in 81.04 s. Ruff and diff checks pass.
 [Raw pairs and limits](docs/PERFORMANCE.md).
+
+## Continuous prepared battle resolution
+
+The original 58-action controller completes 464 frames without changing its
+prepared source or splicing intervals: 5,933,954 independently checked CPU
+records, 210,373,333 generated CPU/phase tokens and 32,518,276 T-cycles.
+The final 322,434-record budget takes 43.569505 s setup and 6,536.773492 s
+checked execution on the contended local host. This is validation wall time,
+not an unchecked merged-model gameplay benchmark.
+
+Exact historical C source replay reproduces the private preparation and all
+58 ordinary button actions. Every final pixel agrees (23,040/23,040), as do
+ten selected WRAM bytes across emitted memory, independent scalar CPU and C.
+Enemy HP changes 20→17, Scratch PP 35→34, player HP stays 19, and both selected
+moves agree. The final frame shows the returned FIGHT menu. CPU trace SHA-256
+is `9cfca4f241d040493474a27e5e67cdc92b837390b65983c7c16a1eb1286a21a2`;
+frame SHA-256 is
+`6cd8d91a91634c2a6486762081ae53d6762b768fdf0968f71b262fb5c5029ab0`.
+
+Preparation ends before damage calculation, after move selection. Thus this
+proves one continuous prepared attack-resolution interval through Scratch,
+Tail Whip and return, not compiled menu selection, uninterrupted game boot,
+learned gameplay or exact C/compiled input T-cycle equality. Source, completed
+state, C comparison and nonuniform PNG/provenance remain private.
+
+The next ordinary-input C plan starts at that exact returned menu: another
+56 actions / 448 frames select a move, resolve both moves and return. Reference
+planning alone expects enemy HP 17→14, PP 34→33 and defense stage 6→5; those
+are not yet compiled results. A checked-script extension preserves the original
+source, completed input deadlines and full CPU/phase history when appending
+actions at a finished boundary; pending/stale plans and size overflow reject.
+Five final-code script/frame cases pass in 60.18 s, including both bus profiles,
+fresh-process append/resume, unchanged numeric/phase/input state and combined
+independent C replay plus provenance-bound PNG export. Five targeted CLI/size/
+binding guards pass in 1.78 s. The prior ten-case frame/action/private-boot
+regression selection passes in 94.02 s. Runtime reports now bind controller
+and action-runner source hashes. Ruff and diff checks pass.

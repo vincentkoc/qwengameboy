@@ -240,8 +240,12 @@ def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(tmp_p
     )
     m, ref = create(c, emit(c), data, source)
     actions = [{"buttons": ["RIGHT"], "frames": 2}, {"buttons": [], "frames": 1}]
-    script = ActionScript(m, actions)
+    script = ActionScript(m, actions[:1])
     path = tmp_path / "checked.safetensors"
+    first = validate(m, data, 40000, reference=ref, idle_cache=True, controller=script)
+    assert first["stop_reason"] == "action_script_complete" and m.host.completed_frames == 2
+    prefix = tuple(m.commits)
+    script = script.append_actions(actions[1:])
     result = validate(
         m,
         data,
@@ -252,6 +256,7 @@ def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(tmp_p
         controller=script,
     )
     assert result["stop_reason"] == "action_script_complete" and script.done
+    assert tuple(m.commits[: len(prefix)]) == prefix
     assert m.host.mirror[0xC001] == ref.bus.ram[0xC001] == 42
     checked = checkpoint.load_snapshot(path)
     assert completed_snapshot_actions(checked["machine"], checked["controller"]) == script.actions

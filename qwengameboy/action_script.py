@@ -117,6 +117,18 @@ class ActionScript:
             "binding": self.binding,
         }
 
+    def append_actions(self, actions):
+        """Extend a finished plan without losing its checked source/history."""
+        self.check_binding()
+        if not self.done:
+            raise ValueError("finish the pending script before appending actions")
+        extra = parse_actions(actions)
+        saved = self.snapshot()
+        saved["actions"].extend(
+            {"buttons": list(action.buttons), "frames": action.frames} for action in extra
+        )
+        return type(self).restore(self.machine, saved)
+
     @classmethod
     def restore(cls, machine, saved):
         if saved.get("version") != 1:
