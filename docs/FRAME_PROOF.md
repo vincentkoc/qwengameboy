@@ -398,3 +398,49 @@ OAM corruption, DMA collisions or silicon startup timing.
 
 The four unchanged signed/unsigned window regressions also pass in 201.56 s,
 with their previous complete CPU/phase/frame hashes and counts.
+
+## Captured VBlank with an aborted LY=0 tail
+
+An original stripe cartridge counts VBlank interrupts in guest WRAM, disables
+LCD inside the fifth VBlank, executes a busy BC delay exceeding one display
+interval, changes the palette and writes its own marker from 99 to 42. It then
+re-enables LCD and waits through ordinary compiled HALT/interrupt execution.
+The prepared source precedes these changes; no reference state is imported
+after execution starts. The host PPU remains disclosed.
+
+The explicit power-epoch comparator counts the display captured just before
+LCD-off even though its later LY=0 tail is aborted. All eight captured VBlanks
+are replayed in C; seven new full intervals complete in the host. One synthetic
+C off tick is separately observed, giving nine raw callbacks. All 23,040 final
+pixels match both C and the independent coordinate/palette stripe formula,
+and the marker transition agrees in all three views. Default continuous-cadence
+comparison rejects this run. Missing C off-event metadata also rejects even
+when the final pixels match. The exporter revalidates the power-event counts.
+
+End-of-M: 152,570 checked records, 647,948 T; 1,129,655 physical forwards and
+4,568,760 separately proved reused forwards / 123,480 records. Execution takes
+330.710853 s, saving 1.841867 s; the full test takes 369.24 s. Setup is not
+separately instrumented for this integration test, and these are not benchmark
+speed ratios. LCD off/on occurs at T=70,292 / 156,380; the final captured and
+completed edges are T=643,388 / 647,948. Each complete display spans 70,224 T.
+
+Frame SHA-256:
+`0f1fa40effc7d5098bcc3e3262913e6b6b15cecfdd7a51aaa4ff1ee46e61aad3`.
+CPU / phase SHA-256:
+`21f171c1872084da9b86dedfcbdc6664528c822a7e8485d90ca99bc2e6565253` /
+`42bc4abd3c13b992c48b281c66c099357ed008996f980c1895b9134e3d52552a`.
+
+Start-of-M independently passes the same proof: 152,569 records / 647,944 T,
+1,128,397 physical forwards and 4,569,981 reused forwards / 123,513 records.
+Execution/saving take 347.523145 / 1.641583 s; its test takes 385.64 s.
+Off/on occurs at T=70,288 / 156,376; the last capture/completion is
+T=643,384 / 647,944. The unchanged final frame hash agrees in all views.
+CPU / phase SHA-256:
+`91b3103f981437c9af54ee96912a3d8192f8760493170de9e921dbae7c89ad57` /
+`1445a1a5d026f10d02f98c44362f81e761e486293aee68a905dae73eff14f685`.
+Both saved executions also pass a separate current-validator/export recheck,
+including rejection when C off-event metadata is hidden despite matching pixels.
+
+The last full interval is checked after at least two complete frames since
+re-enable. This does not assert first-on startup behavior, equal C/host I/O
+cycles, short/multiple LCD power-cycle support or a complete fetch FIFO.

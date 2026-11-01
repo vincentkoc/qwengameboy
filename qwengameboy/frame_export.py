@@ -10,6 +10,7 @@ from pathlib import Path
 from . import checkpoint
 from .action_script import completed_snapshot_actions
 from .bootstate import FORMAT, private_path
+from .frame_timing import power_epoch_frames
 from .reference_play import png, write_private
 
 
@@ -66,6 +67,39 @@ def export_frame(
     for cycle, token in checked["machine"]["phase_tokens"]:
         phases.update(cycle.to_bytes(8, "little") + token.to_bytes(2, "little"))
     intervals = host["completed_frames"] - 1
+    power_alignment = None
+    if comparison.get("input_replay", {}).get("mode") == "released_buttons_visible_vblanks":
+        replay = comparison["input_replay"]
+        power_alignment = power_epoch_frames(source, checked)
+        events = replay.get("reference_events", {})
+        observer = replay.get("observer", {})
+        if (
+            script_replay
+            or host["buttons"]
+            or any(e.source == "joypad-wake" for e, _ in checked["machine"]["inputs"])
+            or replay.get("host_alignment") != power_alignment
+            or replay.get("reference_frames") != power_alignment["captured_vblanks"]
+            or comparison.get("reference_frames_after_source")
+            != power_alignment["captured_vblanks"]
+            or replay.get("reference_off_tick_boundaries")
+            != [power_alignment["reference_off_tick_boundary"]]
+            or events.get("on_vblanks") != power_alignment["captured_vblanks"]
+            or type(events.get("off_ticks")) is not int
+            or events["off_ticks"] < 1
+            or type(events.get("raw_callbacks")) is not int
+            or not events["on_vblanks"]
+            <= events["raw_callbacks"]
+            <= events["on_vblanks"] + events["off_ticks"]
+            or observer.get("hook_sites") != 2
+            or observer.get("original_header_sha256") != source["recipe"]["oracle_sha256"]
+            or any(
+                not isinstance(observer.get(k), str)
+                or len(observer[k]) != 64
+                or any(c not in "0123456789abcdef" for c in observer[k])
+                for k in ("instrumented_header_sha256", "observer_sha256")
+            )
+        ):
+            raise ValueError("compiled-frame LCD power/event provenance mismatch")
     if (
         checked["format"] != FORMAT
         or source.get("format") != "qwengameboy.reference-start.v1"
@@ -87,7 +121,10 @@ def export_frame(
         or checked["bus"]["clock"] != host["cycle"]
         or intervals < 1
         or len(host["frame_cycles"]) != host["completed_frames"]
-        or any(b - a != 70224 for a, b in zip(host["frame_cycles"], host["frame_cycles"][1:]))
+        or (
+            power_alignment is None
+            and any(b - a != 70224 for a, b in zip(host["frame_cycles"], host["frame_cycles"][1:]))
+        )
         or comparison["complete_new_frame_intervals"] != intervals
         or comparison["full_new_t_cycles"] != intervals * 70224
         or not all(
@@ -170,7 +207,14 @@ def export_frame(
             "host PPU",
             "no public publication authorized",
         ]
-        + (["C VBlank versus compiled-host LY=0 input deadlines"] if script_replay else []),
+        + (["C VBlank versus compiled-host LY=0 input deadlines"] if script_replay else [])
+        + (
+            [
+                "C LCD-off ticks separately observed; first-on startup and early-I/O equivalence excluded"
+            ]
+            if power_alignment
+            else []
+        ),
     }
     write_private(image_path, encoded)
     write_private(image_path.with_suffix(".json"), (json.dumps(document, indent=2) + "\n").encode())

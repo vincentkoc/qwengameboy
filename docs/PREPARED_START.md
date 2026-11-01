@@ -224,3 +224,27 @@ and export-plan tampering reject. The pinned C oracle refreshes selected keys
 on guest JOYP writes; a static-selection joypad-IRQ fixture is outside that
 oracle's scope and was replaced by explicit guest polling, without changing
 its adapter or substituting CPU results.
+
+### A long LCD power-cycle redraw
+
+`frame_compare --visible-vblanks` is an explicit, narrower alternative for
+released-button continuations containing one long LCD-off/on pair. It uses the
+separate read-only [C event observer](REFERENCE_PLAY.md), with optional exact
+historical `--reference-revision`. Default comparisons retain their continuous
+70,224-T cadence guard. Scripts, short/multiple power cycles, unknown starts
+and first-on startup comparisons reject in this mode.
+
+The checker derives every captured VBlank and completed LY=0 boundary from the
+prepared LY/dot and ordered, generated FF40 write phases. A display captured
+before LCD-off can lose its later LY=0 tail; it still consumes a C VBlank on
+replay. The C observer skips only counted synthetic off ticks, and those ticks
+must occur at the corresponding generated power boundary. No pixel search or
+inferred frame offset is used. The final image must belong to a completed full
+interval, after at least two complete frames since re-enable. All pixels and
+requested WRAM bytes still need exact agreement. C early-I/O, initial LCD-on
+blanking and input-cycle equivalence remain outside this last-frame proof.
+
+The report separates full completed intervals, captured displays without a
+LY=0 tail, C on/off event counts and raw callbacks. `frame_export` recomputes
+the same host epoch admission, binds those counts and observer hashes to the
+checked source/report, and exports only newly captured compiled-host pixels.

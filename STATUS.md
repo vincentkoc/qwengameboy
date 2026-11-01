@@ -2202,3 +2202,28 @@ window-state migration to schema 12. Their assertions now require schema 12;
 the inactive migration and active-state rejection checks remain unchanged.
 Eight raster/open-serial host cases pass in 3.09 s (three compiled cases are
 outside this targeted test-only correction).
+
+Explicit released-button frame comparison can now qualify one long LCD-off/on
+redraw. It derives every captured VBlank and completed LY=0 edge from the known
+prepared phase and ordered generated FF40 writes. An aborted LY=0 tail does not
+erase its already captured display. The C event observer counts the same on
+events and separately skips off ticks at the corresponding power boundary.
+Default cadence checks remain strict; no pixel/offset search is introduced.
+Scripts, short/multiple power cycles and first-on startup equivalence remain
+outside this mode. Export revalidates the timing/event/source bindings.
+
+An original emitted stripe guest disables LCD after VBlank, waits, reverses its
+palette and writes marker 99→42 itself. Both bus profiles pass every scalar
+CPU/access check, the C/formula's full 23,040 pixels and the marker transition:
+152,570 / 152,569 records, eight captured VBlanks, seven new full intervals and
+one aborted tail. End/start tests take 369.24 / 385.64 s; FRAME_PROOF.md separates
+execution/saving, forward accounting and exact hashes. Saved results pass the
+final validator/export again, including a missing-off-event negative check even
+with equal pixels. Four existing frame/script/export regressions pass with the
+initial 14 timing guards in 122.42 s; the final 16 guards pass in 3.53 s.
+
+The private latest screenshot remains the checked Charmeleon level-16 stats
+portrait from its explicitly separate prepared display condition. Original
+evolution, uninterrupted boot, battle and paired-trade continuations remain
+active; no new continuous commercial frame or full animation is claimed by the
+homebrew timing proof.

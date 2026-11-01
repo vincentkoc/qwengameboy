@@ -14,6 +14,7 @@ from . import checkpoint
 from .action_script import completed_snapshot_actions
 from .bootproof import verified_input
 from .bootstate import FORMAT, private_path
+from .frame_timing import power_epoch_frames
 from .player import Action
 from .reference_play import ReferencePlay, write_private
 from .reference_sources import reference_sources
@@ -48,10 +49,20 @@ def parse_transition(value):
 
 
 def compare_frame(
-    data, source, checked, play, addresses=(), transitions=(), *, completed_script=False
+    data,
+    source,
+    checked,
+    play,
+    addresses=(),
+    transitions=(),
+    *,
+    completed_script=False,
+    visible_vblanks=False,
 ):
     addresses, transitions = tuple(addresses), tuple(transitions)
     check_transitions(transitions)
+    if visible_vblanks and (completed_script or "controller" in checked):
+        raise ValueError("visible VBlank comparison requires released buttons, not a script")
     actions = None
     if "controller" in checked:
         if not completed_script:
@@ -84,11 +95,15 @@ def compare_frame(
         )
     ):
         raise ValueError("prepared frame comparison provenance mismatch")
+    alignment = power_epoch_frames(source, checked) if visible_vblanks else None
     host = checked["machine"]["host"]["state"]
     if (
         host["completed_frames"] < 2
         or len(host["frame_cycles"]) != host["completed_frames"]
-        or any(b - a != 70224 for a, b in zip(host["frame_cycles"], host["frame_cycles"][1:]))
+        or (
+            not visible_vblanks
+            and any(b - a != 70224 for a, b in zip(host["frame_cycles"], host["frame_cycles"][1:]))
+        )
         or checked["bus"]["clock"] != host["cycle"]
         or checked["cpu"]["cycles"] != host["cycle"]
     ):
@@ -99,7 +114,28 @@ def compare_frame(
     # Reference VBlank-to-VBlank intervals enclose the same visible lines as
     # the emitted full LY=0-to-LY=0 intervals. Exclude the initial partial tail.
     intervals = host["completed_frames"] - 1
-    if actions is None:
+    if visible_vblanks:
+        if play.probe.frame_observation is None:
+            raise ValueError("visible VBlank comparison requires the disclosed C event observer")
+        stats = dict.fromkeys(("raw_callbacks", "on_vblanks", "off_ticks"), 0)
+        off_boundaries = []
+        for i in range(alignment["captured_vblanks"]):
+            counted = play.execute_visible(Action.parse('{"buttons":[],"frames":1}'))
+            for key in stats:
+                stats[key] += counted[key]
+            if counted["off_ticks"]:
+                off_boundaries.append(i + 1)
+        if off_boundaries != [alignment["reference_off_tick_boundary"]]:
+            raise ValueError("C LCD-off ticks and generated LCD power epochs differ")
+        input_replay = {
+            "mode": "released_buttons_visible_vblanks",
+            "reference_frames": alignment["captured_vblanks"],
+            "reference_events": stats,
+            "reference_off_tick_boundaries": off_boundaries,
+            "host_alignment": alignment,
+            "observer": play.probe.frame_observation,
+        }
+    elif actions is None:
         remaining = intervals
         while remaining:
             frames = min(remaining, 60)
@@ -187,6 +223,11 @@ def main():
         help="optional external recipe; default uses source's embedded recipe",
     )
     p.add_argument("--private-report", type=Path, required=True)
+    p.add_argument(
+        "--visible-vblanks",
+        action="store_true",
+        help="observe C LCD-on VBlanks across one long checked LCD power cycle; released buttons only",
+    )
     p.add_argument("--marker", type=lambda v: int(v, 16), action="append", default=[])
     p.add_argument("--transition", type=parse_transition, action="append", default=[])
     p.add_argument(
@@ -202,9 +243,13 @@ def main():
     source, checked = (checkpoint.load_snapshot(path) for path in (args.source, args.checked))
     with reference_sources(args.reference_revision, source) as sources:
         play = (
-            ReferencePlay(data, args.recipe, None, oracle_sources=sources)
+            ReferencePlay(
+                data, args.recipe, None, oracle_sources=sources, observe_frames=args.visible_vblanks
+            )
             if args.recipe
-            else ReferencePlay.replay(data, source["recipe"], oracle_sources=sources)
+            else ReferencePlay.replay(
+                data, source["recipe"], oracle_sources=sources, observe_frames=args.visible_vblanks
+            )
         )
         try:
             result = compare_frame(
@@ -215,6 +260,7 @@ def main():
                 args.marker,
                 args.transition,
                 completed_script=args.completed_script,
+                visible_vblanks=args.visible_vblanks,
             )
         finally:
             play.close()
