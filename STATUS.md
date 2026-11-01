@@ -3182,5 +3182,36 @@ reference-prepared normal-evolution lineage; this is not cold boot or autonomous
 strategy. The host uses DMG LCD timing, legacy DMA/STAT and end-of-M bus sampling.
 There is no new independent commercial pixel-fidelity claim. The meaningful
 compiled PNG, safe continuation and both reports remain private; earlier
-independently pixel-checked exports are preserved. Clean matched merged homebrew
-benchmark evidence is being collected before publishing its comparison.
+independently pixel-checked exports are preserved. The clean matched merged homebrew
+benchmark now passes as recorded below.
+
+
+## Clean matched merged frame acceleration
+
+The dedicated eight-CPU AVX512 lease passes one matched token/vector pair with
+two guided original homebrew frames each. Token frame wall costs are
+137.934826 / 135.657480 s; vector costs are 67.796443 / 66.546417 s:
+2.034544x / 2.038539x measured acceleration. Process CPU costs are
+137.941032 / 135.667538 s versus 67.806840 / 66.559417 s. Setup is separate at
+17.411379 / 17.252935 s wall. Each variant retains 5,928 independently replayed
+retirements/accesses, 28 byte-exact stock vectors, exact continuation and a
+final independently checked 23,040-pixel image. Canonical traces, learned token
+prefixes, observations and images match. Saved forwards are exactly 27 per
+retirement; no numeric/token reuse or opcode emulator supplies CPU results.
+
+Four alternating full-memory program repetitions separately show mean CPU costs
+0.592496558 to 0.304539352 s and 0.153559697 to 0.074480623 s, 48.600655% and
+51.497284% lower. Detailed setup, prefill/first-token/decode/bridge costs, CPU
+throughput and cumulative process RSS are in MERGED_MODEL.md. The sequential
+frame pair is not a repeated variance study or commercial-game FPS evidence.
+All eight proof artifacts are collected and hash-verified outside Git, with all
+runtime sources matched to published `3c349e4`. The comparison SHA-256 is
+`0b07be12c49dc1a99cda2a3a45440b991da806cea5d4b4f038b28b77fe6818e7`.
+
+The exact task-owned lease is released after 1,305 s; broker aggregate deltas
+report USD1.09 estimated/committed, not a provider invoice. No commercial data
+was sent there. Bf16 remains qualified; the earlier all-projection int8 action
+candidate remains rejected. Existing meaningful commercial exports and the
+three active commercial routes are preserved. Next: their continuous battle,
+uninterrupted title/boot and paired Kadabra milestones, plus remaining bounded
+peripheral fidelity work; none is claimed complete by this integration result.

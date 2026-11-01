@@ -343,3 +343,84 @@ and its explicit clock-corrected derivative. Summed saved retirement clocks give
 70,224 T for each frame and exactly reach the saved host clock. The source fix
 adds an independent retirement-clock audit outside the timed path; no measured
 inference cost or executed CPU record is replaced by a reference result.
+
+
+## Isolated matched merged frame benchmark
+
+Published source `3c349e4` runs sequential token/vector proofs on one dedicated
+AWS c7a.2xlarge: eight logical/affinity CPUs, 16 GiB class, AVX512, no observed
+GPU, Linux x86-64, Python 3.13.15, Torch 2.15.0+cpu, Transformers 5.22.1 and
+NumPy 2.5.4. Both learned banks are the pinned Qwen3.5-0.8B CPU bf16 source,
+using four Torch threads (observed RAM 16,371,777,536 bytes). No other model,
+copy or compile job overlaps the
+measured frames; ordinary system daemons remain. Setup, independent replay,
+stock-logit checking and snapshot work are outside these execution intervals.
+
+| Frame | Retirements | Physical forwards token / vector | Wall seconds token / vector | Process CPU seconds token / vector | Wall ratio token/vector |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2,991 | 149,074 / 68,317 | 137.934826 / 67.796443 | 137.941032 / 67.806840 | 2.034544 |
+| 2 | 2,926 | 146,392 / 67,390 | 135.657480 / 66.546417 | 135.667538 / 66.559417 | 2.038539 |
+
+Both runs retain all 5,928 independent retirement/access checks, 28 byte-exact
+stock logit vectors, exact cache/disk/fresh-loader continuation and matching
+final 23,040-pixel images against pinned C plus the coordinate formula. The
+canonical trace and raw frame hashes equal the earlier accepted homebrew proof.
+Token instruction throughput is 21.684154 / 21.569028 per second versus vector
+44.117359 / 43.969309. Physical-forward throughput is 1,080.756790 /
+1,079.129585 per second versus 1,007.678230 / 1,012.676610; each vector forward
+does additional projection work, so the lower forward count supplies the gain.
+The comparator also matches full learned token prefixes, observations, actions,
+source hashes and runtime fields. This removes 80,757 / 79,002 physical forwards,
+exactly 27 per retirement. It is one sequential pair with two original homebrew
+frames per variant, not a variance study or commercial-game FPS result.
+
+Initial setup takes 17.411379 / 17.252935 s wall and 16.549897 / 16.078296 s
+process CPU for token/vector. It includes cached CPU loading, learned source
+loading, combined-file save/load, host initialization, tokenizer and guest
+preinput, but excludes imports and prior CPU compilation/emission. Prior file
+preparation measures token compile 10.600154 s, emit 30.390749 s and save
+1.021233 s; vector compile 10.493549 s, emit 31.039459 s and save 1.009352 s.
+That preparation overlaps the subsequently cancelled public-model upload;
+it is separate from the clean frame intervals. Direct official pinned model
+download plus hash verification takes 15.771269 s.
+
+Token decisions take 2.195386 / 1.909302 s wall; vector decisions take
+2.005951 / 1.848286 s. Their prompt lengths are 582 / 485 and generated lengths
+13 / 13, with identical valid JSON. Token prefill/first-token latencies are
+1.378700/1.379691 and 1.088015/1.088980 s; vector values are
+1.212886/1.213848 and 1.021687/1.022642 s. Decode costs are
+0.783731 / 0.820270 s versus 0.783464 / 0.825606 s; bridge costs are
+0.007743 / 0.000088 s versus 0.008348 / 0.000084 s. Learned inference is unchanged;
+small decision-time differences are not attributed to the CPU feedback protocol.
+Decision process CPU totals are 8.696915 / 7.639068 s for token and
+8.008729 / 7.392019 s for vector.
+
+Both proofs run in the same Python process, with garbage collection between
+variants. Peak RSS is a cumulative process high-water mark: 5,407,965,184 bytes
+after token frames, 9,172,779,008 after token checks and therefore also after
+vector frames, then 9,240,731,648 after vector checks. These values include fresh
+loaders and independent stock models and do not compare variant resident memory.
+
+Four alternating repetitions of the same full-memory `boundary17` and `store5`
+programs also pass, with independent replay outside timing and exact repeated
+numeric states within each variant. Mean process CPU costs are
+0.592496558 to 0.304539352 s (48.600655% lower), and 0.153559697 to
+0.074480623 s (51.497284% lower). Physical forwards are 718 to 259 and 205 to
+70. The benchmark's separate token compile/emission costs are
+10.672811/30.339880 s wall; vector costs are 10.838801/30.622627 s. Microbench
+and full-frame ratios are measured separately and must not be multiplied.
+
+The token report SHA-256 is
+`63503ecca04a4eb28492b96cf4a34cd2f4e9a99a18f94229fb571db7508822f1`;
+vector report `da688e058a5a1922929c325b405d248b46eda9fe6596aeae546efdb8e54f6819`;
+comparison `0b07be12c49dc1a99cda2a3a45440b991da806cea5d4b4f038b28b77fe6818e7`.
+All eight collected artifacts match their SHA-256/size manifest and runtime
+sources match `3c349e4`. The private transport archive is verified, extracted
+and removed; runtime snapshots and images remain outside Git. The large
+regenerated CPU/combined weight files were not copied back from this lease;
+the retained runtime snapshots bind to their recorded original bundle hashes.
+The earlier qualified local token/vector combined files are preserved, while
+reproducing these new exact bundle bytes requires rebuilding the pinned inputs. The exact task-owned
+lease is released. Broker type-row deltas report 1,305 s and USD1.09 estimated
+and committed for this lease; this is not a provider invoice. Unrelated leases
+and all local commercial jobs remain untouched.
