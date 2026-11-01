@@ -111,6 +111,7 @@ def test_actual_hram_dma_progress_and_restart_match_independent_oam(
             reference.bus.ram[event.address] = event.value
     setup = time.perf_counter() - start
     independent = SameBoyReference(data, sources)
+    independent.begin_write_trace(capacity=1024)
     mismatches = []
     active_samples = 0
     saved_count = None
@@ -158,6 +159,19 @@ def test_actual_hram_dma_progress_and_restart_match_independent_oam(
         assert actual == state["oam"] == source_bytes(0xD0 if restart else 0xC0)
         assert reference.bus.ram[0xC000:0xC0A0] == source_bytes(0xC0)
         assert reference.bus.ram[0xD000:0xD0A0] == source_bytes(0xD0)
+        from qwengameboy.sameboy_ppu import generated_writes
+
+        emitted_dma = [
+            (cycle, value)
+            for cycle, address, value in generated_writes(machine.phase_tokens, machine.host.cycle)
+            if address == 0xFF46
+        ]
+        observed_dma = [
+            (event["clock_8mhz"] // 2, event["value"])
+            for event in independent.write_trace()
+            if event["address"] == 0xFF46
+        ]
+        assert emitted_dma == [(cycle + (0 if bus_start else 4), value) for cycle, value in observed_dma]
         report = {
             "bus_start": bus_start,
             "dma_timing": dma_timing,
@@ -170,6 +184,8 @@ def test_actual_hram_dma_progress_and_restart_match_independent_oam(
             "mismatches": len(mismatches),
             "first_mismatch": mismatches[:1],
             "last_mismatch": mismatches[-1:],
+            "observed_dma_writes": observed_dma,
+            "emitted_dma_writes": emitted_dma,
             "cpu_sha256": cpu_trace(machine.commits)[0],
             "phase_sha256": phase_trace(machine.phase_tokens),
         }

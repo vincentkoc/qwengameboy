@@ -108,6 +108,10 @@ def library(root):
             lib.qgb_sameboy_create.restype = c.c_void_p
             lib.qgb_sameboy_step.argtypes = [c.c_void_p]
             lib.qgb_sameboy_step.restype = c.c_uint
+            lib.qgb_sameboy_writes_begin.argtypes = [c.c_void_p, c.c_uint]
+            lib.qgb_sameboy_writes_begin.restype = c.c_int
+            lib.qgb_sameboy_writes.argtypes = [c.c_void_p, c.c_uint, c.POINTER(c.c_uint64)]
+            lib.qgb_sameboy_writes.restype = c.c_int
             for name in ("connect", "stats", "memory", "pixels"):
                 getattr(lib, "qgb_sameboy_" + name).argtypes = [c.c_void_p] * 2
             lib.qgb_sameboy_cpu.argtypes = [c.c_void_p] * 2
@@ -163,6 +167,7 @@ class SameBoyReference:
         self.lib = library(sources)
         self.context, self.peer = None, None
         self.run_calls = 0
+        self.write_capacity = 0
         self.buffer = c.create_string_buffer(data)
         io = bytearray(256)
         for address, value in post_firmware()[1].items():
@@ -197,6 +202,34 @@ class SameBoyReference:
         out = (c.c_uint64 * 3)()
         self.lib.qgb_sameboy_stats(self.context, out)
         return dict(zip(("clock_8mhz", "frame_callbacks", "internal_bit_edges"), out))
+
+    def begin_write_trace(self, *, capacity=4096):
+        """Bounded read-only CPU write observer, enabled before any execution.
+
+        Events include blocked attempts and upstream transient register writes.
+        Clocks are actual callback clocks in 8 MHz units, without phase fitting.
+        This observer cannot be enabled in the separate CPU-disabled PPU mode.
+        """
+        self.check_open()
+        if type(capacity) is not int or not 1 <= capacity <= 65536:
+            raise ValueError("write trace capacity must be 1..65536")
+        if self.lib.qgb_sameboy_writes_begin(self.context, capacity):
+            raise ValueError("write trace requires CPU mode before execution, enabled once")
+        self.write_capacity = capacity
+
+    def write_trace(self):
+        """Copy recorded attempts without advancing clocks or touching the bus."""
+        self.check_open()
+        if not self.write_capacity:
+            raise ValueError("write trace has not been enabled")
+        out = (c.c_uint64 * (3 * self.write_capacity))()
+        count = self.lib.qgb_sameboy_writes(self.context, self.write_capacity, out)
+        if count < 0:
+            raise ValueError("write trace overflow or invalid observer state")
+        return [
+            dict(zip(("clock_8mhz", "address", "value"), out[i * 3 : i * 3 + 3], strict=True))
+            for i in range(count)
+        ]
 
     def memory(self):
         """Read-only CPU bus view, not an unrestricted physical RAM snapshot."""

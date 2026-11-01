@@ -436,3 +436,17 @@ profile and rejects receipts declaring another conflict model. This does not
 qualify unrelated timer, OAM-corruption or DMA/PPU-overlap behavior. Raw
 peripheral DMA writes expose phase differences from the separately qualified
 full-C instruction-boundary DMA tests; no blanket timing shift is applied.
+
+`SameBoyReference.begin_write_trace(capacity=...)` enables a bounded read-only
+observer before any execution. `write_trace()` returns attempted addresses,
+values and absolute callback clocks in upstream 8-MHz units. The callback always
+allows the upstream write; bus blocking and transient register writes remain
+visible. Overflow rejects rather than returning an incomplete proof. The
+observer and CPU-disabled PPU mode exclude each other.
+
+An observed/unobserved pair has identical CPU, clocks, raw DMA, memory and
+pixels on both original HRAM DMA guests. Actual emitted start-of-M writes equal
+the independent write clocks at T=5,472, or T=5,648 / 5,696 with restart. Their
+765 / 796 checked records and pending-DMA disk continuations still pass. This
+qualifies the observation and write boundary; instruction-boundary OAM equality
+alone cannot establish sub-M copy timing or complete DMA/PPU collision behavior.

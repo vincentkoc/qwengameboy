@@ -2605,3 +2605,14 @@ commercial frame is reclassified by this new homebrew proof. DMA/PPU overlap
 and OAM corruption remain separate fidelity gates; raw peripheral DMA writes
 and CPU-boundary DMA validation have different phase scopes, so the diagnostic
 does not justify shifting every DMA event.
+
+The new bounded, read-only full-C write observer records attempted bus writes
+at their actual 8-MHz callback clocks, including blocked attempts and both
+STAT transient writes. It never changes a write or runs in CPU-disabled PPU
+mode. Four observer/admission/overflow tests pass in 5.79 s with identical
+CPU state, raw DMA, memory, pixels and clocks against an unobserved control.
+Two actual start-of-M HRAM guests also pass in 34.44 s: 765 / 796 records,
+6,148 / 6,372 T, exact scalar traces, pending-DMA disk continuation and raw
+independent OAM. Emitted DMA writes equal the C callbacks at T=5,472, or
+T=5,648 and 5,696 for restart. This rules out a guessed CPU write offset as
+the explanation for the remaining two-T raw-peripheral copy discrepancy.

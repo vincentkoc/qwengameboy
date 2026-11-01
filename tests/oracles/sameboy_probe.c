@@ -18,6 +18,11 @@ struct qgb_ppu_frame {
     uint64_t cycle,type,lcd_enabled,startup_pending;
     uint8_t pixels[160*144];
 };
+struct qgb_bus_write {
+    uint64_t clock;
+    uint16_t address;
+    uint8_t value;
+};
 
 struct qgb_sameboy {
     GB_gameboy_t gb;
@@ -35,7 +40,19 @@ struct qgb_sameboy {
     bool ppu_stat_pending;
     uint8_t ppu_stat_requested;
     uint64_t ppu_stat_finish;
+    struct qgb_bus_write *writes;
+    unsigned write_capacity,write_count;
+    bool write_overflow;
 };
+/* Observe attempted bus writes before upstream bus blocking, never prevent or
+   alter them. GB_run resets cycles_since_run before each CPU instruction. */
+static bool observe_write(GB_gameboy_t *g,uint16_t address,uint8_t value){
+    struct qgb_sameboy *p=GB_get_user_data(g);
+    if(p->write_count==p->write_capacity){p->write_overflow=true;return true;}
+    p->writes[p->write_count++]=(struct qgb_bus_write){
+        p->clocks+g->cycles_since_run,address,value};
+    return true;
+}
 static uint32_t rgb(GB_gameboy_t *g,uint8_t r,uint8_t green,uint8_t b){
     (void)g;(void)green;(void)b;return r;
 }
@@ -98,6 +115,21 @@ unsigned qgb_sameboy_step(void *context){
     struct qgb_sameboy *p=context;if(p->ppu_frames)return 0;
     unsigned cycles=GB_run(&p->gb);p->clocks+=cycles;return cycles;
 }
+int qgb_sameboy_writes_begin(void *context,unsigned capacity){
+    struct qgb_sameboy *p=context;
+    if(p->clocks || p->frames || p->ppu_frames || p->writes || !capacity || capacity>65536)return -1;
+    p->writes=calloc(capacity,sizeof(*p->writes));if(!p->writes)return -2;
+    p->write_capacity=capacity;GB_set_write_memory_callback(&p->gb,observe_write);return 0;
+}
+int qgb_sameboy_writes(void *context,unsigned capacity,uint64_t *out){
+    struct qgb_sameboy *p=context;
+    if(!p->writes || capacity!=p->write_capacity)return -1;
+    if(p->write_overflow)return -2;
+    for(unsigned i=0;i<p->write_count;i++) {
+        out[3*i]=p->writes[i].clock;out[3*i+1]=p->writes[i].address;out[3*i+2]=p->writes[i].value;
+    }
+    return p->write_count;
+}
 void qgb_sameboy_stats(void *context,uint64_t *out){
     struct qgb_sameboy *p=context;out[0]=p->clocks;out[1]=p->frames;out[2]=p->edges;
 }
@@ -138,7 +170,7 @@ void qgb_sameboy_pixels(void *context,uint8_t *out){
 void qgb_sameboy_destroy(void *context){
     struct qgb_sameboy *p=context;
     if(p->peer)p->peer->peer=NULL;
-    GB_free(&p->gb);free(p->ppu_frames);free(p);
+    GB_free(&p->gb);free(p->ppu_frames);free(p->writes);free(p);
 }
 
 /* Independent PPU-only trace checking. GB_run is never called in this mode.
@@ -146,7 +178,7 @@ void qgb_sameboy_destroy(void *context){
    host-rendered pixels, DMA results, CPU registers and read answers do not. */
 int qgb_sameboy_ppu_begin(void *context,unsigned capacity){
     struct qgb_sameboy *p=context;
-    if(p->peer || p->clocks || p->frames || p->ppu_frames || !capacity || capacity>4096)return -1;
+    if(p->peer || p->clocks || p->frames || p->ppu_frames || p->writes || !capacity || capacity>4096)return -1;
     p->ppu_frames=calloc(capacity,sizeof(*p->ppu_frames));
     if(!p->ppu_frames)return -2;
     p->ppu_capacity=capacity;return 0;
