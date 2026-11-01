@@ -3892,3 +3892,22 @@ the experiment is withdrawn and the published native kernel stays unchanged.
 No extra lease is needed to reject this screen. Native, journal, exceptional-
 window, fresh-process three-protocol, stock-HF/vector/arithmetic and both packet
 ISA sweeps pass. [Raw means and exact qualification counts](docs/PERFORMANCE.md#rejected-guarded-current-sample-cache).
+
+## Opt-in one-tap coefficient spike
+
+Every admitted emitted CPU convolution has a zero three-tap prefix and a
+zero/unit newest tap. A guarded opt-in transformation reduces the convolution
+width from four to one while retaining all other coefficients and metadata.
+Actual stock HF free-running execution produces the same 252 logit vectors
+bit for bit and the independent 21-instruction / 152-T trace. Sparse NumPy
+recurrent matrices and newest history samples agree after every input token;
+native original, transformed and safe-reloaded execution agrees too.
+Five spike/filter cases pass in 84.67 s; six cross-model snapshot/nonunit-tap
+guards pass in 3.28 s. Ruff and diff checks pass.
+
+The private full-memory transformation retains 176 layers and reduces the
+coefficient file from 446,763,276 to 429,461,772 bytes. This is storage evidence,
+not full-memory execution qualification or a speed result. Width-one scheduling,
+full ISA/access, vector/replay, full-frame and actual pretrained merged tests
+remain next. Cross-width snapshots reject; there is no state converter, default
+change or migration of active commercial jobs. [Contract](docs/CURRENT_SAMPLE.md).
