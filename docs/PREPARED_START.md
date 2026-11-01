@@ -67,6 +67,22 @@ no complete new frame or attack outcome. It is not emitted boot-to-battle.
 
 ## Independent newly rendered frame comparison
 
+Add `--capture-manifest /private/path/frames/capture.json` to compare every
+recorded image, rather than only the final display. The manifest must be
+finalized by the checked runner and bound to the exact saved snapshot, CPU/
+phase traces, forward counts and host hash history. The reader checks native
+PNG dimensions, file/pixel hashes, consecutive capture indices and increasing
+retirement records. It never supplies pixels to execution. Missing or different
+C frames fail the comparison. This offline ledger is not a cryptographic
+execution attestation.
+
+Captured frames use their original VBlank ordinals in the independent replay;
+there is no pixel search or inferred offset. The first LCD-on startup frame
+after a power cycle cannot qualify because the C renderer suppresses that
+draw. A default continuous-cadence comparison also rejects a newly captured
+frame whose LY=0 tail has not completed. An explicit power-epoch comparison
+retains its separately checked timing rules.
+
 The first partial VBlank tail ends at host frame counter one. Continue a checked
 snapshot with `qwengameboy.bootproof --idle-cache --stop-at-frame 2` to include
 one entire new 70,224-T interval. Logical CPU/phase checks remain mandatory;

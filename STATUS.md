@@ -2246,3 +2246,27 @@ bindings. Existing commercial runs stay intact; capture will start at a
 natural evolution budget boundary.
 The final owner/corrupt-history admission case also passes in 7.10 s and rejects
 missing intermediate frames without exporting guessed pixels.
+
+An optional capture-manifest consumer now compares every recorded PNG against
+the same ordinal of the separate C replay. It binds the finalized ledger to
+the exact snapshot, complete CPU/phase traces, forward accounting and host
+frame hashes; bounded native PNG decoding verifies every file and pixel hash.
+Missing/different frames fail, and the suppressed first-on C startup draw is
+excluded. Default continuous comparison/export additionally rejects a captured
+display whose LY=0 tail is not complete. No production arithmetic changes.
+
+Sixteen ledger/PNG/admission cases pass in 2.38 s. The four existing actual
+frame/script/export cases pass in 82.41 s, including two newly recorded emitted
+stripe frames matching all independent C pixels. After final strict type and
+bounded-read guards, that actual capture/C/export case passes again in 62.85 s.
+
+The original commercial evolution continuation reaches 290,214 checked records,
+1,510,584 T, 14 captured VBlanks, 13 complete new display intervals and one
+aborted LY=0 tail. All final C pixels, five state bytes and both requested
+176→178 species transitions agree. The frame remains white. Independent event
+counts are 14 on VBlanks plus seven off ticks, at the derived power boundary;
+this is not a full-animation claim. Setup/execution/save are separately
+6.556028 / 3,263.733642 / 4.761593 s. Its exact state continues under the
+qualified runtime with new private frame recording; no later preparation jump
+or new button input is introduced. Boot, full-turn battle and paired trade
+remain active and incomplete.

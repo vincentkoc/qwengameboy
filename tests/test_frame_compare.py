@@ -7,6 +7,7 @@ from test_reference_play import original_cartridge
 from qwengameboy import checkpoint, core
 from qwengameboy.action_script import ActionScript, completed_snapshot_actions
 from qwengameboy.bootproof import validate
+from qwengameboy.frame_capture import FrameCapture
 from qwengameboy.frame_compare import compare_frame, parse_transition
 from qwengameboy.frame_export import export_frame
 from qwengameboy.player import Action
@@ -46,8 +47,16 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
     )
     m, ref = create(c, emit(c), data, source)
     checked_path = tmp_path / "checked.safetensors"
+    capture = FrameCapture(tmp_path / "frames")
     result = validate(
-        m, data, 40000, reference=ref, save_path=checked_path, idle_cache=True, stop_at_frame=3
+        m,
+        data,
+        40000,
+        reference=ref,
+        save_path=checked_path,
+        idle_cache=True,
+        stop_at_frame=3,
+        frame_capture=capture,
     )
     assert result["stop_reason"] == "completed_frame_target"
     assert result["memoized_instructions"] > 0
@@ -67,6 +76,10 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
         with pytest.raises(ValueError, match="complete new"):
             compare_frame(data, source, partial, play)
         partial = copy.deepcopy(checked)
+        partial["machine"]["host"]["state"]["frame_hashes"].append("uncompleted visible interval")
+        with pytest.raises(ValueError, match="complete new"):
+            compare_frame(data, source, partial, play)
+        partial = copy.deepcopy(checked)
         partial["machine"]["host"]["state"]["frame_cycles"][-1] += 4
         with pytest.raises(ValueError, match="complete new"):
             compare_frame(data, source, partial, play)
@@ -75,8 +88,19 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
         changed["state"]["memory"][0xC000] = 98
         with pytest.raises(ValueError, match="provenance"):
             compare_frame(data, changed, checked, play)
-        comparison = compare_frame(data, source, checked, play, (0xC000,), ((0xC000, 99, 100),))
+        comparison = compare_frame(
+            data,
+            source,
+            checked,
+            play,
+            (0xC000,),
+            ((0xC000, 99, 100),),
+            capture_manifest=capture.directory / "capture.json",
+            checked_path=checked_path,
+        )
         assert comparison["pixel_match"] and comparison["markers_match"]
+        assert comparison["captured_frames"]["pixel_match"]
+        assert comparison["captured_frames"]["frames_compared"] == 2
         assert comparison["complete_new_frame_intervals"] == 2
         assert comparison["reference_frames_after_source"] == 2
         assert comparison["full_new_t_cycles"] == 2 * 70224
@@ -103,7 +127,15 @@ def test_actual_new_frame_matches_separate_c_replay_and_guest_written_marker(tmp
     assert not image_path.exists()
     replay = ReferencePlay.replay(data, source["recipe"])
     try:
-        valid = compare_frame(data, source, checked, replay, (0xC000,))
+        valid = compare_frame(
+            data,
+            source,
+            checked,
+            replay,
+            (0xC000,),
+            capture_manifest=capture.directory / "capture.json",
+            checked_path=checked_path,
+        )
     finally:
         replay.close()
     comparison_path.write_text(json.dumps(valid))

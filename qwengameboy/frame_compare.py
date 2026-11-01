@@ -14,6 +14,7 @@ from . import checkpoint
 from .action_script import completed_snapshot_actions
 from .bootproof import verified_input
 from .bootstate import FORMAT, private_path
+from .capture_check import CaptureCheck
 from .frame_timing import power_epoch_frames
 from .player import Action
 from .reference_play import ReferencePlay, write_private
@@ -58,9 +59,15 @@ def compare_frame(
     *,
     completed_script=False,
     visible_vblanks=False,
+    capture_manifest=None,
+    checked_path=None,
 ):
     addresses, transitions = tuple(addresses), tuple(transitions)
     check_transitions(transitions)
+    if capture_manifest is not None and (completed_script or "controller" in checked):
+        raise ValueError("captured-frame C comparison requires released buttons, not a script")
+    if capture_manifest is not None and checked_path is None:
+        raise ValueError("captured-frame comparison requires its saved checked snapshot")
     if visible_vblanks and (completed_script or "controller" in checked):
         raise ValueError("visible VBlank comparison requires released buttons, not a script")
     actions = None
@@ -100,6 +107,7 @@ def compare_frame(
     if (
         host["completed_frames"] < 2
         or len(host["frame_cycles"]) != host["completed_frames"]
+        or (not visible_vblanks and len(host["frame_hashes"]) != host["completed_frames"] - 1)
         or (
             not visible_vblanks
             and any(b - a != 70224 for a, b in zip(host["frame_cycles"], host["frame_cycles"][1:]))
@@ -114,6 +122,9 @@ def compare_frame(
     # Reference VBlank-to-VBlank intervals enclose the same visible lines as
     # the emitted full LY=0-to-LY=0 intervals. Exclude the initial partial tail.
     intervals = host["completed_frames"] - 1
+    capture = CaptureCheck(capture_manifest, checked_path, checked) if capture_manifest else None
+    if capture and alignment and alignment["reference_off_tick_boundary"] - 1 in capture.expected:
+        raise ValueError("first-on C draw suppression is outside captured-frame pixel proof")
     if visible_vblanks:
         if play.probe.frame_observation is None:
             raise ValueError("visible VBlank comparison requires the disclosed C event observer")
@@ -121,6 +132,8 @@ def compare_frame(
         off_boundaries = []
         for i in range(alignment["captured_vblanks"]):
             counted = play.execute_visible(Action.parse('{"buttons":[],"frames":1}'))
+            if capture:
+                capture.observe(i, play.pixels)
             for key in stats:
                 stats[key] += counted[key]
             if counted["off_ticks"]:
@@ -138,9 +151,11 @@ def compare_frame(
     elif actions is None:
         remaining = intervals
         while remaining:
-            frames = min(remaining, 60)
+            frames = 1 if capture else min(remaining, 60)
             play.execute(Action.parse(json.dumps({"buttons": [], "frames": frames})))
             remaining -= frames
+            if capture:
+                capture.observe(intervals - remaining - 1, play.pixels)
         input_replay = {"mode": "released_buttons", "reference_frames": intervals}
     else:
         for action in actions:
@@ -174,7 +189,7 @@ def compare_frame(
         }
         for a, before, after in transitions
     }
-    return {
+    result = {
         "pixel_match": not differences,
         "different_pixels": len(differences),
         "first_differences_xy_emitted_reference": [
@@ -205,6 +220,9 @@ def compare_frame(
         "reference_result_timing": reference["source_timing"],
         "limits": "C early-I/O/line-overshoot timing; markers are stable boundary checks, not cycle-aligned C traces",
     }
+    if capture:
+        result["captured_frames"] = capture.result()
+    return result
 
 
 def main():
@@ -224,6 +242,11 @@ def main():
     )
     p.add_argument("--private-report", type=Path, required=True)
     p.add_argument(
+        "--capture-manifest",
+        type=Path,
+        help="optional finalized capture; check each recorded new C frame",
+    )
+    p.add_argument(
         "--visible-vblanks",
         action="store_true",
         help="observe C LCD-on VBlanks across one long checked LCD power cycle; released buttons only",
@@ -236,7 +259,13 @@ def main():
         help="replay a complete checked script; C and compiled PPU frame clocks differ",
     )
     args = p.parse_args()
-    for path in (args.source, args.checked, args.recipe, args.private_report):
+    for path in (
+        args.source,
+        args.checked,
+        args.recipe,
+        args.private_report,
+        args.capture_manifest,
+    ):
         if path is not None:
             private_path(path)
     data = verified_input(args.manifest, args.name)
@@ -261,6 +290,8 @@ def main():
                 args.transition,
                 completed_script=args.completed_script,
                 visible_vblanks=args.visible_vblanks,
+                capture_manifest=args.capture_manifest,
+                checked_path=args.checked,
             )
         finally:
             play.close()
@@ -274,7 +305,12 @@ def main():
             }
         )
     )
-    if not result["pixel_match"] or not result["markers_match"] or not result["transitions_match"]:
+    if (
+        not result["pixel_match"]
+        or not result["markers_match"]
+        or not result["transitions_match"]
+        or not result.get("captured_frames", {}).get("pixel_match", True)
+    ):
         raise SystemExit(1)
 
 

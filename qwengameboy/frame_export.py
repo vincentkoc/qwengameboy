@@ -121,6 +121,7 @@ def export_frame(
         or checked["bus"]["clock"] != host["cycle"]
         or intervals < 1
         or len(host["frame_cycles"]) != host["completed_frames"]
+        or (power_alignment is None and len(host["frame_hashes"]) != intervals)
         or (
             power_alignment is None
             and any(b - a != 70224 for a, b in zip(host["frame_cycles"], host["frame_cycles"][1:]))
