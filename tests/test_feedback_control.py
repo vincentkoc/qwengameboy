@@ -5,6 +5,7 @@ import pytest
 from qwengameboy import core
 from qwengameboy.core_validate import compare, oracle
 from qwengameboy.feedback import FeedbackMachine, NativeFeedbackExecutor
+from qwengameboy.feedback_tape import FeedbackTape
 from qwengameboy.machine import Machine
 from qwengameboy.phase_reference import PhaseBus
 from qwengameboy.sparse_weights import emit
@@ -31,6 +32,8 @@ def variants():
 
 
 CASES = [
+    ("closed-halt", b"\x76", {}, {}, 64, None),
+    ("closed-branch", b"\0\x18\xfd", {}, {}, 64, None),
     (
         "irq-reassert",
         b"\0",
@@ -124,12 +127,16 @@ def test_full_memory_control_matches_token_path_and_independent_bus(
         image[0x8000:0x8003] = bytes([0x3E, 0xA5, 0x76])
     image = bytes(image)
     results = []
-    for vector, (compiled, weights) in enumerate(variants):
+    vector_state = None
+    for vector, (compiled, weights), replay in (
+        (False, variants[0], False), (True, variants[1], False), (True, variants[1], True)
+    ):
         cls = FeedbackMachine if vector else Machine
         kwargs = {"backend": NativeFeedbackExecutor} if vector else {}
         machine = cls(
             compiled, weights, image, initial=initial, memory=memory, timing="reads", **kwargs
         )
+        tape = FeedbackTape(machine, atomic=True) if replay else None
         initial_inputs = machine.input_trace.copy()
         spans, edges = [], {}
         if name == "irq-reassert":
@@ -140,8 +147,17 @@ def test_full_memory_control_matches_token_path_and_independent_bus(
                 machine.set_buttons(1)
                 edges[index] = machine.input_trace[start:].copy()
             start, cycle = len(machine.input_trace), machine.host.cycle
-            machine.instruction()
+            tape.step() if tape else machine.instruction()
             spans.append((start, len(machine.input_trace), cycle))
+        if vector:
+            if replay:
+                assert machine.backend.matches_numeric_state(vector_state)
+                assert machine.backend.position == vector_state["position"]
+                if name in ("closed-halt", "closed-branch"):
+                    assert tape.reused_forwards > 0
+                tape.detach()
+            else:
+                vector_state = machine.backend.capture_numeric_state()
         reference = oracle(image, initial, memory, mapper="mbc3", dmg_io=True)
         original = reference.bus
         reference.bus = PhaseBus(image, "mbc3", dmg_io=True)
@@ -165,4 +181,4 @@ def test_full_memory_control_matches_token_path_and_independent_bus(
             assert reference.a == 0xA5
         if name == "irq-reassert":
             assert machine.commits[0][core.FIELDS.index(core.IF)] % 256 == 4
-    assert results[0] == results[1]
+    assert results[0] == results[1] == results[2]

@@ -14,6 +14,8 @@ from .peripherals import Event
 
 
 class ForwardTape:
+    physical_forward = staticmethod(NativeExecutor.forward)
+
     def __init__(
         self,
         machine,
@@ -27,7 +29,7 @@ class ForwardTape:
         backend = machine.backend
         if not isinstance(backend, NativeExecutor) or machine.timing != "reads":
             raise ValueError("forward tape requires the standalone native phased executor")
-        if getattr(backend.forward, "__func__", None) is not NativeExecutor.forward:
+        if getattr(backend.forward, "__func__", None) is not self.physical_forward:
             raise ValueError("executor already has a forward wrapper")
         for value, low, high in (
             (max_period, 1, 16),
@@ -67,12 +69,19 @@ class ForwardTape:
             self.discard()
             self.binding = self.current_binding()
 
+    def input_key(self, token):
+        return token
+
+    def write_count(self, writes, _key):
+        return len(writes.values)
+
     def forward(self, token):
         self.check_binding()
         b = self.backend
+        key = self.input_key(token)
         if self.tape is not None:
             expected, result, writes = self.tape[self.index]
-            if token == expected:
+            if key == expected:
                 b.replay_numeric_writes(writes)
                 b.position += 1
                 b.next_token = result
@@ -85,19 +94,20 @@ class ForwardTape:
             self.discard()
         q = self.candidate
         if q is None:
-            result = NativeExecutor.forward(b, token)
+            result = self.physical_forward(b, token)
         else:
             result, writes = b.capture_forward(token, capacity=self.capacity)
+            count = self.write_count(writes, key) if writes is not None else 0
             if (
                 writes is None
                 or len(q["tokens"]) >= self.max_tokens
-                or q["writes"] + len(writes.values) > self.max_writes
+                or q["writes"] + count > self.max_writes
             ):
                 self.candidate = None
                 self.cooldown = 16
             else:
-                q["tokens"].append((token, result, writes))
-                q["writes"] += len(writes.values)
+                q["tokens"].append((key, result, writes))
+                q["writes"] += count
         self.binding = self.current_binding()
         return result
 
@@ -250,5 +260,5 @@ class ForwardTape:
 
     def detach(self):
         if getattr(self.backend.forward, "__self__", None) is self:
-            self.backend.forward = NativeExecutor.forward.__get__(self.backend)
+            self.backend.forward = self.physical_forward.__get__(self.backend)
         self.discard()

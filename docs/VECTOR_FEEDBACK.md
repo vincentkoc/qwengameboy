@@ -43,8 +43,9 @@ pending state is rejected. A freshly loaded sparse file and complete machine
 snapshot resume exactly, including every compared recurrence/history bit.
 
 The explicit `FeedbackMachine` is required. The default native executor rejects
-these circuits. Numeric journals, fixed-point/period reuse, HALT IO coalescing
-and linked scheduling are unqualified and rejected. `stock_loader.load(path)`
+these circuits. The separate opt-in `FeedbackTape` admits physically closed
+standalone numeric cycles, as described below. Ordinary fixed-point/period
+caches, HALT IO coalescing and linked scheduling remain rejected. `stock_loader.load(path)`
 materializes the safe numeric sparse file as actual stock HF layers and explicitly
 registers the auxiliary buffers; it requires no graph or CPU compilation rules.
 Its default 8 GiB dense tensor-payload limit is checked before materialization.
@@ -144,3 +145,41 @@ Setup is 32.320023 s and execution with inline independent CPU/access checking
 is 60.265226 s. Those contended validation costs are not an isolated frame-rate
 benchmark. Its PPU remains the disclosed legacy host profile. Canonical trace
 words are counted separately from physically generated command tokens/forwards.
+
+## Literal vector replay
+
+The native physical journal now retains generated embedding/readout buffers
+alongside opaque convolution/recurrent writes. A fixed-point comparison includes
+both buffers bit for bit. Journal overflow keeps physical execution; owner and
+binding-generation checks reject foreign or expired writes. No CPU operation is
+decoded or calculated by this API.
+
+`FeedbackTape` requires that explicit native vector executor. It retains the
+existing bounded physical-cycle proof and compares both generated input buffers
+in addition to each command token before replay. Buffer copies and input keys
+count against the retained-write limit. A mismatch discards the tape at the
+exact intermediate numeric state and resumes physical tensor inference.
+Optional atomic HALT records additionally require no pending generated buffers.
+Rebinding a safe snapshot expires the old process-local tape.
+
+The existing token tape still requires its original executor. Combined-model
+ports, linked vector scheduling and HALT IO coalescing are not admitted by this
+new path. Active commercial token jobs retain their original circuit and route.
+There is no inference-speed or game-FPS claim from API qualification alone.
+
+The stock-HF/vector/journal selection passes eight cases in 162.72 s, with
+physical capture and literal replay checked throughout the original instruction
+stream. Thirty tape/atomic cases pass in 117.01 s; the vector HALT wake test
+passes in 5.79 s after its initial released-button level is corrected. These
+check every intermediate numeric/generated-buffer bit, changed readout fallback,
+capacity limits, external invalidation and safe-disk rebinding. The full-memory
+control selection passes 11 cases in 145.24 s against token, physical vector,
+replayed vector and independent phased CPU/bus replay. Closed HALT/branch cases
+exercise actual reuse. The earlier stock/control proof artifacts remain intact.
+
+```sh
+uv run pytest -q tests/test_feedback.py tests/test_feedback_journal.py
+uv run pytest -q tests/test_feedback_tape.py tests/test_forward_tape.py \
+  tests/test_atomic_tape.py -k 'not stock_hf'
+uv run pytest -q tests/test_feedback_control.py
+```

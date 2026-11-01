@@ -3,10 +3,12 @@ import copy
 import numpy as np
 import pytest
 import torch
+from test_native_journal import rewind_arrays
 
 from qwengameboy import checkpoint, core
 from qwengameboy.core_validate import compare, oracle
 from qwengameboy.feedback import FeedbackMachine, NativeFeedbackExecutor, StockExecutor, words
+from qwengameboy.idle_cache import same_state
 from qwengameboy.machine import Machine
 from qwengameboy.native_backend import NativeExecutor
 from qwengameboy.numpy_backend import Executor
@@ -43,6 +45,7 @@ def test_actual_stock_hf_vector_feedback_matches_independent_cpu_and_token_basel
         def __init__(self, _):
             self.stock = StockExecutor(model)
             self.numeric = Executor(model)
+            self.recorded = NativeFeedbackExecutor(model)
 
         @property
         def next_token(self):
@@ -55,6 +58,17 @@ def test_actual_stock_hf_vector_feedback_matches_independent_cpu_and_token_basel
         def forward(self, token):
             actual = self.stock.forward(token)
             assert self.numeric.forward(token) == actual
+            before = self.recorded.snapshot()
+            result, writes = self.recorded.capture_forward(token)
+            assert result == actual and writes is not None
+            after = self.recorded.capture_numeric_state()
+            rewind_arrays(self.recorded, before)
+            for name in ("feedback_pending", "feedback_trace"):
+                setattr(self.recorded, name, copy.deepcopy(before[name]))
+            self.recorded.replay_numeric_writes(writes)
+            self.recorded.position, self.recorded.next_token = self.stock.position, actual
+            assert self.recorded.matches_numeric_state(after)
+            assert same_state(self.numeric.snapshot(), self.recorded)
             assert self.stock.position == self.numeric.position
             if actual == core.FEEDBACK:
                 for name in ("feedback_pending", "feedback_trace"):
@@ -122,10 +136,7 @@ def test_pending_generated_embedding_safe_disk_continuation(emitted, tmp_path, b
                 wrapper(fresh)
         with pytest.raises(ValueError, match="not qualified"):
             fresh.enable_halt_io()
-        with pytest.raises(RuntimeError, match="not qualified"):
-            fresh.backend.capture_forward(core.STEP)
-        with pytest.raises(RuntimeError, match="not qualified"):
-            fresh.backend.capture_numeric_state()
+        assert fresh.backend.matches_numeric_state(fresh.backend.capture_numeric_state())
 
 
 def test_native_feedback_every_numeric_bit_matches_sparse_numpy(emitted):

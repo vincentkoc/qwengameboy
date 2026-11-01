@@ -417,6 +417,9 @@ class NativeExecutor(Executor):
         Overflow discards the journal without changing inference. This records
         no CPU operation and is not a proof that replay is eligible.
         """
+        return self._capture_forward(token, capacity, NativeExecutor.forward)
+
+    def _capture_forward(self, token, capacity, physical_forward):
         if type(capacity) is not int or not 1 <= capacity <= 1000000:
             raise ValueError("journal capacity must be 1..1000000")
         if self.model.journal:
@@ -436,7 +439,7 @@ class NativeExecutor(Executor):
         journal.count = journal.overflow = 0
         self.model.journal = c.pointer(journal)
         try:
-            result = NativeExecutor.forward(self, token)
+            result = physical_forward(self, token)
         finally:
             self.model.journal = None
         if journal.overflow:

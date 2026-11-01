@@ -5,6 +5,8 @@ boundary. Two additional frozen projections read its pre-final-norm residual.
 The host decodes trace bits but never assembles register-update embeddings.
 """
 
+from dataclasses import dataclass
+
 import numpy as np
 import torch
 from torch.nn import functional
@@ -12,7 +14,14 @@ from torch.nn import functional
 from . import core
 from .circuit import COMMIT, HALT, STEP, TRAP
 from .machine import Machine
-from .native_backend import NativeExecutor, c, fp
+from .native_backend import NativeExecutor, NumericWrites, c, fp
+
+
+@dataclass(frozen=True)
+class FeedbackWrites:
+    numeric: NumericWrites
+    pending: np.ndarray | None
+    trace: np.ndarray | None
 
 
 class StockExecutor:
@@ -62,7 +71,7 @@ class StockExecutor:
 
 
 class NativeFeedbackExecutor(NativeExecutor):
-    """Generic inputs_embeds arithmetic; no numeric replay/idle-cache admission."""
+    """Generic inputs_embeds arithmetic with explicit generated-buffer state."""
 
     vector_feedback = True
 
@@ -100,17 +109,51 @@ class NativeFeedbackExecutor(NativeExecutor):
             self.feedback_pending = self.feedback_trace = None
         return result
 
-    def capture_forward(self, *_args, **_kwargs):
-        raise RuntimeError("vector feedback numeric journals are not qualified")
+    def capture_forward(self, token, *, capacity=65536):
+        result, numeric = self._capture_forward(token, capacity, NativeFeedbackExecutor.forward)
+        if numeric is None:
+            return result, None
+        buffers = []
+        for value in (self.feedback_pending, self.feedback_trace):
+            if value is not None:
+                value = value.copy()
+                value.flags.writeable = False
+            buffers.append(value)
+        return result, FeedbackWrites(numeric, *buffers)
+
+    def replay_numeric_writes(self, writes):
+        if not isinstance(writes, FeedbackWrites):
+            raise TypeError("vector feedback requires its generated-buffer journal")
+        super().replay_numeric_writes(writes.numeric)
+        self.feedback_pending, self.feedback_trace = [
+            None if value is None else value.copy() for value in (writes.pending, writes.trace)
+        ]
 
     def apply_writes(self, *_args, **_kwargs):
         raise RuntimeError("vector feedback numeric journals are not qualified")
 
     def capture_numeric_state(self):
-        raise RuntimeError("vector feedback numeric fixed points are not qualified")
+        saved = super().capture_numeric_state()
+        for name in ("feedback_pending", "feedback_trace"):
+            value = getattr(self, name)
+            saved[name] = None if value is None else value.copy()
+        return saved
 
-    def matches_numeric_state(self, _saved):
-        raise RuntimeError("vector feedback numeric fixed points are not qualified")
+    def matches_numeric_state(self, saved):
+        for name in ("feedback_pending", "feedback_trace"):
+            if name not in saved:
+                return False
+            before, after = saved[name], getattr(self, name)
+            if before is None or after is None:
+                if before is not after:
+                    return False
+            elif (
+                not isinstance(before, np.ndarray) or before.dtype != np.float32
+                or before.shape != after.shape
+                or not np.array_equal(before.view(np.uint32), after.view(np.uint32))
+            ):
+                return False
+        return super().matches_numeric_state(saved)
 
 
 def words(bits, family_bits):

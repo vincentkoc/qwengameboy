@@ -3414,3 +3414,26 @@ CPU/phase SHA-256 values are
 The same saved CPU/host/reference state continues toward the next natural
 LCD-off boundary or frame target. This interval does not establish title or a
 matched performance comparison. The original battle and paired trade continue.
+
+## Exact vector-feedback numeric replay
+
+The standalone vector executor now journals both generated embedding/readout
+buffers alongside its opaque native numeric writes. Fixed-point proofs compare
+those buffers and every convolution/recurrent bit. The separate opt-in
+`FeedbackTape` also matches generated input/readout bytes before each reuse,
+counts retained buffers against its bounds and falls back to physical inference
+on a changed input. Atomic HALT replay requires empty pending buffers. Snapshot
+rebinding expires old journals/tapes; overflow preserves physical execution.
+The kernel arithmetic, CPU projections and checkpoint layouts are unchanged.
+
+Eight stock-HF/vector/journal cases pass in 162.72 s. Thirty tape/atomic cases
+pass in 117.01 s; the corrected initial joypad-level HALT fixture passes in
+5.79 s. Eleven full-memory control cases pass in 145.24 s, comparing original
+token, physical vector and replayed vector traces, host states and an independent
+phased CPU/bus. They include real closed HALT/branch reuse, interrupts, STOP,
+RAM execution and ROM/cartridge-RAM banks. Ruff passes.
+
+This API qualification has no new latency or FPS claim. Combined-model ports,
+linked vector execution and HALT IO coalescing remain rejected by this path.
+The active commercial jobs continue their existing token circuits and caches.
+Next is a matched full-memory replay benchmark with checks outside timing.
