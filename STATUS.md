@@ -4719,3 +4719,20 @@ battle is frame878, uninterrupted packet boot frame1260; neither final gate is
 claimed. A two-candidate generic qkv prefix experiment was withdrawn after its
 bounded screens showed no consistent improvement; production arithmetic remains
 unchanged. [Rejected screen](docs/PERFORMANCE.md#withdrawn-generic-qkv-prefix-screen).
+
+
+## Exact packed-history equality
+
+Integer-history equality now recognizes identical already-admitted immutable
+compressed chunks and exact tuple tails. Different encodings still compare every
+decoded row; admission and overflow/stream checks are unchanged. Packed events
+already had this optimization. All33 focused integer/event-history cases pass
+in3.91 s, including a no-decoding identical-chunk check, alternate compression,
+changed tails and width differences.
+
+An ABBA comparison of the same four full retained CPU/phase histories takes
+30.990334/32.227168 s with the pinned original method versus0.004898/0.004677 s
+with exact byte/tail comparison. All38,858,860 rows are represented by separately
+allocated admitted payloads; loading/admission are outside timing. This removes
+redundant verification decoding, without inference speedup or FPS claims.
+[Scope and raw costs](docs/PERFORMANCE.md#exact-admitted-history-equality).

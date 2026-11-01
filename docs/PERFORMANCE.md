@@ -3024,3 +3024,38 @@ Both production source files are restored exactly to`e3d9648`; patches/reports
 remain private to explain the rejection without shipping optional complexity.
 Initial report SHA-256`c05c683c816d20ff9c2daaf9edb8903f80638c90d01b55a8cd5517b210939a75`;
 incremental SHA-256`8c86d7b47ed16c747f8528c37fd8e848176a7aed924d11ceadc3686ea93e4548`.
+
+
+## Exact admitted-history equality
+
+`PackedHistory.__eq__` has a positive fast path when both admitted histories
+have the same width, identical immutable compressed bytes and exact tuple tails.
+This implies the same rows without decoding them repeatedly. Alternate valid
+encodings, changed payloads/tails or other sequence types retain the ordinary
+exact row comparison. Load-time validation is unchanged. PackedEvents already
+has its equivalent fast path.
+
+A private ABBA benchmark extracts the original equality method from pinned
+`e3d96488f312a63ad5d7618deb20ab580ecc0f27` and compares the same four integer
+histories against independently allocated byte-identical payloads. Row counts
+are2,538,416 /16,967,999 /2,512,657 /16,839,788 (widths29/2/29/2), totaling
+38,858,860. Source snapshot SHA-256 is
+`ce3b2ab895266f8bf25ec8dc1ac0e08e1cdac02c14bb81899e97ba1cfdfe89b2`.
+Loading takes1.259530 wall/1.256031 process CPU s; loading, independent payload
+allocation and full admission are all outside equality timing.
+
+| Method in execution order | Wall s | Process CPU s |
+|---|---:|---:|
+| original decoded comparison | 30.990334 | 30.739663 |
+| exact admitted byte/tail comparison | 0.004898 | 0.004827 |
+| exact admitted byte/tail comparison | 0.004677 | 0.004668 |
+| original decoded comparison | 32.227168 | 31.830435 |
+
+Source and candidate hash guards pass. The local Darwin arm64 host has other
+active task jobs; these are storage-verification measurements, without CPU
+inference/FPS or residency-ratio claims. Cumulative process peak RSS is
+1,624,113,152 bytes. Report SHA-256:
+`ed4af9f99474fdbc953d66f55e9407f09a829eed25359b82b2ef8e7c2880aefd`.
+The33 focused integer/event-history tests pass in3.91 s. Tests forbid decoding
+on identical admitted chunks, exercise level9 versus level1 compression, detect
+changed rows, and preserve empty/different-width equality semantics.

@@ -131,3 +131,29 @@ def test_snapshot_containers_do_not_share_mutable_chunks_or_tail():
     copied.append((9,))
     assert original[-1] == (7,) and copied[-1] == (9,)
     assert hashlib.sha256(copied.encoded()[0][0]).digest() == before
+
+
+def test_identical_admitted_chunks_compare_without_decoding(monkeypatch):
+    original = PackedHistory(2, [(i, -i) for i in range(ROWS + 7)])
+    copied = original.copy()
+    restored = PackedHistory.from_encoded(2, *original.encoded())
+
+    def forbidden(*_args):
+        raise AssertionError("identical admitted bytes must not decode rows")
+
+    monkeypatch.setattr(PackedHistory, "_array", staticmethod(forbidden))
+    assert original == copied == restored
+
+
+def test_different_encoding_falls_back_to_exact_rows_and_detects_changes():
+    rows = [(i, -i) for i in range(ROWS + 7)]
+    original = PackedHistory(2, rows)
+    chunks, tail = original.encoded()
+    changed_encoding = [zlib.compress(zlib.decompress(chunk), level=9) for chunk in chunks]
+    assert changed_encoding != chunks
+    equivalent = PackedHistory.from_encoded(2, changed_encoding, tail)
+    assert original == equivalent == rows
+    equivalent._tail[-1] = (0, 0)
+    assert original != equivalent
+    assert PackedHistory(1) == PackedHistory(2)
+    assert original != PackedHistory(1, [(i,) for i in range(ROWS + 7)])

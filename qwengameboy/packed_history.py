@@ -104,6 +104,13 @@ class PackedHistory(Sequence):
             yield block
 
     def __eq__(self, other):
+        if (
+            type(other) is PackedHistory
+            and self.width == other.width
+            and self._chunks == other._chunks
+            and self._tail == other._tail
+        ):
+            return True
         if not isinstance(other, Sequence):
             return NotImplemented
         return len(self) == len(other) and all(a == b for a, b in zip(self, other))
