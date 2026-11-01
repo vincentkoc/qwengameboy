@@ -12,10 +12,14 @@ from . import core as k
 
 
 class CartridgeOracle:
-    def __init__(self, data, memory):
+    def __init__(self, data, memory, *, source_dir=None):
         self.directory = tempfile.TemporaryDirectory(prefix="qgb-cartridge-oracle-")
         library = Path(self.directory.name) / "probe.dylib"
-        source = Path(__file__).resolve().parents[1] / "tests/oracles/peanut_prepare.c"
+        source = (
+            Path(source_dir)
+            if source_dir
+            else Path(__file__).resolve().parents[1] / "tests/oracles"
+        ) / "peanut_prepare.c"
         subprocess.run(
             ["cc", "-O2", "-shared", "-fPIC", str(source), "-o", str(library)],
             check=True,
@@ -34,10 +38,13 @@ class CartridgeOracle:
             ctypes.c_void_p,
             ctypes.c_void_p,
         ]
-        self.library.cartridge_ei_settled.argtypes = [ctypes.c_void_p]
-        self.library.cartridge_ei_settled.restype = ctypes.c_int
-        self.library.cartridge_serial_never_connected.argtypes = [ctypes.c_void_p]
-        self.library.cartridge_serial_never_connected.restype = ctypes.c_int
+        self.admission_observers = {}
+        for name in ("ei_settled", "serial_never_connected"):
+            observer = getattr(self.library, "cartridge_" + name, None)
+            if observer is not None:
+                observer.argtypes = [ctypes.c_void_p]
+                observer.restype = ctypes.c_int
+            self.admission_observers[name] = observer
         self.library.cartridge_destroy.argtypes = [ctypes.c_void_p]
         self.data = ctypes.create_string_buffer(data)
         io = bytearray(256)
@@ -100,11 +107,17 @@ class CartridgeOracle:
 
     def ei_settled(self):
         """Conservative reference-only admission check; never a CPU input."""
-        return bool(self.library.cartridge_ei_settled(self.context))
+        return self._admission("ei_settled")
 
     def serial_never_connected(self):
         """No reference cable has ever been attached; not a bit-phase export."""
-        return bool(self.library.cartridge_serial_never_connected(self.context))
+        return self._admission("serial_never_connected")
+
+    def _admission(self, name):
+        observer = self.admission_observers[name]
+        if observer is None:
+            raise ValueError(f"pinned C source predates the {name} admission observer")
+        return bool(observer(self.context))
 
     def initial_state(self):
         """Read-only declared-start data, NOT a complete machine snapshot."""

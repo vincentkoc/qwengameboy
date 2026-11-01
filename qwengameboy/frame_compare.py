@@ -16,6 +16,7 @@ from .bootproof import verified_input
 from .bootstate import FORMAT, private_path
 from .player import Action
 from .reference_play import ReferencePlay, write_private
+from .reference_sources import reference_sources
 
 
 def check_transitions(transitions):
@@ -177,6 +178,10 @@ def main():
     p.add_argument("--source", type=Path, required=True)
     p.add_argument("--checked", type=Path, required=True)
     p.add_argument(
+        "--reference-revision",
+        help="full local Git commit containing the source's exact C oracle/adapter/exporter hashes",
+    )
+    p.add_argument(
         "--recipe",
         type=Path,
         help="optional external recipe; default uses source's embedded recipe",
@@ -195,23 +200,25 @@ def main():
             private_path(path)
     data = verified_input(args.manifest, args.name)
     source, checked = (checkpoint.load_snapshot(path) for path in (args.source, args.checked))
-    play = (
-        ReferencePlay(data, args.recipe, None)
-        if args.recipe
-        else ReferencePlay.replay(data, source["recipe"])
-    )
-    try:
-        result = compare_frame(
-            data,
-            source,
-            checked,
-            play,
-            args.marker,
-            args.transition,
-            completed_script=args.completed_script,
+    with reference_sources(args.reference_revision, source) as sources:
+        play = (
+            ReferencePlay(data, args.recipe, None, oracle_sources=sources)
+            if args.recipe
+            else ReferencePlay.replay(data, source["recipe"], oracle_sources=sources)
         )
-    finally:
-        play.close()
+        try:
+            result = compare_frame(
+                data,
+                source,
+                checked,
+                play,
+                args.marker,
+                args.transition,
+                completed_script=args.completed_script,
+            )
+        finally:
+            play.close()
+    result["reference_source_revision"] = args.reference_revision
     write_private(args.private_report, (json.dumps(result, indent=2) + "\n").encode())
     print(
         json.dumps(

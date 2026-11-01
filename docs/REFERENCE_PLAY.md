@@ -47,3 +47,34 @@ treats it as a faithful hardware save state. Any future prepared-start runner
 must declare and qualify its initial peripheral conditions independently.
 Original fixtures verify read-only state extraction, exact VRAM/ERAM bytes,
 private disk round trip, mode 0600 and in-repository path rejection.
+
+
+## Replaying a historical preparation
+
+A recipe's C identity must remain exact even after the adapter gains new
+observers. `frame_compare --reference-revision FULL_COMMIT_SHA` reads only the
+three required C/header blobs from that local commit. It verifies all recorded
+header, adapter and exporter SHA-256 values before compilation, preserving the
+header's embedded license. It neither checks out history nor fetches missing
+objects; Git lazy fetching is explicitly disabled. Missing history, a tag or
+abbreviated revision, missing provenance, or any hash mismatch rejects.
+
+Without a pin, the comparison verifies the current three source files and
+rejects any mismatch; there is no automatic fallback or recipe rewriting.
+The existing ROM/profile/recipe/counters/pixels/state and admission checks remain.
+Older C exports without a newer EI or unclocked-serial observer cannot make that
+admission claim. Replaying an older source does not silently grant one.
+
+Twelve source-pin tests pass in 7.57 s, including an actual original cartridge
+under the historical C sources and exact replay of its guest-written RAM,
+pixels, CPU state and counters. Three unchanged reference-play regressions also
+pass in the earlier 15-case selection (11.17 s). The actual compiled-frame,
+marker, disk/export and provenance regression passes in 60.01 s.
+
+The private original evolution continuation (28,070 checked records / 145,012 T)
+now also matches all 23,040 C pixels and five state bytes over two newly rendered
+intervals under its recorded source revision. That frame is still white and is
+not exported as a meaningful result. This comparator currently requires
+continuous complete display cadence; LCD power cycles still reject rather than
+being hidden by a frame-number offset. Observing those transitions independently
+is a separate next gate.

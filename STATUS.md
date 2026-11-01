@@ -2165,3 +2165,22 @@ Its next display intervals remain under scalar CPU/access checks. Independent
 pixel replay requires the recipe's original C adapter/exporter hashes; local
 history contains the exact source revision. No new screenshot or full-animation
 completion is claimed before that comparison passes.
+
+
+Historical reference frame replay now accepts an explicit full local Git source
+pin. All three recorded C/header/exporter hashes must agree; lazy downloads,
+checkout changes, recipe rewrites and inferred admission observers are excluded.
+Current-source replay also verifies the exporter hash. Twelve source/guard/
+original-cartridge cases pass in 7.57 s; the compiled-frame/export/provenance
+regression passes in 60.01 s. The original evolution's checked three-frame
+continuation now also matches all independent C pixels and five state bytes.
+Its frame remains white. LCD-off synthetic C callbacks and later visible-frame
+alignment need a separate observer; the current comparator retains its strict
+continuous-cadence guard.
+
+Uninterrupted boot reaches 496,675 checked records / 3,093,552 T / 32 frames,
+still white. Its latest budget uses 28.468447 s setup, 1,171.311425 s execution
+and 3.590989 s saving; these costs are separate, not a segment-to-segment speed
+comparison. It resumes its exact state with the qualified complete-normalization
+kernel and schema-12 host, preserving the coefficient checkpoint and original
+bus/serial/DMA profiles. No uninterrupted title is claimed.

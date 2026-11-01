@@ -51,13 +51,18 @@ def png(frame):
 
 
 class ReferencePlay:
-    def __init__(self, data, record_path, image_path, *, saved_record=None):
+    def __init__(self, data, record_path, image_path, *, saved_record=None, oracle_sources=None):
         if saved_record is not None and record_path is not None:
             raise ValueError("choose an embedded recipe or a private recipe path")
         self.record_path = private_path(record_path) if record_path is not None else None
         self.image_path = private_path(image_path) if image_path is not None else None
         self.data = data
-        source = Path(__file__).resolve().parents[1] / "tests/oracles"
+        source = (
+            Path(oracle_sources)
+            if oracle_sources
+            else Path(__file__).resolve().parents[1] / "tests/oracles"
+        )
+        self.oracle_sources = source
         identity = {
             "format": "qwengameboy.reference-play.v1",
             "rom_sha256": hashlib.sha256(data).hexdigest(),
@@ -70,7 +75,7 @@ class ReferencePlay:
             ).hexdigest(),
         }
         self.record = dict(identity, actions=[])
-        self.probe = CartridgeOracle(data, post_firmware()[1])
+        self.probe = CartridgeOracle(data, post_firmware()[1], source_dir=source)
         self.frames = self.instructions = self.cycles = 0
         self.pixels = bytes(160 * 144)
         try:
@@ -92,9 +97,9 @@ class ReferencePlay:
             raise
 
     @classmethod
-    def replay(cls, data, record):
+    def replay(cls, data, record, *, oracle_sources=None):
         """Replay an embedded recipe without writing a recipe or image file."""
-        return cls(data, None, None, saved_record=record)
+        return cls(data, None, None, saved_record=record, oracle_sources=oracle_sources)
 
     def execute(self, action):
         for _ in range(action.frames):
@@ -141,9 +146,7 @@ class ReferencePlay:
             "recipe": copy.deepcopy(self.record),
             "summary": self.summary(),
             "exporter_sha256": hashlib.sha256(
-                (
-                    Path(__file__).resolve().parents[1] / "tests/oracles/peanut_prepare.c"
-                ).read_bytes()
+                (self.oracle_sources / "peanut_prepare.c").read_bytes()
             ).hexdigest(),
             "state": self.probe.initial_state(),
             "pixels": self.pixels,
