@@ -143,6 +143,73 @@ strategy, vision, commercial boot, trading or general hardware fidelity. The
 matched int8 candidate is rejected as described below. No int8 frame or speed
 claim is made.
 
+## Pretrained acceptance with emitted vector feedback
+
+Source `ecb0f1e` passes the same guided two-turn homebrew using the opt-in
+[generated-embedding CPU protocol](VECTOR_FEEDBACK.md). A fresh combined safe
+file generates both RIGHT/1 actions and completed frames. All 5,928 retirements
+and accesses replay independently after timing; all 23,040 pixels match pinned
+C and the coordinate formula. All 28 retained stock pretrained logit vectors
+match byte for byte, including after language/CPU interleaving. Disk rewind and
+a fresh combined loader preserve language logits, CPU numeric bits and host
+state. The trace and raw pixel hashes equal the token acceptance above.
+
+This local CPU-only Darwin arm64 run observes 18 logical CPUs, four Torch threads
+and CPU capability DEFAULT. Three existing commercial proof jobs stay active
+throughout. It is functional and latency evidence under contention, not an
+isolated benchmark or a wall-time comparison with the earlier AWS machine.
+
+| Measurement | First decision/frame | Following decision/frame |
+| --- | ---: | ---: |
+| Decision wall / process CPU (s) | 31.420444 / 52.507946 | 36.013461 / 53.954470 |
+| Input / generated language tokens | 582 / 13 | 485 / 13 |
+| Prefill wall / process CPU (s) | 7.730730 / 24.547028 | 7.582707 / 23.934535 |
+| First token wall (s) | 7.730973 | 7.582962 |
+| Decode wall / process CPU (s) | 23.668603 / 27.941031 | 28.430016 / 30.019270 |
+| Action bridge wall / process CPU (s) | 0.004025 / 0.004027 | 0.000078 / 0.000078 |
+| Completed frame wall / process CPU (s) | 44.495536 / 44.305238 | 41.398649 / 41.169329 |
+| Actual instructions / physical CPU forwards | 2,991 / 68,317 | 2,926 / 67,390 |
+| Instructions / forwards per wall second | 67.220 / 1,535.368 | 70.679 / 1,627.831 |
+
+Setup through the three-instruction input boundary is 11.534573 s wall /
+10.283000 s process CPU, excluding imports and prior CPU compilation/emission.
+Compilation takes 5.969585 s and emission 16.277557 s wall. Setup components are:
+
+| Component | Wall / process CPU s |
+| --- | ---: |
+| CPU coefficient load | 0.765079 / 0.759352 |
+| Native compile/load | 1.021440 / 0.010287 |
+| Pinned learned file verification | 0.758180 / 0.740556 |
+| Source language assembly | 2.350728 / 2.331614 |
+| Combined save/hash | 1.248632 / 1.131866 |
+| Fresh combined load/hash | 3.849136 / 3.788038 |
+| Machine initialization | 0.966162 / 0.958111 |
+| Tokenizer | 0.234478 / 0.224282 |
+| Guest preparation | 0.032534 / 0.032357 |
+
+The native compiler's child CPU is excluded from parent process CPU. Subsequent
+snapshot save takes 0.215328 / 0.214473 s and the continuation fresh load
+3.312601 / 3.305123 s. Independent CPU/access replay takes 0.055942 / 0.055894 s
+after timing. RSS high-water after frames is 5,740,609,536 bytes; final
+9,452,371,968 bytes includes independent models and fresh-loader checks.
+Neither is an isolated steady-resident measurement.
+
+The combined file is 1,951,580,772 bytes, SHA-256
+`d83d7d7f0b45242b13dd9c6bbeaa83193dbd05e739d336c501d0b6df3a9b1ca1`.
+Its registered exact CPU payload is 446,007,540 bytes and learned parameters
+1,504,786,048 bytes, with 256 learned buffer bytes. The sparse CPU source file
+is 446,778,068 bytes, SHA-256
+`bb6d7566b9070132c8fc017cbb29e46a28a1f1e9220522c7323e10d6e75a608b`.
+The retained private report binds all ten runtime sources. No model files or
+machine-local proof receipts enter Git.
+
+Physical CPU forwards fall from 149,074 to 68,317 and 146,392 to 67,390 for the
+same canonical guest workload: exactly 27 fewer per retirement. The matched
+same-host short-program comparison is in [PERFORMANCE.md](PERFORMANCE.md).
+This full-frame run does not supply a matched same-host wall-time baseline.
+The legacy host profiles, initial-only guest direction poll and guided task
+limitations above remain. This establishes no commercial boot or trade claim.
+
 ## Optional CPU int8 learned projections
 
 `--language-int8` converts learned layer projections to symmetric per-output-row

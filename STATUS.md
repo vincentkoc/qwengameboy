@@ -3021,8 +3021,50 @@ pending-vector case preserves language logit bytes and every CPU state bit
 across a language call, disk snapshot and fresh combined-file loader. No CPU
 trace enters the language context.
 
-These language fixtures are untrained. The real pretrained vector two-frame
-acceptance is prepared, not claimed. Its runner emits proof v2 with additional
-feedback source hashes and byte-level stock-logit checks. Existing token proof
-v1 is retained; the v1 replay exporter rejects the new format. Fifteen replay/
-demo regressions pass in 8.22 s. Commercial jobs retain their loaded runtimes.
+These language fixtures are untrained. The separate real pretrained acceptance
+now passes as recorded below. Its runner emits proof v2 with additional feedback
+source hashes and byte-level stock-logit checks. Existing token proof v1 remains
+supported. Fifteen replay/demo regressions passed in 8.22 s before the v2 export
+extension. Commercial jobs retain their loaded runtimes.
+
+## Actual pretrained vector-feedback acceptance and replay
+
+Source checkpoint `ecb0f1e` passes the real pinned Qwen3.5-0.8B bf16 two-turn
+acceptance. A fresh combined safe file produces two valid RIGHT/1 actions,
+executes two completed original homebrew frames and returns a text observation
+to preserved language state. All 5,928 retirements and phased accesses replay
+independently after timing. All 23,040 pixels match pinned C and the coordinate
+formula; all 28 retained stock pretrained logit vectors match byte for byte.
+Safe disk rewind and a fresh loader preserve language, all CPU numeric bits and
+host state exactly. The CPU trace and raw frame hashes equal the retained token
+proof: `a434b45fd8d68c0802727a656313c16108e00ace32a3a35dd7eb866b7c55ec47`
+and `ac6074d11ff11b47f8e6692f6a4fea483dc20d099ed979e5dc65eb29567127c9`.
+
+The local Darwin arm64 CPU-only run observes 18 logical CPUs and four Torch
+threads, with three existing commercial jobs active throughout. Setup is
+11.534573 s wall / 10.283000 s process CPU, excluding imports and prior CPU
+compilation/emission (5.969585 / 16.277557 s wall). Decisions take 31.420444 /
+36.013461 s wall; compiled frames take 44.495536 / 41.398649 s wall and
+44.305238 / 41.169329 s process CPU. Frames retire 2,991 / 2,926 instructions
+using 68,317 / 67,390 physical forwards. Relative to the same canonical token
+workload this removes exactly 27 forwards per retirement. The old benchmark ran
+on different hardware; these wall times do not establish its speedup. Detailed
+setup/prefill/decode/throughput/RSS evidence is in MERGED_MODEL.md.
+
+The combined file is 1,951,580,772 bytes, SHA-256
+`d83d7d7f0b45242b13dd9c6bbeaa83193dbd05e739d336c501d0b6df3a9b1ca1`.
+The opt-in CPU file is 446,778,068 bytes, SHA-256
+`bb6d7566b9070132c8fc017cbb29e46a28a1f1e9220522c7323e10d6e75a608b`.
+Both and the report/PNG/continuation remain private and outside Git.
+
+The offline HTML exporter now admits v2 only with its explicit vector protocol,
+the two additional source hashes and passing frame/action/logit evidence. All
+18 export/admission/navigation tests pass in 1.91 s. The real private export is
+9,140 bytes with SHA-256
+`cf92f68551d4b4c0ea03eb3c4b3508999ae20641d5f00b1a75634c4d9dd12b80`.
+It performs no inference. Browser visual inspection remains unavailable; source,
+pixels and scripted navigation are checked. Existing meaningful commercial PNG
+and GIF exports are preserved. Host peripherals use the disclosed legacy
+profiles here; no new strategy, vision, cartridge boot, battle or trade result
+is claimed. Continuous commercial jobs remain active; peripheral edge fidelity
+and their natural proof milestones remain the next independent work.

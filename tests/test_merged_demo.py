@@ -167,6 +167,58 @@ def test_declared_source_revision_is_compared_to_each_retained_source_hash(retai
         verify_sources(report, "main")
 
 
+def test_vector_proof_discloses_generated_embeddings_and_requires_extra_sources(
+    retained, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from qwengameboy.merged_demo import FEEDBACK_BOUNDARY, FEEDBACK_SOURCES, SOURCES
+
+    report, image = retained
+    report.update(
+        format="qwengameboy.merged-proof.v2",
+        cpu_feedback=True,
+        cpu_feedback_boundary=FEEDBACK_BOUNDARY,
+    )
+    report["source_hashes"] = {name: digest(name.encode()) for name in SOURCES + FEEDBACK_SOURCES}
+    seen = []
+
+    def git_show(args, **_kwargs):
+        seen.append(args[2].split("/")[-1])
+        return SimpleNamespace(stdout=seen[-1].encode())
+
+    monkeypatch.setattr("qwengameboy.merged_demo.subprocess.run", git_show)
+    verify_sources(report, "a" * 40)
+    assert tuple(seen) == SOURCES + FEEDBACK_SOURCES
+    page = render(report, image, "a" * 40, "d" * 64)
+    assert "generated inputs_embeds from two frozen projections" in page
+    report["source_hashes"].pop(FEEDBACK_SOURCES[-1])
+    with pytest.raises(ValueError, match="source differs"):
+        verify_sources(report, "a" * 40)
+
+
+@pytest.mark.parametrize("corruption", ["old-format", "missing-mode", "boundary", "forwards"])
+def test_mislabeled_vector_feedback_rejected(retained, corruption):
+    from qwengameboy.merged_demo import FEEDBACK_BOUNDARY
+
+    report, image = retained
+    report.update(
+        format="qwengameboy.merged-proof.v2",
+        cpu_feedback=True,
+        cpu_feedback_boundary=FEEDBACK_BOUNDARY,
+    )
+    if corruption == "old-format":
+        report["format"] = "qwengameboy.merged-proof.v1"
+    elif corruption == "missing-mode":
+        report.pop("cpu_feedback")
+    elif corruption == "boundary":
+        report["cpu_feedback_boundary"] = "unqualified"
+    else:
+        report["executions"][0]["cpu_forward_tokens"] = 1
+    with pytest.raises(ValueError):
+        evidence(report, image)
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="optional local JS runtime")
 def test_actual_export_script_navigates_both_decisions_and_frames(retained):
     report, image = retained

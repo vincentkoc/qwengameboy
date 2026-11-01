@@ -25,7 +25,12 @@ python -m qwengameboy.merged_demo --report PRIVATE_PROOF_DIR/proof.json \
   --source-commit FULL_PROOF_SOURCE_COMMIT --output PRIVATE_DEMO.html
 ```
 
-The complete source commit must match all eight retained implementation hashes.
+The complete source commit must match all eight retained implementation hashes
+for token feedback, or all ten for the explicit vector-feedback proof v2.
+The latter requires a CPU checkpoint emitted with `feedback=True`; the proof
+runner selects its adapter from the combined file's declaration. Both actual
+pretrained acceptances pass. Vector feedback uses emitted generated embeddings
+and a custom scheduler, not ordinary `model.generate()` for CPU phases.
 The exporter admits the passing pinned bf16 fixture, decodes the actual PNG,
 checks image/pixel hashes and the original homebrew formula, and checks the
 report's CPU, stock-logit, continuation, action and count assertions. A rejected
@@ -42,11 +47,12 @@ The second action advances the live machine; this guest polls direction only
 during initial sprite setup. No autonomous strategy, commercial boot or trade is
 established. No public posting or visibility change is implied.
 
-The retained real export passes source/hash admission at proof source `bc3a2ee`.
-Thirteen exporter regressions cover mismatched evidence, private-field omission,
-HTML escaping, source revision binding and execution of all four navigation steps
-in a local JavaScript runtime. Two existing independent-checker regressions also
-pass (15 tests, 9.86 s). Browser access is unavailable on the worker, so rendered
+The retained token export passes source/hash admission at proof source `bc3a2ee`;
+the vector export passes at `ecb0f1e`. Eighteen exporter regressions cover
+mismatched evidence/protocol, missing vector source hashes, private-field
+omission, HTML escaping, source revision binding and execution of all four
+navigation steps in a local JavaScript runtime (1.91 s). Browser access is
+unavailable on the worker, so rendered
 visual inspection of this HTML remains unverified. The embedded original PNG
 retains its independent pixel proof.
 

@@ -52,8 +52,8 @@ That limit excludes runtime caches and process overhead; it is not an RSS cap.
 The full-memory dense circuit exceeds it and is not a stock performance route.
 Nonzero supplied inert-attention coefficients, missing auxiliary declarations,
 unknown names and shape mismatches are rejected. Ordinary stock AutoModel loading
-of the extension is not qualified. No pretrained full-frame feedback, commercial
-boot, battle or trade result is claimed for this mode.
+of the extension is not qualified. Commercial boot, battle and trade remain
+unqualified for this mode.
 
 The safe-file stock test passes byte-for-byte comparisons of every parameter and
 buffer, including nonpersistent rotary state, and all 50 physical-forward logit
@@ -76,14 +76,24 @@ pending generated vector survives an intervening language call, safe disk
 snapshot and fresh combined-file loader with exact CPU numeric bits, language
 logit bytes, host/input/phase history and no repeated CPU preparation. Learned
 int8 conversion mechanics also preserve the exact auxiliary coefficients.
-These fixtures use untrained language weights; they do not establish pretrained
-action/frame acceptance for vector mode.
+These fixtures use untrained language weights; the separate real pretrained
+acceptance below establishes guided action/frame continuation.
 
 The real proof runner labels vector results `qwengameboy.merged-proof.v2`, binds
 the additional feedback implementation hashes and checks all retained stock
-pretrained logit bytes. Its old token reports retain v1. The existing v1 HTML
-replay exporter does not admit v2. Fifteen independent replay and existing demo
-admission cases pass in 8.22 s.
+pretrained logit bytes. Its old token reports retain v1. The HTML exporter admits
+both protocols, requires the two additional source hashes for v2 and discloses
+generated embeddings and custom scheduling. Eighteen export/admission/navigation
+cases pass in 1.91 s.
+
+At source `ecb0f1e`, the pinned pretrained bf16 bank generates two valid RIGHT/1
+actions and completes both original homebrew frames through this CPU protocol.
+All 5,928 retirements/accesses replay independently after timing, all 23,040
+pixels match independent C and the formula, and all 28 retained stock language
+logit vectors match byte for byte. Disk rewind and fresh combined-file loading
+preserve both banks and host state. The trace and frame hashes also equal the
+retained token-mode proof. See [MERGED_MODEL.md](MERGED_MODEL.md) for the measured
+local workload and its contention; this is not an isolated cross-host speedup.
 
 ## Control and banking qualification
 

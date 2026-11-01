@@ -2035,6 +2035,15 @@ commercial jobs and scoped qualification tests are active during measurement.
 These short checked workload results do not establish isolated game latency,
 game FPS, pretrained merged-bank speed or commercial compatibility.
 
+The subsequent real pretrained combined-bank vector proof at `ecb0f1e` passes
+two completed frames. It removes exactly 27 physical forwards per retirement
+from the same canonical token workload and preserves independent CPU/pixel
+checks and all stock language logits. Its local contended frame wall times are
+44.495536 / 41.398649 s, with setup excluded. The retained token full-frame
+benchmark used a different host, so these are not a matched wall-time speedup.
+See [MERGED_MODEL.md](MERGED_MODEL.md) for separate setup, prefill, decode,
+bridge, frame, process CPU, throughput and high-water RSS measurements.
+
 The initial four-pair execution passed its checks but its final report writer
 failed on an unsupported `Path.open(opener=...)` argument. The writer was fixed;
 the complete repeated run above is the retained private evidence. The earlier

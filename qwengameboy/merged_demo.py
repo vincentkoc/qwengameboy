@@ -30,6 +30,29 @@ SOURCES = (
     "native_backend.py",
     "numpy_backend.py",
 )
+FEEDBACK_SOURCES = ("feedback.py", "feedback_weights.py")
+FEEDBACK_BOUNDARY = (
+    "model-generated inputs_embeds and canonical trace readout; emitted GDN register commit"
+)
+TOKEN_BOUNDARY = "serialized generated field tokens update emitted register heads"
+
+
+def vector_protocol(report):
+    if report.get("format") == "qwengameboy.merged-proof.v1":
+        if (
+            report.get("cpu_feedback", False) is not False
+            or report.get("cpu_feedback_boundary", TOKEN_BOUNDARY) != TOKEN_BOUNDARY
+        ):
+            raise ValueError("token proof cannot declare vector feedback")
+        return False
+    if report.get("format") == "qwengameboy.merged-proof.v2":
+        if (
+            report.get("cpu_feedback") is not True
+            or report.get("cpu_feedback_boundary") != FEEDBACK_BOUNDARY
+        ):
+            raise ValueError("vector proof requires its explicit generated-embedding boundary")
+        return True
+    raise ValueError("a completed merged proof report is required")
 
 
 def digest(data):
@@ -40,21 +63,20 @@ def verify_sources(report, commit):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("source commit must be a complete lowercase Git SHA")
     root = Path(__file__).resolve().parents[1]
-    for name in SOURCES:
+    for name in SOURCES + (FEEDBACK_SOURCES if vector_protocol(report) else ()):
         source = subprocess.run(
             ["git", "show", f"{commit}:qwengameboy/{name}"],
             cwd=root,
             check=True,
             capture_output=True,
         ).stdout
-        if digest(source) != report["source_hashes"][name]:
+        if digest(source) != report["source_hashes"].get(name):
             raise ValueError(f"proof source differs from declared commit: {name}")
 
 
 def evidence(report, encoded):
     """Admit only the passing bf16 two-turn fixture and its retained pixels."""
-    if report.get("format") != "qwengameboy.merged-proof.v1":
-        raise ValueError("a completed merged proof report is required")
+    vector = vector_protocol(report)
     expected_provenance = {
         "model": MODEL,
         "revision": REVISION,
@@ -109,6 +131,10 @@ def evidence(report, encoded):
         for key in ("instructions", "cpu_forward_tokens"):
             if type(execution[key]) is not int or execution[key] <= 0:
                 raise ValueError("positive actual CPU instruction and token counts required")
+        if execution["cpu_forward_tokens"] < execution["instructions"] * (2 if vector else 29):
+            raise ValueError(
+                "physical forwards cannot omit the declared register-feedback protocol"
+            )
         fields = {
             "decision_s": decision["wall_seconds"],
             "prefill_s": decision["prefill_wall_seconds"],
@@ -137,6 +163,9 @@ def evidence(report, encoded):
         "stock_calls": language["stock_call_count"],
         "threads": report["torch_threads"],
         "cpus": report["logical_cpu_count"],
+        "protocol": "generated inputs_embeds from two frozen projections; register updates in emitted GDN heads"
+        if vector
+        else "generated field tokens consumed by emitted register heads",
     }
 
 
@@ -192,7 +221,7 @@ details{margin:24px 0}#blank{min-height:330px;display:grid;place-content:center;
 <section class="panel"><h2>What was checked</h2><p id="checks"></p>
 <p>Frozen pretrained Qwen3.5-0.8B text layers and exact emitted CPU blocks share one custom routed model and safe weight file. Language and machine caches remain separate. The host supplies PPU, DMA, timer, joypad and other peripherals. Raw CPU tokens stay out of language context.</p>
 <p>This is a guided RIGHT/1 smoke task using text observations. The guest polls direction during initial sprite setup; the second action advances the live machine without polling direction again. It establishes no autonomous strategy, vision, commercial boot or trade result. End-of-M bus sampling and legacy host peripheral profiles were used.</p>
-<p id="hardware"></p><p>Setup and all independent checking are outside frame execution. See the measured wall and CPU times above; no real-time game FPS is claimed.</p></section>
+<p id="protocol"></p><p id="hardware"></p><p>Setup and all independent checking are outside frame execution. Timings belong to the recorded host and run; this replay does not establish isolation. No real-time game FPS is claimed.</p></section>
 <details><summary>Hashes and reproduction</summary><dl>__HASHES__</dl>
 <p>The retained report asserts the independent checks; this export binds its image and source hashes and does not rerun or cryptographically attest those checks.</p>
 <pre>python -m qwengameboy.mergedproof --language PINNED_QWEN_DIR \\
@@ -227,6 +256,7 @@ function update(){
 }
 document.getElementById('checks').textContent=`${proof.checked.toLocaleString()} CPU retirements and bus phases independently replayed; 23,040 pixels match pinned C and the original formula; ${proof.stock_calls} retained language logit vectors match unchanged stock pretrained Qwen bit for bit. Both state banks resume exactly after disk and fresh-loader continuation.`;
 document.getElementById('hardware').textContent=`Recorded CPU-only workload: ${proof.cpus} observed logical CPUs, ${proof.threads} Torch threads, bf16 learned layers and exact CPU state. This page does not measure the machine viewing it.`;
+document.getElementById('protocol').textContent=`CPU feedback: ${proof.protocol}. The custom scheduler is part of this runtime; ordinary model.generate() is not used for these CPU phases.`;
 document.getElementById('previous').onclick=()=>{index--;update()};document.getElementById('next').onclick=()=>{index++;update()};update();
 </script></html>
 """
