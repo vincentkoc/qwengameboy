@@ -780,6 +780,7 @@ class Peripherals:
             self.line_sprites = []
             self.object_fetches = []
             self.object_reads, self.object_rows = [], {}
+            self.sprite_done = set()
             self.ppu_x = 0
             if self.ly == 144:
                 self.window_y_triggered = False

@@ -3245,3 +3245,32 @@ inference latency. The copy is removed and the original bundle remains intact.
 New reports bind the writer source hashes. Rewriting a file changes its container
 hash even when coefficients match, so old runtime snapshots keep their original
 bundle binding. The earlier execution and benchmark results are not relabeled.
+
+## OAM-scan checkpoint consistency and corrected abort edges
+
+Line rollover now clears the completed-object flags together with the previous
+line's selected entries, fetch queues and fetched bytes. Previously a newly
+selected object during mode 2 could reuse the previous line's index while its
+old completed flag remained set. The strict snapshot checker correctly rejected
+that inconsistent state. All 81 boundaries across the following OAM scan now
+restore and continue exactly; LY and STAT also match the independent PPU.
+No CPU circuit, snapshot schema or legacy commercial timing profile changes.
+
+The clipped-abort fixture now probes its deadline, restores its pre-fetch
+snapshot and advances to the exact requested clock. Its earlier negative tick
+silently exercised a later edge twice. The actual earlier edge passes, leaving
+two explicitly characterized clipped-refill clock gaps, not three. All visible
+images remain exact. The object-abort/data/DMA selection passes 204 tests with
+two expected failures in 68.51 s; Ruff passes. Complete BG FIFO and generic
+clipped-abort timing remain unqualified.
+
+The live battle script completes another natural budget at 4,562,944 checked
+records, T=23,335,364 and 333 frames. It reports 2,719.202486 s checked execution,
+334.163528 s snapshot writes and 21.410162 s setup under contention. CPU and
+phase trace hashes are respectively
+`6d8513a55c9a4fc1f41c9f3c84b1a17b3afcb4ac5f2cc0063a6499799ce5626b` and
+`53b3061fdc50be785ff57826365ef6e1821ec3dd988298ada01442e86084c74f`.
+Its exact saved state continues with action 41 of 58 pending, targeting frame
+336. This is progress, not a completed battle turn. Uninterrupted boot and
+paired Kadabra routes remain active; the merged-model and clean benchmark
+milestones above remain qualified independently.

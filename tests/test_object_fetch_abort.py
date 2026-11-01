@@ -5,6 +5,28 @@ from test_object_data_fetch import data_scene
 from test_sameboy_reference import sources  # noqa: F401
 
 
+def test_selected_object_mode2_snapshots_restore_after_previous_line_fetch(sources):  # noqa: F811
+    p, checker, _ = data_scene(sources, objects=bytes([16, 7, 1, 0]) + bytes(156))
+    try:
+        p.tick(70222 + 455)
+        assert p.ly == 1 and p.lcd_dot == 0
+        for dot in range(81):
+            assert p.lcd_dot == dot
+            assert not p.sprite_done and not p.object_rows
+            saved = p.snapshot()
+            p.tick(1)
+            expected = p.snapshot()
+            p.restore(saved)
+            p.tick(1)
+            assert p.snapshot() == expected
+            checker._advance(p.cycle)
+            signals = checker.signals()
+            assert p.mirror[0xFF44] == signals["ly"]
+            assert p.mirror[0xFF41] & 3 == signals["stat"] & 3
+    finally:
+        checker.close()
+
+
 @pytest.mark.parametrize("offset", [-6, -3, -1, 0, 1, 2, 3, 4])
 @pytest.mark.parametrize("x,attribute_dot", [(8, 108), (15, 110), (24, 124)])
 @pytest.mark.parametrize("disabled_t", [1, 4])
@@ -66,14 +88,18 @@ def test_clipped_and_overlapping_object_aborts_match_independent_fifo(
         enable = p.cycle
         p.tick(70222 + 455 + 80)
         checker._advance(p.cycle)
+        before_fetch = p.snapshot()
         for _ in range(100):
             p.tick(1)
-            checker._advance(p.cycle)
             if p.object_fetches:
                 break
         else:
             raise AssertionError("first selected object fetch not reached")
-        p.tick(p.object_fetches[0][0] + offset - p.cycle)
+        target = p.object_fetches[0][0] + offset
+        p.restore(before_fetch)
+        assert target >= p.cycle
+        p.tick(target - p.cycle)
+        assert p.cycle == target
         checker._advance(p.cycle)
         store(0xFF40, 0x91)
         p.tick(4)
@@ -89,11 +115,10 @@ def test_clipped_and_overlapping_object_aborts_match_independent_fifo(
         p.tick(enable + 140448 - p.cycle)
         checker._advance(p.cycle)
         frames = [f for f in checker.frames() if f["type"] == 0 and f["lcd_enabled"]]
-        if objects[1] == 7 and offset in (-4, -1, 1):
+        if objects[1] == 7 and offset in (-1, 1):
             # Missing clipped BG-refill state is an existing scanout-clock
             # limit. Keep pixels strict and characterize only this exact gap.
             assert (len(differences), differences[0]) == {
-                -4: (161, (0, 0, 3)),
                 -1: (161, (0, 0, 3)),
                 1: (159, (0, 1, 3)),
             }[offset]

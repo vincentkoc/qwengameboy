@@ -608,3 +608,14 @@ The three remaining clipped cases assert exactly 161 / 161 / 159 unequal
 scanout samples and exact image equality before reporting the known failure.
 These are not hardware-compliance passes or evidence for every abort sequence.
 Run `uv run pytest -q tests/test_object_fetch_abort.py` to reproduce.
+
+The later deadline-fixture correction restores a pre-fetch state before
+advancing to each requested edge; no negative tick is used as a rewind.
+The real earlier edge passes, reducing the known clipped-refill gaps to two
+(161 and 159 unequal scanout samples, with exact images). The same probe
+exposes stale completed-object indices during the next line's OAM scan.
+Clearing them at line rollover makes all 81 mode-2 boundaries restore and
+continue exactly, with independent LY/STAT agreement. The combined abort,
+object-data and DMA-fetch selection passes 204 tests with two expected failures
+in 68.51 s. This corrects the earlier three-case characterization; it does not
+add the missing background FIFO or claim complete clipped-fetch timing.
