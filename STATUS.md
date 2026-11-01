@@ -4784,3 +4784,25 @@ repaired local cases pass in2.74 s; only those failed Linux surfaces are rerun
 before the isolated benchmark. All three repaired Linux cases now pass in2.67 s;
 passed ISA/HF cases are retained without rerunning them. A missing private
 benchmark-driver import is corrected before any timing begins.
+
+## Clean ordered-row measurements
+
+The isolated two-vCPU/8 GiB CPU-only comparison now completes all five identical
+full-memory programs in ABBA order. Every39,532 CPU/access record and four full
+160×144 homebrew images pass independent checking outside timing. Canonical
+histories, inputs, host state, positions and all numeric CPU bits agree; forwards
+are unchanged and no numeric replay is used. The41 runtime/oracle hashes match
+`e5824986`; the later arithmetic-fixture repair changes no runtime bytes.
+
+Mean full-frame process CPU falls69.328745→65.141033 s (6.040369%); wall falls
+69.337618→65.149533 s. Branch CPU falls3.834682→3.644471 s; the other three
+workloads also improve, with HALT gaining only0.90%. The additional stable
+coefficient copies cost57,325,488 bytes. Compile/emit/load/construction and all
+independent checks are separate. Two pairs establish this bounded comparison,
+without commercial/merged FPS, variance or compounded speedup claims.
+
+The task-owned lease is released, with no host or possible provisioning resource.
+The broker's post-warmup class sample increases869 seconds, about USD0.7242 at
+the configured USD3/hour estimate; this excludes preceding warmup and is not a
+total provider invoice. No commercial data or learned model left the host.
+[Raw samples, setup and report hashes](docs/PERFORMANCE.md#clean-ordered-row-comparison).

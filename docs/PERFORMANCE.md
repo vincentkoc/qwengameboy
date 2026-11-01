@@ -3138,3 +3138,67 @@ Only the failed Linux surfaces are rerun:all three pass in2.67 s. The prior
 eight passing ISA/HF/arithmetic cases are retained. A private driver missing-import
 error occurs before timing and is corrected; failed preparation is not reported
 as a successful benchmark.
+
+### Clean ordered-row comparison
+
+After qualification, one dedicated CPU-only `m7a.large` lease runs the same
+DMG/1 MiB MBC3 phase-packet one-tap coefficients and five original programs,
+with ordered coefficient copies disabled/enabled/enabled/disabled. Both paths
+use the candidate ABI; this measures the row layout, not an old executable.
+All independent CPU/access, pixel and complete-state checks are outside timing.
+No other test or inference runs overlap timing on this lease; ordinary OS
+activity remains. Local commercial workers continue on their original host.
+
+| Identical workload | Indirect mean CPU s | Ordered mean CPU s | CPU reduction |
+|---|---:|---:|---:|
+| Boundary /17 records | 0.200797 | 0.187639 | 6.55% |
+| Store/load /5 records | 0.049101 | 0.046799 | 4.69% |
+| Branch /512 records | 3.834682 | 3.644471 | 4.96% |
+| HALT /512 records | 1.955913 | 1.938279 | 0.90% |
+| Full striped frame /8,837 records | 69.328745 | 65.141033 | 6.040369% |
+
+Mean full-frame wall time falls69.337618→65.149533 s. The four actual frame
+samples preserve the ABBA order:
+
+| Layout | Wall s | Process CPU s |
+|---|---:|---:|
+| indirect | 67.880179 | 67.871498 |
+| ordered | 65.692768 | 65.683935 |
+| ordered | 64.606297 | 64.598130 |
+| indirect | 70.795056 | 70.785991 |
+
+All39,532 completed records pass independent CPU and access-clock checking.
+Every pixel in each of four160×144 images matches pinned C and the coordinate
+formula. CPU/input/phase/host histories, positions, next token and full numeric
+hashes agree. Per-run physical forwards are191/50/4,400/3,098/78,235 for the five
+workloads in table order, unchanged by layout; numeric replay is disabled.
+Ordered copies add57,325,488 native coefficient bytes.
+
+Setup wall/process CPU seconds are: compile10.809553/10.808504,
+emit30.632126/30.627294, compact0.025859/0.025229,
+save1.139952/1.119391, and load1.371377/1.371260. Native compile/load costs
+0.861885 wall/0.000792 parent-process CPU; the compiler child's CPU is excluded
+from that parent figure. Per-run construction, ROM installation and seeding cost
+2.072632–2.488862 wall and2.072294–2.482937 process CPU seconds, outside steady
+execution. Peak RSS is2,981,600 KiB. Python3.13.15, Torch2.15.0+cpu,
+Linux x86-64/AVX512, two available vCPUs,8,106,946,560 RAM bytes and no GPU are
+observed; Torch/OMP/BLAS threads are one. Load averages before/after are
+[0.639,0.463,0.252]/[1.000,0.841,0.498]. These are two pairs, without a variance,
+commercial FPS, merged-model or compounded-optimization claim.
+
+The41 runtime/oracle source hashes match published`e5824986`; the later test
+repair changes no runtime bytes. Coefficient SHA-256 remains
+`e10d66e72da5ae9211c7d58b1f81aa2eb518b6a104c28b4943fdb6b059615eef`.
+Private comparison SHA-256:
+`2c7724c69785fed5c481ac2eb37ca9f038bfaab3dc6e2530fb8a95b0d72a02d1`;
+preparation SHA-256:
+`4845a8b25b53a31103ab08c22f6c269a50bc97792446688950766114a86df7c5`.
+The source-bound driver and raw reports are retained privately.
+
+The task-owned tiny lease was bounded to30 minutes/10 minutes idle and is now
+released, with no host or possible provisioning resource. The broker's class
+runtime sample increases8,066→8,935 seconds after warmup:869 seconds, roughly
+USD0.7242 at its configured USD3/hour estimate. The sample starts after lease
+warmup, so this is a post-warmup increment, not total lease billing or a provider
+invoice. All synced files were inspected source/docs/licensed homebrew-oracle
+inputs; no commercial cartridge, save, image, receipt or learned weights synced.
