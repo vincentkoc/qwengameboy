@@ -223,6 +223,8 @@ class Peripherals:
             self.update_stat(io_write=precise)
         elif address == 0xFF40:
             was_on = bool(self.mirror[address] & 128)
+            if self.dma_timing == "dmg-cycle" and self.mirror[address] & 2 and not value & 2:
+                self.abort_object_fetches()
             self.emit(address, value, "cpu-mirror")
             if was_on and not value & 128:
                 self.lcd_dot, self.ly, self.stat_line = 0, 0, False
@@ -542,6 +544,24 @@ class Peripherals:
         values = list(self.object_rows[index])
         values[lane] = self.mirror[address]
         self.object_rows[index] = tuple(values)
+
+    def abort_object_fetches(self):
+        # Clipped initial BG refill and an earlier object's queued overlay need
+        # FIFO state this renderer does not yet retain. Preserve those paths.
+        if self.ppu_x == 0 and any(obj[1] < 8 for _, obj in self.line_sprites):
+            return
+        for index, row in self.object_rows.items():
+            left = next(obj[1] - 8 for i, obj in self.line_sprites if i == index)
+            if row[1] is not None and left <= self.ppu_x < left + 8:
+                return
+        discarded = {index for _, index in self.object_fetches}
+        discarded.update(index for _, index, _ in self.object_reads)
+        if discarded:
+            self.line_sprites = [(i, obj) for i, obj in self.line_sprites if i not in discarded]
+            for index in discarded:
+                self.object_rows.pop(index, None)
+            self.object_fetches, self.object_reads = [], []
+            self.ppu_stall = 0
 
     @staticmethod
     def dma_address(source, index):

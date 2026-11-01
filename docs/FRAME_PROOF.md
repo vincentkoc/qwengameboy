@@ -583,3 +583,28 @@ are in pinned SameBoy `Core/sm83_cpu.c` and `Core/display.c`. Matching this orac
 is not a new physical-hardware timing measurement. VRAM-source DMA conflicts,
 object-enable abort edges, OAM corruption and the complete BG FIFO remain
 unqualified.
+
+## Sprite-disable fetch aborts
+
+In the opt-in per-T profile, disabling sprites discards pending object
+attributes/data reads and their selected entries, releasing the active object
+stall. Completed rows stay retained. This fixes 6–8 ghost pixels in the
+diagnosed ordinary visible-object cases. It does not write guest OAM or CPU
+state. The existing snapshot fields already describe the resulting future
+state; no new schema is required.
+
+Seventy abort cases match independent pixels and scanout positions, including
+both one/four-T disable intervals, multiple alignments, clipped objects and
+overlapping objects. Forty-eight compare mode transitions through HBlank and
+exact post-abort snapshot continuation. All 73 tested full images match; three
+partially clipped initial-refill cases still have a scanout-clock gap and remain
+explicit expected failures. The selection, including four pending-data checks,
+passes 74 cases with three expected failures in 32.98 s.
+
+An unconditional stall cancellation failed nine of the expanded position
+checks. Initial clipped BG refill and an earlier queued object overlay need
+FIFO state absent from the renderer; those paths retain their prior behavior.
+The three remaining clipped cases assert exactly 161 / 161 / 159 unequal
+scanout samples and exact image equality before reporting the known failure.
+These are not hardware-compliance passes or evidence for every abort sequence.
+Run `uv run pytest -q tests/test_object_fetch_abort.py` to reproduce.

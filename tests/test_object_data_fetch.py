@@ -7,9 +7,12 @@ from test_dma_object_fetch import scene
 from test_sameboy_reference import sources  # noqa: F401
 
 
-def data_scene(oracle_sources, x=8, flags=0, tall=False, varied_rows=False):
+def data_scene(oracle_sources, x=8, flags=0, tall=False, varied_rows=False, objects=None):
     p, checker, store = scene(
-        oracle_sources, x, bytes(160), bytes([16, x + 8, 1, flags]) + bytes(156)
+        oracle_sources,
+        x,
+        bytes(160),
+        bytes([16, x + 8, 1, flags]) + bytes(156) if objects is None else objects,
     )
     store(0xFF40, 0x13)
     tiles = bytes([0xAA, 0x55] * 8 + [0x55, 0xAA] * 8)

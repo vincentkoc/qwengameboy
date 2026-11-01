@@ -3099,3 +3099,30 @@ correctness costs are not FPS. FRAME_PROOF.md records exact hashes and the
 existing one-T LCDC conflict boundary difference; no guessed clock shift is
 introduced. VRAM-source DMA conflicts, sprite-enable abort edges, OAM corruption
 and full BG FIFO remain unqualified. Active commercial runs are preserved.
+
+## Bounded object-fetch aborts and continued battle script
+
+The opt-in per-T profile now cancels unfinished object fetches when sprites
+are disabled, discards those selected entries and releases the object stall.
+Finished rows remain available. Clipped initial BG refill and an earlier queued
+object overlay retain their existing path because complete FIFO state is absent.
+No authoritative OAM or CPU register is changed by this host PPU behavior.
+
+The strengthened selection passes 74 cases with three explicit expected
+failures in 32.98 s. Seventy abort cases match pixels and scanout positions;
+48 also check mode transitions through HBlank and exact snapshot replay.
+All 73 visible images match the independent PPU. The three expected failures
+strictly characterize the existing partially clipped initial-refill clock gap:
+161 / 161 / 159 unequal samples, while pixels remain exact. Four distinct-row
+pending-latch regressions also pass. A broader first attempt had nine position
+failures; retaining the unsupported refill/overlay paths removes six rather
+than claiming a complete FIFO. Details are in FRAME_PROOF.md.
+
+The continuous battle run naturally completes its next budget at 3,514,368 total
+checked records, T=18,751,904 and 267 frames. Its script has completed 33 of 58
+actions; the pending neutral interval targets frame 272. The run reports
+24,947.124827 s checked execution, 216.431802 s snapshot writes and 40.013890 s
+setup under contention. Its exact saved state resumes on published `d4927a3`
+with the same action controller and one further bounded instruction budget.
+The first 16,384 new records pass. This is continued execution, not a completed
+battle-turn result. Uninterrupted boot and paired Kadabra jobs remain active.
