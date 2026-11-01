@@ -2413,3 +2413,10 @@ the independent CPU's initial registers. Both full images match by normal
 callback ordinal. Two actual plus 13 parser cases pass in 35.64 s; the final
 capacity/lifetime/admission/parser and existing callback/CPU/serial selection
 passes 31 cases in 53.98 s. SAMEBOY_REFERENCE.md records clocks and hashes.
+
+Two temporary normalized-query/key cache screens also retain every compared
+full-memory numeric/trace/reference state but regress both steady CPU pairs.
+The first is 20.739659→24.453063 s and 20.923521→21.669564 s. Assembly exposes
+an unnecessary 1,048-byte fallback clear per head; removing it still regresses
+20.238176→21.854092 s and 19.229017→20.707224 s. PERFORMANCE.md separates all
+construction, restore, warmup and measured costs. Neither candidate is adopted.

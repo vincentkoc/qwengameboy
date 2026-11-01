@@ -1765,3 +1765,29 @@ literal-token and every-replayed-token cases in 389.10 s. Numerical correctness
 does not establish a speed benefit: both candidates are removed. The maintained
 kernel remains the qualified complete-vector implementation above. The new
 equal-inverse/reset regression is retained against that kernel.
+
+### Rejected normalized query/key vectors
+
+Two further temporary screens reuse exact normalized query/key vectors behind
+the existing convolution-support invalidation. Neither changes guest CPU
+rules, recurrent state or serialization. Each uses the same frozen full-memory
+source, 16 warmup records and 512 measured records / 20,175 physical forwards.
+All numeric bits, tokens, positions, complete histories and host/reference
+states agree in all eight runs. Concurrent project jobs remain active.
+
+| Candidate / order / backend | Construction / restore / warmup s | Steady wall / CPU s |
+|---|---|---|
+| vectors / 0 / original | 3.114810 / 20.705953 / 0.615227 | 22.472993 / 20.739659 |
+| vectors / 0 / candidate | 3.468264 / 16.232357 / 0.872653 | 26.134435 / 24.453063 |
+| vectors / 1 / candidate | 2.067756 / 17.898162 / 0.736216 | 22.522942 / 21.669564 |
+| vectors / 1 / original | 1.940680 / 16.415068 / 0.682385 | 21.865086 / 20.923521 |
+| initialized-valid-only / 0 / original | 3.483700 / 22.046812 / 0.692979 | 21.799056 / 20.238176 |
+| initialized-valid-only / 0 / candidate | 3.099810 / 14.226709 / 0.738585 | 22.816825 / 21.854092 |
+| initialized-valid-only / 1 / candidate | 2.071299 / 18.288300 / 0.681400 | 21.516412 / 20.707224 |
+| initialized-valid-only / 1 / original | 1.944071 / 16.773129 / 0.620703 | 19.881279 / 19.229017 |
+
+Assembly inspection identifies an unconditional 1,048-byte fallback-buffer
+clear per active head in the first candidate. The second initializes only its
+valid flag, removing that clear without changing arithmetic. Both corrected
+CPU pairs still regress. Both implementations are rejected at this early
+screen; no long qualification campaign or production adoption follows.
