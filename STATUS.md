@@ -2989,3 +2989,22 @@ the checker supplies no CPU results. Complete CPU/phase/input histories and
 final host state match across the two actual emitted-weight variants. These
 cases qualify the changed register-feedback protocol; they do not add a new
 pretrained, commercial-game, full-ISA or linked-vector claim.
+
+## Graph-free stock-HF vector checkpoint loading
+
+`stock_loader.load` now materializes actual HF layers from the safe sparse
+coefficient file, with explicit auxiliary-buffer registration and no compiler
+graph. The same small emitted CPU passes byte comparisons of every parameter,
+buffer and all 50 physical-forward logit vectors against direct emission.
+Its three retirements, bus/input histories and final host state match, and
+independent CPU replay passes. The strict byte comparison and capacity/metadata
+cases pass in 52.97 s; nonzero inert-layer rejection passes in 17.24 s. An earlier
+numerical/dtype-only comparison passed in 54.83 s; byte checks strengthen that
+evidence to include signed zero.
+
+The default dense tensor-payload limit is 8 GiB and excludes cache/process
+overhead. It rejects the full-memory dense circuit before allocation. This is
+a small-model fidelity/reproduction path, not a full-memory performance route
+or ordinary AutoModel extension. Default and retained pretrained merged routes
+are unchanged. The next integration gate is this qualified feedback protocol
+inside the registered combined model, with separate language/CPU state checks.

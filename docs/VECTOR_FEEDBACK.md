@@ -44,10 +44,23 @@ snapshot resume exactly, including every compared recurrence/history bit.
 
 The explicit `FeedbackMachine` is required. The default native executor rejects
 these circuits. Numeric journals, fixed-point/period reuse, HALT IO coalescing
-and linked scheduling are unqualified and rejected. The larger stock HF model's
-extra buffers require a custom loader if serialized; stock AutoModel loading of
-this experimental extension has not been qualified. No pretrained merged-bank
+and linked scheduling are unqualified and rejected. `stock_loader.load(path)`
+materializes the safe numeric sparse file as actual stock HF layers and explicitly
+registers the auxiliary buffers; it requires no graph or CPU compilation rules.
+Its default 8 GiB dense tensor-payload limit is checked before materialization.
+That limit excludes runtime caches and process overhead; it is not an RSS cap.
+The full-memory dense circuit exceeds it and is not a stock performance route.
+Nonzero supplied inert-attention coefficients, missing auxiliary declarations,
+unknown names and shape mismatches are rejected. Ordinary stock AutoModel loading
+of the extension is not qualified. No pretrained merged-bank
 feedback, commercial boot, battle or trade result is claimed for this mode.
+
+The safe-file stock test passes byte-for-byte comparisons of every parameter and
+buffer, including nonpersistent rotary state, and all 50 physical-forward logit
+vectors against direct emission. Three actual compiled retirements also match
+the independent CPU, canonical bus/input traces and final host state. Both cases
+pass in 52.97 s; a separate nonzero-inert admission case passes in 17.24 s.
+Run `uv run pytest -q tests/test_stock_loader.py` to reproduce.
 
 ## Control and banking qualification
 
