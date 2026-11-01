@@ -655,3 +655,23 @@ occur at 31/3,299/74,071/74,091 T. No guessed shift or reference pixels enter
 the compiled machine. The existing qualified literal tensor-write replay runs
 with all CPU/access checking and disclosed host peripheral clocks. These
 contended correctness timings do not establish game FPS.
+
+## Queued object-enable boundary
+
+Same-X objects are scheduled together, but each fetch loop tests object enable
+at entry, one T before its attribute latch. Disabling after the preceding high
+byte preserves that completed row's overlay and skips the queued rows. Once a
+following fetch has entered, its existing completed-overlay behavior remains.
+The per-T profile now checks this boundary during clock advancement, including
+a disable that begins in the second fetch and skips a third queued object.
+The pending queue already records the entry clock; no snapshot field is added.
+
+The object-abort, data-fetch and DMA-fetch selection passes 536 cases in
+252.53 s. This includes 98 new queue cases across two/three objects, multiple
+positions, fine scroll, one/four-T disable intervals and adjacent entry and
+completion clocks. Every checked full image, 200-sample scanout comparison and
+restored continuation agrees with the CPU-disabled pinned C PPU. The prior
+four-pixel/154-sample expected failure is now a normal passing assertion.
+Ruff passes. These checks qualify the exercised queue boundaries; full
+BG/object FIFO, arbitrary window/SX=0 combinations and the separate CPU LCDC
+write-conflict boundary remain outside this result.

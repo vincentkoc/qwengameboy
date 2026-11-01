@@ -428,6 +428,19 @@ class Peripherals:
             # Attribute fetch observes the old DMA word on a coincident copy
             # edge; external OAM observation sees the copy after this T.
             if self.object_fetches:
+                # Same-X rows are queued together, but object enable is tested
+                # again when each row enters the fetch loop, one T before its
+                # attribute latch. The preceding completed row still overlays.
+                if (
+                    not self.mirror[0xFF40] & 2 and not self.object_reads
+                    and min(cycle for cycle, _ in self.object_fetches) == self.cycle + 1
+                    and any(
+                        row[1] is not None and obj[1] - 8 == self.ppu_x
+                        for index, row in self.object_rows.items()
+                        for i, obj in self.line_sprites if i == index
+                    )
+                ):
+                    self.discard_object_fetches()
                 pending = []
                 for cycle, index in self.object_fetches:
                     if cycle == self.cycle:
@@ -556,6 +569,9 @@ class Peripherals:
             left = next(obj[1] - 8 for i, obj in self.line_sprites if i == index)
             if row[1] is not None and left <= self.ppu_x < left + 8:
                 return
+        self.discard_object_fetches()
+
+    def discard_object_fetches(self):
         discarded = {index for _, index in self.object_fetches}
         discarded.update(index for _, index, _ in self.object_reads)
         if discarded:

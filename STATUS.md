@@ -3388,3 +3388,29 @@ Its PNG SHA-256 is
 The original CPU-only receipt remains unchanged. The stronger merged overworld
 export and prepared-title evidence remain separate; boot-to-title, the full
 battle script and authentic trade continue independently.
+
+## Queued object-enable boundary and continued cartridge boot
+
+The per-T object profile now checks object enable when each queued same-X fetch
+enters its loop, one T before the attribute latch. A completed preceding row
+keeps its overlay; disabled queued rows are discarded before they start.
+Checking during clock advancement also handles disabling midway through a
+second fetch before a third is reached. No numeric CPU operation or snapshot
+schema changes. The legacy profiles of the active cartridge jobs are unchanged.
+
+The object-abort/data-fetch/DMA-fetch selection passes 536 cases in 252.53 s;
+Ruff passes. Ninety-eight new queue cases cover two/three objects, fine scroll,
+adjacent clocks and one/four-T disable intervals, with full independent images,
+scanout samples and exact snapshot continuation. The former four-pixel and
+154-sample expected failure now passes normally. Full FIFO/window/SX=0 coverage
+and CPU LCDC write conflicts remain separate limits.
+
+The uninterrupted boot completes its next 1,048,576-record budget at 3,054,508
+checked records, T=14,245,860 and 190 completed frames. Setup / checked execution
+/ snapshot writes take 14.962504 / 1,307.741332 / 195.412514 s under contention.
+CPU/phase SHA-256 values are
+`385d245a1733b7bf9bef36865e62b2e1c61a6a8741ae5d9febe490c13274129e` /
+`e7acd88ef9995f3ae106bfc69c2681d6423f713612c47dd62c8012f528f8de10`.
+The same saved CPU/host/reference state continues toward the next natural
+LCD-off boundary or frame target. This interval does not establish title or a
+matched performance comparison. The original battle and paired trade continue.

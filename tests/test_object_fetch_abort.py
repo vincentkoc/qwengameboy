@@ -1,7 +1,6 @@
 """Object-enable changes discard in-flight fetches without inventing pixels."""
 
 import copy
-import hashlib
 
 import pytest
 from test_object_data_fetch import data_scene
@@ -82,6 +81,7 @@ def test_clipped_and_overlapping_object_aborts_match_independent_fifo(
     objects,
     offset,
     fine=0,
+    disabled_t=4,
 ):
     p, checker, store = data_scene(sources, objects=objects)
     try:
@@ -104,7 +104,10 @@ def test_clipped_and_overlapping_object_aborts_match_independent_fifo(
         checker._advance(p.cycle)
         saved = p.snapshot()
         store(0xFF40, 0x91)
-        p.tick(4)
+        disabled = p.snapshot()
+        p.restore(disabled)
+        assert p.snapshot() == disabled
+        p.tick(disabled_t)
         checker._advance(p.cycle)
         store(0xFF40, 0x93)
         differences = []
@@ -117,28 +120,47 @@ def test_clipped_and_overlapping_object_aborts_match_independent_fifo(
         expected = p.snapshot()
         p.restore(saved)
         p.write(0xFF40, 0x91)
-        p.tick(4)
+        p.tick(disabled_t)
         p.write(0xFF40, 0x93)
         p.tick(200)
         assert p.snapshot() == expected
         p.tick(enable + 140448 - p.cycle)
         checker._advance(p.cycle)
         frames = [f for f in checker.frames() if f["type"] == 0 and f["lcd_enabled"]]
-        if len(objects) == 160 and objects[1] == objects[5] == 16 and offset == 4:
-            assert (len(differences), differences[0]) == (154, (0, 8, 12))
-            reference_pixels = frames[-1]["pixels"]
-            assert sum(a != b for a, b in zip(p.last_frame, reference_pixels)) == 4
-            assert hashlib.sha256(p.last_frame).hexdigest() == (
-                "560cb5f3721a3fcf2ba0829f1f272bb97121e290061b32fe12775a5da1260494"
-            )
-            assert hashlib.sha256(reference_pixels).hexdigest() == (
-                "8f8bae6b5d632b49db433d0ea0617d6f176f39baff7296f2bb3879dd1d6dbcef"
-            )
-            pytest.xfail("completed overlapping object overlay has four pixel and 154 clock gaps")
         assert p.last_frame == frames[-1]["pixels"]
         assert differences == []
     finally:
         checker.close()
+
+
+@pytest.mark.parametrize("x,fine,count", [
+    (8, 0, 2), (15, 0, 2), (16, 0, 2), (24, 0, 3),
+    (8, 3, 3), (15, 7, 3), (16, 3, 2), (24, 7, 2),
+])
+@pytest.mark.parametrize("offset", [3, 4, 5, 6, 7])
+@pytest.mark.parametrize("disabled_t", [1, 4])
+def test_completed_overlay_gates_only_not_yet_started_same_x_fetches(
+    sources, x, fine, count, offset, disabled_t,  # noqa: F811
+):
+    objects = bytes([16, x, 1, 0, 16, x, 0, 32])
+    if count == 3:
+        objects += bytes([16, x, 1, 16])
+    objects += bytes(160 - len(objects))
+    test_clipped_and_overlapping_object_aborts_match_independent_fifo(
+        sources, objects, offset, fine, disabled_t
+    )
+
+
+@pytest.mark.parametrize("x,fine", [(8, 0), (16, 3), (24, 7)])
+@pytest.mark.parametrize("offset", [9, 10, 11])
+@pytest.mark.parametrize("disabled_t", [1, 4])
+def test_second_completed_overlay_checks_the_third_fetch_entry(
+    sources, x, fine, offset, disabled_t,  # noqa: F811
+):
+    objects = bytes([16, x, 1, 0, 16, x, 0, 32, 16, x, 1, 16]) + bytes(148)
+    test_clipped_and_overlapping_object_aborts_match_independent_fifo(
+        sources, objects, offset, fine, disabled_t
+    )
 
 
 @pytest.mark.parametrize("fine", range(1, 8))
