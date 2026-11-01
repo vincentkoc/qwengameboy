@@ -41,7 +41,7 @@ not a hardware-completeness or commercial-compatibility claim.
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
   mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
-  peripherals 12. Serial-idle
+  peripherals 13. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
@@ -164,7 +164,7 @@ Commits publish incrementally through the repository's verified publisher.
 
 Remaining accuracy limits: rapid-toggle timer IRQ/write-edge mismatch, complete
 tile-fetch FIFO, WX glitches, OAM corruption,
-DMA collision pixels, LCD startup blanking, silicon sub-cycle races, STOP
+DMA collision pixels, LCD startup cycle equivalence, silicon sub-cycle races, STOP
 oscillator behavior and serial divider-phase alignment are unqualified. RTC,
 CGB and audio are unsupported. Optional bit-proved idle reuse is qualified below. The completed
 homebrew gates do not establish full hardware or commercial compatibility.
@@ -2325,3 +2325,23 @@ ledger/codec/admission and actual emitted capture/C/PNG/GIF regressions pass in
 64.06 s (one unchanged scripted case deselected), including exact failure
 counts, rejected malformed C images and final-only provenance. Commercial boot,
 full-turn battle and the linked Kadabra controller remain active.
+
+An opt-in `Machine(..., lcd_startup="dmg")` reset profile now blanks the first
+captured on-frame after a generated LCD-enable write. PPU work, IRQs, timing,
+VRAM and bus responses continue normally; the next frame displays its computed
+pixels. The default legacy display profile and restored commercial profiles
+retain their behavior. Peripheral schema 13 persists the selected profile and
+pending blank latch. Older snapshots restore explicit legacy behavior, and
+malformed/new-profile legacy states reject before mutation. Static `render()`
+remains a diagnostic view, separate from captured LCD output.
+
+An original emitted stripe cartridge compares both new output frames to the
+pinned SameBoy callback observer and formula in both bus profiles. End/start
+execute 35,173 / 35,172 checked records over 140,972 / 140,968 T, with 2,735
+physical forwards each; all CPU numeric bits, positions, traces and bus inputs
+agree with the legacy-output runs. A genuinely pending blank latch survives
+disk replay with exact final numeric/host/input state. Two actual tests pass in
+21.97 s. Four host/profile/admission cases pass in 2.98 s; 43 existing host,
+window, raster, serial, DMA and timing cases pass in 3.25 s. FRAME_PROOF.md
+records hashes, forwarding and separate execution/save timings. This qualifies
+startup output blanking, not equal startup cycle boundaries or a full FIFO.

@@ -55,7 +55,7 @@ def test_legacy_scroll_snapshot_requires_no_active_missing_latch():
         if not on:
             admitted["state"]["mirror"][0xFF40] &= 127
         p.restore(admitted)
-        assert p.snapshot()["version"] == 12 and p.line_scx_fine == 0
+        assert p.snapshot()["version"] == 13 and p.line_scx_fine == 0
     bad = p.snapshot()
     for value in (True, -1, 8):
         bad["state"]["line_scx_fine"] = value

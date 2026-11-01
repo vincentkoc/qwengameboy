@@ -444,3 +444,54 @@ including rejection when C off-event metadata is hidden despite matching pixels.
 The last full interval is checked after at least two complete frames since
 re-enable. This does not assert first-on startup behavior, equal C/host I/O
 cycles, short/multiple LCD power-cycle support or a complete fetch FIFO.
+
+## Opt-in DMG first-on blank output
+
+`Machine(..., timing="reads", lcd_startup="dmg")` requires a reset entry and
+emitted write phases. A guest LCD off→on write sets a pending first-frame blank;
+ordinary PPU work, VBlank IRQs and memory/bus behavior continue. Its first
+captured display is white and its second displays the computed pixels. Static
+`render()` remains a diagnostic, not the captured LCD output. The default
+`legacy` profile retains immediate display. Schema 13 persists the profile and
+pending latch; v6–v12 snapshots retain explicit legacy behavior. Unknown latches
+and legacy states carrying new blanking behavior reject before mutation.
+
+This follows [Pan Docs LCD control](https://gbdev.io/pandocs/LCDC.html) and the
+pinned SameBoy `display.c` LCD-turned-on output path. The independent callback
+observer distinguishes an actual first-on normal frame from artificial/off
+callbacks without pixel searching. Its startup-pending flag may also be set
+while LCD is off, which alone is not a visible-frame proof.
+
+An original stripe cartridge writes all tiles and its SRAM marker itself, then
+HALTs. Both first/second emitted frames match every independent SameBoy/formula
+pixel: white SHA-256 `46e2096b907947368d310929303a04005b39c4a278e3a7de2225c355b4522694`,
+then stripe `75745b48724b5ae60f71045d61711a9a4d2e384baeed3cdf4b898488f4dd67e0`.
+Every scalar CPU/access check passes. Relative to legacy-output execution,
+all numeric recurrent/convolution bits, model position, CPU/phase hashes and
+complete bus inputs remain exact. Each first-frame pending latch is saved at
+a checked HALT boundary and replays from disk to identical final numeric,
+host and input state. Reuse proof caches are rebuilt rather than imported.
+
+| Bus profile | Checked records | T | Physical forwards | Reused forwards | New-profile execution / save |
+|---|---:|---:|---:|---:|---:|
+| End-of-M | 35,173 | 140,972 | 2,735 | 1,299,033 | 1.457699 / 0.344794 s |
+| Start-of-M | 35,172 | 140,968 | 2,735 | 1,298,996 | 1.470173 / 0.334393 s |
+
+Legacy executions take 1.557134 / 1.390072 s separately; these short functional
+runs are not paired speed benchmarks. End/start disk continuations take
+0.785906 / 0.723868 s and use 2,846 physical forwards, with 1,298,922 /
+1,298,885 reused forwards. Different rebuilt cache histories explain their
+physical accounting; all logical traces/positions and numeric state agree.
+The tests take 21.97 s together under concurrent local work. Each complete
+LY=0 interval is 70,224 T; initial declaration/enable times are not equated
+with SameBoy's startup cycle boundaries. No gameplay FPS is inferred.
+
+End-of-M CPU / phase hashes:
+`30c8f0098eaf929dd56b61f45dfe5ace191982558c82c6b60667814c0a49dc12` /
+`042ebbbb3e0b52826df6b12ee67e02bf60c4efdb553b29768b33447934080bba`.
+Start-of-M:
+`357a03a7147e94ecc1642bbb2f8d538c7d17e414ae73dba8cbe92175724b0dac` /
+`64384998ddda14c793a27ac23814b6093de5e8887cc3c166f1d86a84bf4b3987`.
+Four host/profile cases pass in 2.98 s; 43 existing host/window/raster/serial/
+DMA/timing regressions pass in 3.25 s. Complete fetch FIFO, first-line cycle
+quirks and commercial transient-frame equivalence remain unqualified.

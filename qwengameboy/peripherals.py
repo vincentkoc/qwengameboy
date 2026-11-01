@@ -63,12 +63,18 @@ class Peripherals:
     window_y_triggered: bool = False
     window_bg_shift: int = 0
     dmg_io: bool = False
+    lcd_startup: str = "legacy"
+    startup_blank: bool = False
 
     def __post_init__(self):
         if self.serial_timing not in ("fixed", "divider"):
             raise ValueError("invalid serial timing profile")
         if self.dma_timing not in ("legacy", "dmg"):
             raise ValueError("invalid DMA timing profile")
+        if self.lcd_startup not in ("legacy", "dmg"):
+            raise ValueError("invalid LCD startup profile")
+        if type(self.startup_blank) is not bool or self.startup_blank:
+            raise ValueError("LCD startup pending state requires a validated snapshot")
 
     @staticmethod
     def unused_io(address):
@@ -186,6 +192,7 @@ class Peripherals:
                 self.frame_pixels = bytearray(160 * 144)
                 self.emit(0xFF44, 0, "ppu")
             if was_on != bool(value & 128):
+                self.startup_blank = bool(value & 128) and self.lcd_startup == "dmg"
                 if value & 128:
                     self.window_y_triggered = self.ly == self.mirror[0xFF4A]
                 self.update_stat()
@@ -533,7 +540,12 @@ class Peripherals:
                 self.window_y_triggered = False
                 self.window_bg_shift = 0
                 self.interrupt(0, "ppu-vblank")
-                self.last_frame = bytes(self.frame_pixels)
+                # DMG PPU work/interrupts continue during the first on-frame,
+                # while LCD output stays blank. This changes presentation only.
+                self.last_frame = (
+                    bytes(160 * 144) if self.startup_blank else bytes(self.frame_pixels)
+                )
+                self.startup_blank = False
                 self.frame_hashes.append(hashlib.sha256(self.last_frame).hexdigest())
             elif self.ly == 0:
                 self.completed_frames += 1
@@ -555,7 +567,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 12, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 13, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -578,11 +590,27 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        if snapshot["version"] >= 13:
+            if state.get("lcd_startup") not in ("legacy", "dmg"):
+                raise ValueError("invalid LCD startup profile")
+            if type(state.get("startup_blank")) is not bool:
+                raise ValueError("invalid LCD startup blank latch")
+            if state["startup_blank"] and (
+                state["lcd_startup"] != "dmg"
+                or not state["mirror"][0xFF40] & 128
+                or not 0 <= state["ly"] < 144
+            ):
+                raise ValueError("LCD startup blank latch requires an active first visible frame")
+        elif (
+            state.get("lcd_startup", "legacy") != "legacy"
+            or state.get("startup_blank", False) is not False
+        ):
+            raise ValueError("legacy snapshot cannot carry LCD startup blanking")
         if "line_scx_fine" not in state:
             if snapshot["version"] >= 8 or (
                 state["mirror"][0xFF40] & 128
@@ -661,6 +689,8 @@ class Peripherals:
         self.__dict__.setdefault("dma_timing", "legacy")
         self.__dict__.setdefault("dma_tail", 0)
         self.__dict__.setdefault("dma_wait_active", False)
+        self.__dict__.setdefault("lcd_startup", "legacy")
+        self.__dict__.setdefault("startup_blank", False)
 
 
 @dataclass
