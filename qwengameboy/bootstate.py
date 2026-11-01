@@ -1,5 +1,6 @@
 """Private checked-boundary snapshots; scalar state is never a model input."""
 
+import copy
 import hashlib
 import os
 import tempfile
@@ -41,6 +42,8 @@ def save_validated(machine, reference, data, path, controller=None):
         "cpu": {f.name: getattr(reference, f.name) for f in fields(CPU) if f.name != "bus"},
         "bus": {name: getattr(bus, name) for name in BUS_FIELDS},
     }
+    if getattr(machine, "coefficient_lineage", None) is not None:
+        document["coefficient_lineage"] = copy.deepcopy(machine.coefficient_lineage)
     if controller is not None:
         if controller.machine is not machine:
             raise ValueError("controller belongs to a different machine")
@@ -56,8 +59,8 @@ def save_validated(machine, reference, data, path, controller=None):
         Path(scratch).unlink(missing_ok=True)
 
 
-def restore_validated(machine, data, path, *, include_controller=False):
-    document = checkpoint.load_snapshot(private_path(path))
+def check_document(document, data):
+    """Check the retained scalar/compiled boundary without executing either CPU."""
     if (
         document["format"] != FORMAT
         or document["rom_sha256"] != hashlib.sha256(data).hexdigest()
@@ -67,6 +70,14 @@ def restore_validated(machine, data, path, *, include_controller=False):
         or document["bus"]["clock"] != document["machine"]["host"]["state"]["cycle"]
     ):
         raise ValueError("private validation snapshot provenance/boundary mismatch")
+
+
+def restore_validated(machine, data, path, *, include_controller=False):
+    document = checkpoint.load_snapshot(private_path(path))
+    check_document(document, data)
+    from .current_sample_boot import checked_lineage
+
+    lineage = checked_lineage(document)
     if "controller" in document and not include_controller:
         raise ValueError("snapshot contains an action script; use --continue-actions")
     bus = PhaseBus(
@@ -76,4 +87,5 @@ def restore_validated(machine, data, path, *, include_controller=False):
         setattr(bus, name, document["bus"][name])
     reference = CPU(bus=bus, **document["cpu"])
     machine.restore(document["machine"])
+    machine.coefficient_lineage = lineage
     return (reference, document.get("controller")) if include_controller else reference

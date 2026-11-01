@@ -38,8 +38,8 @@ arithmetic. This is tensor-shape dispatch, with no guest-opcode decoding.
 Cross-width snapshots have different model hashes and must reject. There is no
 automatic default change or commercial-state migration;
 active boot, battle and cable controllers retain their current weights.
-Actual pretrained merged-runtime qualification remains required before
-operational adoption.
+Actual pretrained merged-runtime qualification now passes as recorded below;
+operational state adoption still requires explicit provenance.
 
 Both bus profiles pass all 1,002 valid base/CB first retirements and 22 illegal
 opcode traps. Control/IRQ/HALT/STOP, pending-phase disk/fresh-weight restoration,
@@ -47,7 +47,13 @@ actual stock HF vector execution, signed-zero state and literal numeric replay
 also pass. A separate full-memory comparison now passes all four frames and
 39,532 CPU/access records with 16.895974% lower mean frame process CPU; see
 [exact measurements and limits](PERFORMANCE.md#isolated-one-tap-full-memory-comparison).
-Actual pretrained merged-frame performance remains pending.
+The actual merged pair also passes both guided frames, all CPU/access records,
+28 byte-exact stock logit calls and fresh combined continuation per variant.
+Mean frame process CPU is 22.823379% lower with the shorter history and its
+additional exact numeric replay; this is distinct from the fixed-forward
+no-replay result. Selective MLP int8 separately passes the same workload with
+28/28 greedy stock choices and maximum logit error 1.625. See
+[merged measurements](PERFORMANCE.md#actual-merged-one-tap-comparison).
 
 The matched comparison is reproducible with the original full-memory bank:
 
@@ -86,5 +92,42 @@ Past trace attribution must remain with its source coefficients. Existing
 controller model bindings must never be rewritten to disguise that lineage.
 A separate frozen compiled Red-state diagnostic also checks 256 new records
 per variant against independent CPU/access timing, retaining all shared numeric
-bits. It makes no new frame claim. No live commercial state has been migrated;
-actual pretrained qualification still precedes operational adoption.
+bits. It makes no new frame claim. No live commercial state has been migrated.
+The checked boot-only conversion below adds explicit prefix lineage.
+
+## Checked boot-state conversion
+
+The explicit `current_sample_boot.project_document` API builds a fresh private
+checked boot document and one-tap coefficients. It rejects existing controller
+snapshots and repeated transitions. It preserves the original scalar reference,
+bus, host snapshot, CPU/access histories and counters verbatim; only the exact
+numeric CPU representation changes. No CPU executes during conversion.
+
+A durable coefficient ledger records the source/target numeric model identities,
+the prefix's checked-record count, CPU trace hash, token position and host clock,
+plus the finite numeric projection receipt. Checked boot restoration validates
+this ledger before mutating the destination. Subsequent checked saves and
+reports retain it unchanged: the earlier trace remains attributed to its source
+coefficients. Ordinary cross-model restore remains incompatible.
+
+```sh
+python -m qwengameboy.current_sample_boot \
+  --source-weights ORIGINAL_FOUR_TAP_WEIGHTS \
+  --source-state PRIVATE_CHECKED_BOOT_STATE \
+  --output-weights FRESH_ONE_TAP_WEIGHTS \
+  --output-state FRESH_PRIVATE_BOOT_STATE \
+  --private-report FRESH_PRIVATE_RECEIPT
+```
+
+All paths must be distinct and all outputs fresh. Source/output state and the
+receipt must be outside the checkout. Source file hashes are checked again
+before output. Generated coefficient files stay ignored; private state/receipts
+never belong in Git. The conversion leaves the host schema unchanged; normal
+restore separately admits peripheral schema changes, which require disclosure
+and appropriate independent qualification.
+
+An existing controller cannot migrate through this API. A new script started
+after conversion may continue under its actual target model: read-only admission
+checks every saved action binding without executing or pressing buttons. Old
+bindings are never rewritten. Language/paired-state conversion is outside this
+API. Conversion itself adds no frame, boot-to-title or performance evidence.

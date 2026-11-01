@@ -17,12 +17,12 @@ def parse_actions(data):
     return tuple(Action.parse(json.dumps(value)) for value in data)
 
 
-def completed_snapshot_actions(machine, saved):
-    """Inspect metadata only; require a script covering its whole prepared run."""
+def snapshot_boundary(machine):
+    """Read-only controller admission view; no execution or button methods."""
     host, cpu = machine["host"]["state"], machine["cpu"]
     # This read-only view has no execution or button methods. Reuse the real
     # controller's admission checks without constructing an inference backend.
-    boundary = SimpleNamespace(
+    return SimpleNamespace(
         backend=SimpleNamespace(model_hash=cpu["model_hash"], position=cpu["position"]),
         host=SimpleNamespace(
             cycle=host["cycle"],
@@ -32,6 +32,11 @@ def completed_snapshot_actions(machine, saved):
         commits=machine["commits"],
         input_trace=machine["inputs"],
     )
+
+
+def completed_snapshot_actions(machine, saved):
+    """Inspect metadata only; require a script covering its whole prepared run."""
+    boundary = snapshot_boundary(machine)
     script = ActionScript.restore(boundary, saved)
     if not script.done or script.start_frames != 0:
         raise ValueError("comparison requires a completed script beginning at the prepared source")

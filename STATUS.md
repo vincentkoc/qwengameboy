@@ -24,6 +24,13 @@ not commercial game FPS; all CPU, pixel and stock-language checks pass.
 An optional MLP-only int8 learned bank also passes those two actions and exact
 CPU/pixel/continuation checks. Language logits are lossy; bf16 remains the default.
 
+An opt-in one-tap CPU bank now passes stock HF, ISA, full-memory and actual
+pretrained merged qualification. Separate matched measurements reduce mean
+full-memory frame CPU by 16.90% with unchanged physical calls, and merged frame
+CPU by 22.82% including additional exact numeric replay. These percentages are
+not compounded. One-tap bf16 and selective MLP-int8 combined files are retained
+locally byte-identical to the measured files; the task-owned lease is released.
+
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
 implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
@@ -4015,3 +4022,33 @@ are reconstructed locally byte-identical to the actual measured files;
 reports, PNGs and source-bound offline demos stay private. Remote continuation
 snapshots are not retained. [Full measurements](docs/PERFORMANCE.md#actual-merged-one-tap-comparison)
 and [model boundary](docs/MERGED_MODEL.md#qualified-one-tap-merged-banks).
+
+## Checked boot coefficient lineage
+
+An explicit private checked-state conversion derives one-tap coefficients and
+projects the finite numeric CPU state while preserving the scalar reference,
+bus, host, histories and counters. It executes neither CPU and changes no host
+schema. A durable ledger binds the original prefix model, checked-record count,
+trace hash, token position and clock to the target model and numeric receipt.
+Restore validates that ledger before destination mutation; future checked saves
+and reports retain the original prefix attribution.
+
+Existing controller/repeated-transition sources reject. A new target-bound
+script can continue after conversion through read-only action-binding checks;
+historical model bindings are never rewritten. Token/packet conversion, safe
+disk/fresh continuation, malformed lineage rejection before mutation, no-CPU
+execution guards and new-script continuation pass across scoped runs: 31 passed
+and one CLI-duplication skip. Ten existing boot/action regressions pass in
+46.64 s; Ruff formatting/lint and diff checks pass. Active boot, battle and
+paired controllers retain their existing weights and loaded code.
+[Conversion and scope](docs/CURRENT_SAMPLE.md#checked-boot-state-conversion).
+
+A frozen private frame514 state converts through safe disk at its unchanged
+8,443,670-record prefix, position 315,907,475 and T=37,255,988. Both four/one-tap
+continuations independently check 128 new CPU/access records through
+T=37,257,204; canonical traces, inputs, host, positions and retained numeric
+bits agree exactly. Source schema20 remains unchanged in the converted file;
+normal restoration admits schema21 in both continuations. The immutable source
+hash is rechecked. Private report SHA-256 is recorded in the progress receipt;
+the converted state stays private. This is no new pixel, frame or speed claim,
+and does not migrate any live run.

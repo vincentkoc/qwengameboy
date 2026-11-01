@@ -253,6 +253,8 @@ def validate(
         "independent_c_commits": c_oracle.checked if c_oracle else 0,
     }
 
+    if getattr(machine, "coefficient_lineage", None) is not None:
+        report["coefficient_lineage"] = machine.coefficient_lineage
     if forward_tape is not None:
         report["session_forward_tape"] = {
             name: getattr(forward_tape, name)
