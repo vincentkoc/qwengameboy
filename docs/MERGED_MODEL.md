@@ -73,8 +73,12 @@ generated retirements and read/write phases, handles an explicit button edge,
 rejects a corrupted CPU result, and compares the original homebrew's full frame
 to the pinned C renderer. Oracle execution is outside benchmark timing.
 
-`python -m qwengameboy.mergedproof --language LANGUAGE_DIR --cpu CPU_WEIGHTS
---work PRIVATE_PROOF_DIR` runs the real pretrained acceptance on original
+```sh
+python -m qwengameboy.mergedproof --language LANGUAGE_DIR \
+  --cpu CPU_WEIGHTS --work PRIVATE_PROOF_DIR
+```
+
+This command runs the real pretrained acceptance on original
 homebrew, producing one combined weight file, safe continuation snapshot,
 checked PNG and report. The supplied CPU checkpoint must contain full DMG
 memory, 1 MiB ROM and phased DMG I/O. Public language weights are verified against
@@ -88,3 +92,29 @@ The completed tests establish routing, persistence and checker admission. They d
 action/frame/observation acceptance. That proof and its isolated latency
 measurement are the immediate next gate. Quantizing learned weights is allowed;
 no quantized-language equivalence or performance result is claimed yet.
+
+## Optional CPU int8 learned projections
+
+`--language-int8` converts learned layer projections to symmetric per-output-row
+int8 weights and per-token int8 activations. Torch `_int_mm` performs actual
+integer matrix products with int32 accumulation. Scales return results to the
+original activation dtype. Embeddings, tied language output head, norms,
+attention and recurrent state retain their original representation. The emitted
+CPU bank is outside this conversion. This is lossy learned inference; it cannot
+promise identical language logits or accelerate the CPU's instruction circuit.
+
+The safe combined bundle records projection names, int8 tensors and scales.
+Its loader constructs only those declared projection shapes. No packed Python
+objects, pickle, third-party quantized checkpoints or retraining are involved.
+The runtime requires a Torch build supporting CPU `_int_mm`; the current Mac
+and task-owned Linux host pass that operation's independent integer checks.
+
+Six tests compare products against independent int64 sums, including one-channel
+projections, bias and zero inputs. Combined-model tests preserve all CPU
+coefficient/state bits through language conversion and prove exact quantized
+language and CPU continuation after a new safe bundle load. On the seeded tiny
+untrained bf16 baseline, the observed prefill maximum logit error is 0.009765625,
+cosine similarity is 0.9998912215 and the greedy token agrees. This qualifies
+mechanics on that fixture, not general language quality or pretrained gameplay.
+The proof runner compares actual int8 decisions against the pinned unquantized
+official pretrained model on the same token prefixes and records disagreement.

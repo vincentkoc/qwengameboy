@@ -148,11 +148,20 @@ class MergedQwenSM83(nn.Module):
         self.audit_calls = None
         self.chat_messages = []
         self.chat_token_count = 0
+        self.language_quantization = []
 
     def _apply(self, fn, recurse=True):
         raise ValueError(
             "move or quantize only the language bank; exact CPU buffers stay unchanged"
         )
+
+    def quantize_language_int8(self):
+        if self.language_ids or self.language_cache is not None or self.language_quantization:
+            raise ValueError("int8 conversion requires a fresh unquantized language state")
+        from .language_int8 import quantize
+
+        self.language_quantization = quantize(self.language)
+        self.bundle_hash = None
 
     @classmethod
     def from_sources(cls, language_path, circuit, *, dtype=torch.bfloat16):
@@ -273,21 +282,26 @@ class MergedQwenSM83(nn.Module):
 
     def save(self, path):
         """One safe weight file contains both frozen learned and exact CPU tensors."""
+        config = self.language.config.to_dict()
+        config.pop("_name_or_path", None)
         sd = {
             k: v.detach().cpu().contiguous()
             for k, v in self.state_dict().items()
             if k != "language.lm_head.weight"
         }
         for name, value in self.language.named_buffers():
-            sd["language_buffers." + name] = value.detach().cpu().contiguous().clone()
+            parent, _, leaf = name.rpartition(".")
+            if leaf in self.language.get_submodule(parent)._non_persistent_buffers_set:
+                sd["language_buffers." + name] = value.detach().cpu().contiguous().clone()
         save_file(
             sd,
             str(path),
             metadata={
                 "format": FORMAT,
-                "language_config": self.language.config.to_json_string(),
+                "language_config": json.dumps(config, sort_keys=True),
                 "cpu_spec": json.dumps(self.circuit_blocks.spec),
                 "provenance": json.dumps(self.provenance),
+                "language_int8": json.dumps(self.language_quantization),
             },
         )
         with open(path, "rb") as source:
@@ -302,6 +316,11 @@ class MergedQwenSM83(nn.Module):
             config = Qwen3_5TextConfig(**json.loads(meta["language_config"]))
             with torch.device("meta"):
                 language = Qwen3_5ForCausalLM(config)
+            manifest = json.loads(meta.get("language_int8", "[]"))
+            if manifest:
+                from .language_int8 import prepare_load
+
+                prepare_load(language, manifest)
             sd = {
                 k.removeprefix("language."): source.get_tensor(k)
                 for k in source.keys()  # noqa: SIM118 - safe_open is not iterable
@@ -327,6 +346,7 @@ class MergedQwenSM83(nn.Module):
                 if key.startswith("circuit_blocks."):
                     blocks.register_buffer(key[len("circuit_blocks.") :], source.get_tensor(key))
             model = cls(language, blocks.materialize(), provenance=json.loads(meta["provenance"]))
+            model.language_quantization = manifest
         with open(path, "rb") as source:
             model.bundle_hash = hashlib.file_digest(source, "sha256").hexdigest()
         return model

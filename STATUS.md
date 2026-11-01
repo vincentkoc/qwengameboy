@@ -2720,6 +2720,7 @@ transferred separately. Broker usage currently reports this sole instance type
 at USD 0.12 estimated / USD 3 reserved; those are observed broker figures, not
 an independent provider invoice. Task-owned capacity will be released after
 proof and measurements. Credentials and account policy are unchanged.
+
 ## Merged runtime continuation and offline checker
 
 The combined file now retains Qwen's nonpersistent rotary buffer bits/dtype.
@@ -2744,3 +2745,29 @@ each completed frame; independent CPU, stock language and C pixel replay occurs
 after timing. The public weight upload is still progressing. No completed
 pretrained merged-frame or quantized-language proof is claimed at this point.
 
+## Optional int8 learned projections, exact CPU retained
+
+The combined runtime can now save/load per-channel int8 learned projection
+weights and per-token int8 activations with actual Torch int8 matrix products
+and int32 accumulation. Embeddings, the tied output head, norms, attention and
+language recurrent state retain their original dtype. The exact emitted CPU
+bank is not selected by this transform. No pickle, external quantized model or
+retraining is used. Conversion requires a fresh language context.
+
+Twelve targeted tests pass locally in 21.00 s and on the task-owned Linux lease
+in 22.06 s. Six independent int64-product comparisons cover one-channel and
+larger projections, bias and zero inputs. Safe quantized-model loading resumes
+language logits and every CPU numeric bit exactly. All emitted coefficient
+buffers remain unchanged by conversion. Against the seeded tiny untrained bf16
+baseline, observed maximum logit error is 0.009765625, cosine similarity is
+0.9998912215 and the greedy token agrees. This is a mechanics result, not a
+pretrained-quality or speed claim.
+
+The real pretrained proof runner has an explicit optional int8 mode. It records
+lossy score/greedy differences against the pinned original stock model, tensor
+payload sizes, actual process RSS, selected peripheral profiles and individual
+latencies. Its default remains unquantized bf16 for the first acceptance.
+The supplied circuit must pass full-memory/1 MiB MBC3/phased-I/O admission before
+learned loading. The original public checkpoint upload continues; commercial
+assets and generated proof files remain outside Git. Broker usage most recently
+reports USD 1.25 estimated / USD 3 reserved for the sole task-owned instance.

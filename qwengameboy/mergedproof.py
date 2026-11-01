@@ -77,7 +77,7 @@ def c_frame(image, work):
     return bytes(pixels)
 
 
-def run(language_path, cpu_path, work, threads=4):
+def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(threads)
@@ -85,8 +85,22 @@ def run(language_path, cpu_path, work, threads=4):
     with open(cpu_path, "rb") as source:
         cpu_sha256 = hashlib.file_digest(source, "sha256").hexdigest()
     weights, circuit_load = measured(lambda: checkpoint.load(cpu_path))
+    tables = weights.machine
+    if (
+        tuple(map(tuple, tables.get("pages", ()))) != core.dmg_pages()
+        or tables.get("rom_size") != 1 << 20
+        or tables.get("mapper") != "mbc3"
+        or not all(
+            tables.get(k)
+            for k in ("bus_control", "timed_reads", "timed_fetches", "timed_writes", "dmg_io")
+        )
+    ):
+        raise ValueError("the proof requires full DMG memory, 1 MiB MBC3 and phased DMG I/O")
     config = weights.config
     model, source_load = measured(lambda: MergedQwenSM83.from_sources(language_path, weights))
+    quantization_time = None
+    if language_int8:
+        _, quantization_time = measured(model.quantize_language_int8)
     model.provenance = {
         "model": MODEL,
         "revision": REVISION,
@@ -233,11 +247,18 @@ def run(language_path, cpu_path, work, threads=4):
         language_path, local_files_only=True, trust_remote_code=False, dtype=torch.bfloat16
     ).eval()
     stock_cache = None
+    language_max_error, greedy_matches = 0.0, 0
     with torch.inference_mode():
         for ids, logits in audit_calls:
             output = stock(ids, past_key_values=stock_cache, use_cache=True, logits_to_keep=1)
             stock_cache = output.past_key_values
-            assert torch.equal(logits, output.logits[0, -1]), "pretrained stock logits differ"
+            baseline = output.logits[0, -1]
+            language_max_error = max(
+                language_max_error, (logits.float() - baseline.float()).abs().max().item()
+            )
+            greedy_matches += int(logits.argmax() == baseline.argmax())
+            if not language_int8:
+                assert torch.equal(logits, baseline), "pretrained stock logits differ"
     trace = b"".join(t.to_bytes(2, "little") for record in machine.commits for t in record)
     report = {
         "format": "qwengameboy.merged-proof.v1",
@@ -246,15 +267,48 @@ def run(language_path, cpu_path, work, threads=4):
         "cpu_checkpoint_sha256": cpu_sha256,
         "source_hashes": {
             name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
-            for name in ("merged.py", "mergedproof.py", "tensor_kernel.c")
+            for name in (
+                "merged.py",
+                "mergedproof.py",
+                "language_int8.py",
+                "tensor_kernel.c",
+                "machine.py",
+                "peripherals.py",
+                "native_backend.py",
+                "numpy_backend.py",
+            )
         },
         "homebrew_sha256": hashlib.sha256(image).hexdigest(),
         "language_device": str(model.language.device),
         "language_dtype": str(model.language.dtype),
+        "language_projection_precision": "symmetric per-row W8 / per-token A8 / int32 products"
+        if language_int8
+        else "unchanged bf16 learned projections",
+        "language_int8_modules": model.language_quantization,
+        "storage": {
+            "combined_file_bytes": bundle.stat().st_size,
+            "learned_parameter_bytes": sum(
+                p.numel() * p.element_size() for p in model.language.parameters()
+            ),
+            "learned_buffer_bytes": sum(
+                p.numel() * p.element_size() for p in model.language.buffers()
+            ),
+            "exact_cpu_coefficient_bytes": sum(
+                p.numel() * p.element_size() for p in model.circuit_blocks.buffers()
+            ),
+            "scope": "registered tensor payloads; native execution copies/cache also contribute to measured RSS",
+        },
         "cpu_representation": "exact emitted bf16 boundaries and fp32 recurrent state",
         "cpu_hidden": config["hidden_size"],
         "cpu_layers": weights.chip_layers,
         "cpu_vocab": config["vocab_size"],
+        "cpu_memory_pages": len(tables["pages"]),
+        "peripherals": {
+            "bus_sampling": "start-of-M" if tables.get("bus_start", False) else "end-of-M",
+            "lcd_timing": machine.host.lcd_timing,
+            "dma_timing": machine.host.dma_timing,
+            "stat_timing": machine.host.stat_timing,
+        },
         "language_hidden": model.language.config.hidden_size,
         "language_vocab": model.cpu_offset,
         "torch_threads": threads,
@@ -270,6 +324,7 @@ def run(language_path, cpu_path, work, threads=4):
             "circuit_checkpoint_load": circuit_load,
             "pinned_language_file_verify": verify_time,
             "language_source_load": source_load,
+            "language_quantization": quantization_time,
             "bundle_save_and_hash": bundle_save,
             "bundle_load_and_hash": bundle_load,
             "machine_initialize": machine_setup,
@@ -285,7 +340,14 @@ def run(language_path, cpu_path, work, threads=4):
             "timing": check_time,
             "cpu": "every retirement and read/write phase independently replayed",
             "frame": "23040 pixels match independent pinned C and coordinate formula",
-            "language": f"all {len(audit_calls)} call logits bit-identical to unchanged stock official pretrained Qwen",
+            "language": {
+                "stock_call_count": len(audit_calls),
+                "max_absolute_logit_error": language_max_error,
+                "greedy_matches": greedy_matches,
+                "comparison": "lossy int8 against pinned unquantized stock on the same token prefix"
+                if language_int8
+                else "all logits bit-identical to unchanged official stock pretrained Qwen",
+            },
         },
         "continuation": "safe disk snapshot and fresh combined loader: exact language logits, all CPU numeric bits and host state",
         "trace_sha256": hashlib.sha256(trace).hexdigest(),
@@ -308,5 +370,11 @@ if __name__ == "__main__":
     parser.add_argument("--cpu", required=True)
     parser.add_argument("--work", required=True)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--language-int8", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(run(args.language, args.cpu, args.work, args.threads), indent=2))
+    print(
+        json.dumps(
+            run(args.language, args.cpu, args.work, args.threads, language_int8=args.language_int8),
+            indent=2,
+        )
+    )

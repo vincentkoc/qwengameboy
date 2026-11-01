@@ -157,3 +157,54 @@ def test_pending_action_deadline_survives_disk_restore_without_repeated_button(c
     saved["cache_api"] = "incompatible"
     with pytest.raises(ValueError, match="identity"):
         model.restore(saved)
+
+
+def test_int8_language_bundle_keeps_cpu_exact_and_resumes_both_banks(combined, tmp_path):
+    path, _ = combined
+    model = MergedQwenSM83.load(str(path))
+    model.attach(bytes([0x3E, 0x2A, 0x18, 0xFE]))
+    baseline = copy.deepcopy(model.language)
+    with torch.inference_mode():
+        baseline_logits = baseline(
+            torch.tensor([[7, 13, 29]]), use_cache=True, logits_to_keep=1
+        ).logits[0, -1]
+    cpu_before = model.executor.snapshot()
+    weights_before = {k: v.clone() for k, v in model.circuit_blocks.state_dict().items()}
+    model.quantize_language_int8()
+    assert model.language_quantization
+    assert model.bundle_hash is None
+    assert_numeric_equal(cpu_before, model.executor.snapshot())
+    assert all(
+        torch.equal(v, model.circuit_blocks.state_dict()[k]) for k, v in weights_before.items()
+    )
+    quantized_path = tmp_path / "int8.safetensors"
+    model.save(quantized_path)
+    quantized_logits = model([7, 13, 29])
+    cosine = torch.nn.functional.cosine_similarity(
+        baseline_logits.float(), quantized_logits.float(), dim=0
+    ).item()
+    print(
+        {
+            "tiny_int8_baseline_max_error": (baseline_logits.float() - quantized_logits.float())
+            .abs()
+            .max()
+            .item(),
+            "tiny_int8_baseline_cosine": cosine,
+            "tiny_int8_baseline_greedy_match": int(baseline_logits.argmax())
+            == int(quantized_logits.argmax()),
+        }
+    )
+    assert cosine > 0.99
+    saved = model.snapshot()
+    logits = model([37])
+    model.machine.instruction()
+    expected_cpu = model.executor.snapshot()
+    fresh = MergedQwenSM83.load(str(quantized_path))
+    fresh.attach(bytes([0x3E, 0x2A, 0x18, 0xFE]))
+    fresh.restore(saved)
+    assert fresh.language_quantization == model.language_quantization
+    assert torch.equal(fresh([37]), logits)
+    fresh.machine.instruction()
+    assert_numeric_equal(fresh.executor.snapshot(), expected_cpu)
+    with pytest.raises(ValueError, match="fresh unquantized"):
+        fresh.quantize_language_int8()

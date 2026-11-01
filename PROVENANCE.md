@@ -59,6 +59,14 @@ The local smoke's unchanged learned tensor file has SHA-256
 `04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696`
 (1,746,942,600 bytes), matched to the pinned official repository's LFS metadata.
 
+The routed combined model retains those same official frozen text modules and
+their nonpersistent rotary buffers. Its optional original CPU W8A8 adapter
+quantizes learned layer projections using per-channel/per-token symmetric
+scales and Torch integer matrix products. These derived learned weights retain
+the original Apache-2.0 license. Exact emitted SM83 coefficients and state are
+outside that transformation. Neither original nor derived learned weights are
+distributed here.
+
 Selected non-audio DMG I/O vectors in `tests/oracles/dmg_io_vectors.json` adapt
 [Mooneye Test Suite unused_hwio-GS.s](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/bits/unused_hwio-GS.s),
 commit `31510e12eea6286d36eea060a6adde755e1067aa`, MIT, copyright
