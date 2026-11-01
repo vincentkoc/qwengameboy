@@ -2840,3 +2840,29 @@ The sole task-owned Crabbox lease is released. Its terminal broker row reports
 leases of this instance type; this is broker accounting, not a provider invoice.
 No other leases were changed. The next priority is continuous gameplay and the
 reproducible demo.
+
+## Verified compiled evolution review segment
+
+The previously pending DMG-clock evolution run completes at 570,088 checked
+records / 2,728,476 T / 32 complete host frames. Its continuation adds 402,612
+records in 3,624.397 s; local jobs were active, so this is not an isolated latency
+benchmark. The original reference-prepared condition remains disclosed. The
+clock/startup change occurs only at the guest's checked LCD-off boundary, without
+importing later CPU state or pixels.
+
+All 21 newly captured post-reset images now match pinned independent SameBoy
+PPU-only replay: 483,840 exact pixels, zero missing or different captures. The
+checker replays 18,529 generated writes at their original T-cycles and binds the
+source, checked checkpoint, capture manifest, complete CPU/access hashes and LCD
+power epoch. It supplies no execution results to the compiled CPU. A separate
+pinned C preparation/final comparison also passes the final 23,040 pixels, five
+state bytes and both species transitions from 176 to 178.
+
+The private `latest-compiled-segment.gif` and adjacent `.gif.json` contain those
+original 21 compiled-host images. A complete lossless decode round trip matches
+all pixels, frame count and order. Playback is fixed at 10 fps for review; it is
+unrelated to inference speed. The requested nonuniform `latest-compiled.png`
+and adjacent provenance are refreshed from the same checked run. These remain
+private reference-prepared segment/final-frame proofs with a disclosed host PPU;
+no full-animation, uninterrupted-boot or compiled-trade claim is added. Existing
+boot, continuous full-turn and paired-cable runs retain their selected profiles.

@@ -387,6 +387,22 @@ pixels and still requires a complete lossless decode round trip. It remains
 segment playback at a review cadence, rather than an uninterrupted boot or
 full-animation claim. The default whole-C capture comparison route is unchanged.
 
+The actual DMG-clock commercial continuation now passes all 21 newly captured
+post-reset images, totaling 483,840 pixels. Its checkpoint retains 570,088 checked
+records and 2,728,476 T; the independent PPU replays 18,529 actual generated writes.
+The declared LCD-off/on epoch fixes all callback ordinals. The source checkpoint,
+checked checkpoint and complete capture/CPU/access histories are hash-bound.
+No missing or different captures remain in this selected run. This is new actual
+execution with the checked inactive clock change; earlier failed diagnostics
+remain intact.
+
+A separate pinned C preparation/final replay passes the final pixels, five state
+bytes and both 176-to-178 species transitions. The private review GIF contains the
+21 original compiled-host captures. Its complete decoded frame count, order and
+483,840 pixels match exactly. The 10 fps review cadence is not inference speed.
+The source remains reference-prepared, and this qualifies the captured post-reset
+segment rather than a full animation, uninterrupted boot or trade.
+
 Both original prepared homebrew guests reach their own LCD-off boundary, select
 the DMG profiles, and emit seven new captured frames each. All 14 frames match
 the independent PPU, including startup blanking and the visible palette redraw;
