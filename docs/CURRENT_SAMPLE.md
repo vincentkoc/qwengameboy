@@ -194,6 +194,32 @@ the projection report is
 Both target identities agree with the existing qualified one-tap bank. Every
 non-CPU machine field and every controller field other than its two model
 identities agrees with the immutable source. This establishes conversion only;
-actual commercial continuation requires a separate differential check. Neither
-trade nor a new performance improvement follows from projection. Existing live
-controllers retain their loaded coefficient banks and separate outputs.
+actual commercial continuation is checked separately below. Neither trade nor
+a performance improvement follows from projection. Existing live controllers
+retain their loaded coefficient banks and separate outputs.
+
+Actual four/one-tap continuations now check 8,201 new records per variant,
+including eight safe-disk/fresh-loader tail records. CPU/access traces, every
+canonical input and phase, host/cable/scheduler state, references, token positions
+and all shared newest-history/recurrent bits agree. The two declared numeric
+model identities differ; every other controller field agrees. The saved one-tap
+state has 2,028,198/1,978,396 checked records at T=12,280,024. The cable remains
+at 24 edges, with no simultaneous parallel commit in this bounded window.
+This establishes no completed trade or new pixel gate.
+
+Cached setup takes 33.298598/31.636530 s wall for four/one taps. Execution with
+independent checking takes 87.267946/72.416575 s wall and
+85.458938/70.242419 s process CPU. Save takes 29.569698 s; fresh restoration
+takes 37.765863 s. These are contended local functional measurements, without
+an isolated speedup or commercial FPS claim. The common shared-clock step can
+complete both peers, so the nominal 8,192-record minimum ends at 8,193 actual
+new records in each variant; the exact actual endpoints are compared.
+
+The private continuation report has SHA-256
+`ef9f1182231c59cdccb7bcaebabc297872e5f511b9bd13c39d38c273db796724`;
+the qualified state is
+`669643e39de8016cb80d769ea2faab344de6ef363f30f0eb00be1a677644f9d4`.
+Its execution checkpoint is
+`48901d0e555a1358eca54088c290b72983926fa2`. Every recorded runtime source hash
+matches that implementation. The original live cable controllers retain their
+separate outputs; the qualified one-tap state is retained for future adoption.

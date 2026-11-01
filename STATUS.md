@@ -4199,8 +4199,14 @@ checked-linked restore cases pass in 18.11 s.
 The separate full-memory commercial projection completes in 161.195981 s
 without CPU execution, preserving 2,022,212/1,976,189 checked peer records,
 shared T=12,256,080 and the pending controller deadline. Both target identities
-match the qualified one-tap bank. Actual differential continuation is next;
-no new trade or performance claim is made. The qualified parallel runtime also
+match the qualified one-tap bank. Actual differential continuation now checks
+8,201 new records per variant, including exact fresh-disk continuation. Both
+CPU/access streams, inputs/phases, host/cable/scheduler, references, shared
+numeric bits and every controller field except its declared model identities
+agree. The saved state reaches T=12,280,024 with 2,028,198/1,978,396 checked
+peer records. The cable stays at 24 edges; this interval has no simultaneous
+parallel commit. No new trade, pixel or isolated performance claim is made.
+The qualified parallel runtime also
 continues from a frozen safe commercial source with the unchanged 58-action
 controller; original serial/boot/battle jobs retain their processes and files.
 
