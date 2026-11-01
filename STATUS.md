@@ -41,7 +41,7 @@ not a hardware-completeness or commercial-compatibility claim.
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
   mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
-  peripherals 15. Serial-idle
+  peripherals 20. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
@@ -3274,3 +3274,41 @@ Its exact saved state continues with action 41 of 58 pending, targeting frame
 336. This is progress, not a completed battle turn. Uninterrupted boot and
 paired Kadabra routes remain active; the merged-model and clean benchmark
 milestones above remain qualified independently.
+
+## Explicit hidden pixels for clipped object fetches
+
+The opt-in per-T profile now separates initial warmup from eight discarded
+pixels when nonzero left-clipped sprites are selected without a window or an
+SX=0 sprite. Fetches occur at their hidden positions; aborting releases the
+fetch stall while retaining the remaining hidden pixels. Objects passed while
+disabled are discarded from the retained selection rather than fetched again
+at visible x=0. Authoritative OAM and the exact CPU graph remain unchanged.
+
+Peripheral schema 20 retains this future progress. Missing/out-of-range active
+progress rejects before mutation; old schema-19 active clipped transfers reject
+when their missing state cannot be reconstructed. Inactive and pre-transfer
+states migrate with zero hidden progress. LCD-off and line rollover clear it.
+Existing legacy commercial timing profiles retain their execution route.
+
+The expanded selection passes 492 cases in 177.88 s, including all seven fine
+scroll values at three clipped positions. The two earlier clipped expected
+failures now pass. There are 303 exact abort images with exact scanout checks
+and restored continuation. One newly added completed-overlay edge exposes four
+unequal pixels and 154 unequal scanout samples; its complete host/reference
+image hashes and exact mismatch counts are pinned as a known expected failure.
+The final targeted migration/known-edge checks pass one case with one expected
+failure in 5.53 s. Ruff passes. Complete BG/object FIFO, SX=0 combinations,
+window-during-fetch and generic queued-overlay aborts remain unqualified.
+
+A new original emitted guest disables sprites during a clipped fetch, then
+reenables them through ordinary instructions. All 24,627 retirements/accesses
+match scalar replay through T=143,748. Both images match the independent
+CPU-disabled PPU; the final visible image also matches full C and formula.
+Safe disk at record 7,215 retains two
+hidden pixels after the generated abort; a fresh machine reproduces exact
+numeric state, host, traces and histories. The qualified literal tensor-write
+replay remains disclosed. The proof passes in 225.82 s under contention;
+compile/emit/construct/prefix/following costs are 3.664365 / 18.610607 / 1.890473 /
+194.259512 / 0.613265 s, not FPS. The visible frame SHA-256 is
+`b0cf5b8a9e4708c90c891056c30cb7cbfe297756787f76b60ab4056ee74f089f`.
+The existing one-T full-C LCDC conflict boundary is unchanged and explicit.

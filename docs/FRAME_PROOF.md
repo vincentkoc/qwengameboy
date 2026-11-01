@@ -619,3 +619,39 @@ continue exactly, with independent LY/STAT agreement. The combined abort,
 object-data and DMA-fetch selection passes 204 tests with two expected failures
 in 68.51 s. This corrects the earlier three-case characterization; it does not
 add the missing background FIFO or claim complete clipped-fetch timing.
+
+## Hidden clipped-object progress
+
+The per-T profile separates warmup from the eight hidden FIFO pixels for
+nonzero clipped objects, excluding initial window/SX=0 combinations. Fetch and
+abort clocks now follow the hidden position; missed disabled objects cannot
+restart at visible x=0. Peripheral schema 20 retains the remaining hidden count
+and rejects ambiguous legacy active clipped transfers. Mode-2 and LCD-off
+legacy states migrate safely; corrupt active progress rejects before mutation.
+
+The expanded peripheral selection passes 492 cases in 177.88 s, including
+clipped positions 1/4/7 at every fine-scroll value and exact restored abort
+continuation. All 303 qualified abort images match independent pixels and
+scanout. The two prior clipped expected failures now pass. A newly probed
+completed-overlap edge still differs in four pixels and 154 scanout samples;
+strict mismatch counts and full image hashes characterize it as a known
+expected failure. The targeted final migration/known-edge check passes one
+case with one expected failure in 5.53 s. Full BG/object FIFO and arbitrary
+window/SX=0/queued-overlay sequences remain outside this qualification.
+
+The original clipped-abort full-memory guest passes in 225.82 s: 24,627 checked
+CPU retirements/accesses and two exact independent PPU images through T=143,748.
+The final visible image also matches full C and formula. A safe mid-record
+checkpoint at retirement 7,215 retains
+two hidden pixels after the emitted LCDC write cancels the fetch. Fresh-disk
+continuation preserves every numeric bit, host field, trace and history. The
+CPU/phase SHA-256 values are
+`47389257351d9498981d44498b6fe4a7511bee6a8101e4482d4d6d8a442f1303` /
+`ceab327a25584340b1ccb8be9418c1f4eb0706172ceaa418131e5ee07300bdaf`;
+visible image SHA-256 is
+`b0cf5b8a9e4708c90c891056c30cb7cbfe297756787f76b60ab4056ee74f089f`.
+Emitted LCDC writes occur at 32/3,300/74,072/74,092 T; full-C final callbacks
+occur at 31/3,299/74,071/74,091 T. No guessed shift or reference pixels enter
+the compiled machine. The existing qualified literal tensor-write replay runs
+with all CPU/access checking and disclosed host peripheral clocks. These
+contended correctness timings do not establish game FPS.

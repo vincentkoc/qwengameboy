@@ -56,6 +56,7 @@ class Peripherals:
     completed_frames: int = 0
     ppu_x: int = 0
     ppu_stall: int = 0
+    ppu_hidden: int = 0
     line_scx_fine: int = 0
     line_sprites: list = field(default_factory=list)
     sprite_done: set = field(default_factory=set)
@@ -237,6 +238,7 @@ class Peripherals:
                 self.object_fetches = []
                 self.object_reads, self.object_rows = [], {}
                 self.ppu_x = 0
+                self.ppu_hidden = 0
                 self.line_scx_fine = 0
                 self.frame_pixels = bytearray(160 * 144)
                 self.emit(0xFF44, 0, "ppu")
@@ -546,9 +548,9 @@ class Peripherals:
         self.object_rows[index] = tuple(values)
 
     def abort_object_fetches(self):
-        # Clipped initial BG refill and an earlier object's queued overlay need
-        # FIFO state this renderer does not yet retain. Preserve those paths.
-        if self.ppu_x == 0 and any(obj[1] < 8 for _, obj in self.line_sprites):
+        # Retain unsupported initial-refill paths and completed queued overlays.
+        # Explicit hidden-pixel progress permits the nonzero clipped path.
+        if not self.ppu_hidden and self.ppu_x == 0 and any(obj[1] < 8 for _, obj in self.line_sprites):
             return
         for index, row in self.object_rows.items():
             left = next(obj[1] - 8 for i, obj in self.line_sprites if i == index)
@@ -678,7 +680,14 @@ class Peripherals:
             if dot == 80:
                 self.ppu_x = 0
                 self.line_scx_fine = m[0xFF43] & 7
-                self.ppu_stall = 12 + self.line_scx_fine
+                # Separate warmup from the eight discarded FIFO pixels so a
+                # left-clipped object can pause, then abort, before visible x=0.
+                self.ppu_hidden = 8 if (
+                    self.dma_timing == "dmg-cycle" and not m[0xFF40] & 32
+                    and any(0 < obj[1] < 8 for _, obj in self.line_sprites)
+                    and not any(obj[1] == 0 for _, obj in self.line_sprites)
+                ) else 0
+                self.ppu_stall = (4 if self.ppu_hidden else 12) + self.line_scx_fine
                 self.sprite_done = set()
                 self.considered_tiles = set()
                 self.window_started = False
@@ -689,7 +698,7 @@ class Peripherals:
                     self.ppu_stall -= 1
                 else:
                     stall = 0
-                    x = self.ppu_x
+                    x = -self.ppu_hidden if self.ppu_hidden else self.ppu_x
                     window = bool(
                         m[0xFF40] & 0x21 == 0x21 and self.window_y_triggered and x >= m[0xFF4B] - 7
                     )
@@ -699,7 +708,7 @@ class Peripherals:
                     if m[0xFF40] & 2:
                         for i, obj in sorted(self.line_sprites, key=lambda o: (o[1][1], o[0])):
                             left = obj[1] - 8
-                            if i in self.sprite_done or max(0, left) != x:
+                            if i in self.sprite_done or (left if self.ppu_hidden else max(0, left)) != x:
                                 continue
                             self.sprite_done.add(i)
                             xx = (
@@ -719,6 +728,13 @@ class Peripherals:
                             self.considered_tiles.add(tile)
                     if stall:
                         self.ppu_stall = stall - 1
+                    elif self.ppu_hidden:
+                        self.ppu_hidden -= 1
+                        # Objects passed while disabled cannot restart at visible x=0.
+                        self.line_sprites = [
+                            (i, obj) for i, obj in self.line_sprites
+                            if i in self.sprite_done or obj[1] - 8 > x
+                        ]
                     else:
                         # DMG window-disable insertion at a BG tile boundary.
                         # The inserted color ID is 0; objects still composite
@@ -781,6 +797,7 @@ class Peripherals:
             self.object_fetches = []
             self.object_reads, self.object_rows = [], {}
             self.sprite_done = set()
+            self.ppu_hidden = 0
             self.ppu_x = 0
             if self.ly == 144:
                 self.window_y_triggered = False
@@ -820,7 +837,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 19, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 20, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -843,11 +860,29 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        hidden = state.get("ppu_hidden", 0)
+        if (
+            snapshot["version"] >= 20 and "ppu_hidden" not in state
+            or type(hidden) is not int or not 0 <= hidden <= 8
+            or hidden and (
+                snapshot["version"] < 20 or state.get("dma_timing") != "dmg-cycle"
+                or not state["mirror"][0xFF40] & 128 or state["ly"] >= 144
+                or state["ppu_x"] != 0 or state["lcd_dot"] < 80
+            )
+            or snapshot["version"] < 20 and state.get("dma_timing") == "dmg-cycle"
+            and state["mirror"][0xFF40] & 128 and state["ly"] < 144
+            and state["lcd_dot"] - int(0 < state["ly"] < 144) >= 80
+            and state["ppu_x"] == 0
+            and not state["mirror"][0xFF40] & 32
+            and not any(obj[1] == 0 for _, obj in state["line_sprites"])
+            and any(0 < obj[1] < 8 for _, obj in state["line_sprites"])
+        ):
+            raise ValueError("invalid or legacy active clipped object progress")
         rows, reads = state.get("object_rows", {}), state.get("object_reads", [])
         selected = {i for i, _ in state["line_sprites"]}
         if (
@@ -1109,6 +1144,7 @@ class Peripherals:
         self.__dict__.setdefault("object_fetches", [])
         self.__dict__.setdefault("object_reads", [])
         self.__dict__.setdefault("object_rows", {})
+        self.__dict__.setdefault("ppu_hidden", 0)
 
 
 @dataclass

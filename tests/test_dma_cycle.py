@@ -108,7 +108,7 @@ def test_per_t_dma_admission_rejects_incompatible_profiles_and_pending_latches()
     p.write(0xFF46, 0xC0)
     p.tick(1)
     saved = p.snapshot()
-    assert saved["version"] == 19
+    assert saved["version"] == 20
     for changes in (
         {"dma_start_cycle": p.cycle}, {"dma_start_cycle": p.cycle + 7},
         {"dma_index": 0}, {"dma_dot": 1}, {"dma_dot": True},

@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 
+import pytest
 from test_sameboy_reference import sources  # noqa: F401
 
 from qwengameboy import checkpoint, core
@@ -18,14 +19,14 @@ from qwengameboy.sameboy_reference import SameBoyReference
 from qwengameboy.sparse_weights import emit
 
 
-def cartridge():
+def cartridge(clipped=False):
     data = bytearray(32768)
     data[0x100:0x103] = b"\xc3\x50\x01"
     data[0x134:0x13F] = b"QGBFETCHROW"
     code = bytearray(b"\xf3\xaf\xe0\x40\xe0\x0f\xe0\xff\xe0\x41")
     for address, values in (
         (0x8000, bytes([0xAA, 0x55] * 8 + [0x55, 0xAA] * 8)),
-        (0xFE00, bytes([16, 16, 1, 0]) + bytes(156)),
+        (0xFE00, bytes([16, 6 if clipped else 16, 1, 0]) + bytes(156)),
     ):
         code += bytes([0x21, address & 255, address >> 8])
         for value in values:
@@ -36,15 +37,25 @@ def cartridge():
     # Timer polling exits through guest reads/branches. Literal tensor-write
     # replay can accelerate closed loop periods; clocks and events still run.
     code += b"\xf0\x0f\xe6\x04\x28\xfa\xaf\xe0\x07"
-    code += bytes(281) + b"\x3e\x97"
+    code += bytes(277 if clipped else 281) + bytes([0x3E, 0x91 if clipped else 0x97])
     change_pc = 0x150 + len(code)
-    code += b"\xe0\x40\x3e\x2a\xea\x00\xc0\x76"
+    code += b"\xe0\x40"
+    if clipped:
+        code += b"\x3e\x93\xe0\x40"
+    code += b"\x3e\x2a\xea\x00\xc0\x76"
     data[0x150 : 0x150 + len(code)] = code
     data[0x14D] = -sum(data[0x134:0x14D]) - 25 & 255
     return bytes(data), change_pc
 
 
-def expected_frame():
+def expected_frame(clipped=False):
+    if clipped:
+        return bytes(
+            (2 if x % 2 == 0 else 1)
+            if x < 6 and y < 8 and y != 1
+            else 1 if x % 2 == 0 else 2
+            for y in range(144) for x in range(160)
+        )
     return bytes(
         (2 if x % 2 == 0 else 1)
         if 8 <= x < 16 and (y == 0 or 8 <= y < 16)
@@ -58,8 +69,10 @@ def expected_frame():
     )
 
 
-def test_actual_full_memory_mid_fetch_write_frame_and_pending_disk(sources, tmp_path):  # noqa: F811
-    data, change_pc = cartridge()
+@pytest.mark.parametrize("clipped", [False, True], ids=["data-size", "clipped-abort"])
+def test_actual_full_memory_mid_fetch_write_frame_and_pending_disk(sources, tmp_path, clipped):  # noqa: F811
+    data, change_pc = cartridge(clipped)
+    expected_pixels = expected_frame(clipped)
     # Check the original guest's fixed write placement before costly emission.
     independent = SameBoyReference(data, sources)
     independent.begin_write_trace(capacity=512)
@@ -70,18 +83,22 @@ def test_actual_full_memory_mid_fetch_write_frame_and_pending_disk(sources, tmp_
                 break
         else:
             raise AssertionError("second independent normal frame not reached")
-        assert independent.pixels() == expected_frame()
+        assert independent.pixels() == expected_pixels
         assert independent.memory()[0xC000] == 42
         callbacks = [w for w in independent.write_trace() if w["address"] == 0xFF40]
         # The pinned DMG CPU applies an LCDC conflict in two callbacks at
         # nominal write-2 T and write-1 T. Keep that characterized boundary;
         # the host's generated write remains at its declared nominal M edge.
-        assert [w["value"] for w in callbacks] == [0x91, 0, 1, 0x93, 0x93, 0x97]
+        assert [w["value"] for w in callbacks] == (
+            [0x91, 0, 1, 0x93, 0x91, 0x91, 0x91, 0x93] if clipped
+            else [0x91, 0, 1, 0x93, 0x93, 0x97]
+        )
         assert all(
-            callbacks[i + 1]["clock_8mhz"] == callbacks[i]["clock_8mhz"] + 2 for i in range(0, 6, 2)
+            callbacks[i + 1]["clock_8mhz"] == callbacks[i]["clock_8mhz"] + 2
+            for i in range(0, len(callbacks), 2)
         )
         reference_writes = [(w["clock_8mhz"] // 2, w["value"]) for w in callbacks[1::2]]
-        assert reference_writes[-1][0] - reference_writes[-2][0] == 70788
+        assert reference_writes[2][0] - reference_writes[1][0] == (70772 if clipped else 70788)
     finally:
         independent.close()
 
@@ -137,13 +154,18 @@ def test_actual_full_memory_mid_fetch_write_frame_and_pending_disk(sources, tmp_
         tape.detach()
     prefix_seconds = time.perf_counter() - start
 
-    # Stop at the emitted write phase, with only the low data byte latched.
+    # Stop after the emitted write phase, before retiring the instruction.
     offset, cycle = len(machine.input_trace), machine.host.cycle
     replay_reference = copy.deepcopy(reference)
     machine.prepare_reads()
-    assert machine.host.ly == 1 and machine.host.lcd_dot == 111
-    assert machine.host.object_rows == {0: (0x55, None)}
-    assert machine.host.object_reads == [(machine.host.cycle + 1, 0, 1)]
+    assert machine.host.ly == 1 and machine.host.lcd_dot == (95 if clipped else 111)
+    assert machine.host.ppu_hidden == (2 if clipped else 0)
+    if clipped:
+        assert machine.host.mirror[0xFF40] == 0x91
+        assert machine.host.object_rows == {} and machine.host.object_reads == []
+    else:
+        assert machine.host.object_rows == {0: (0x55, None)}
+        assert machine.host.object_reads == [(machine.host.cycle + 1, 0, 1)]
     path = tmp_path / "pending-object-data.safetensors"
     checkpoint.save_snapshot(machine.snapshot(), path)
     saved_at_record = len(machine.commits)
@@ -163,7 +185,7 @@ def test_actual_full_memory_mid_fetch_write_frame_and_pending_disk(sources, tmp_
     result = finish(machine, reference)
     following_seconds = time.perf_counter() - start
     assert result["stop_reason"] == "completed_frame_target"
-    assert machine.host.last_frame == expected_frame()
+    assert machine.host.last_frame == expected_pixels
     assert machine.host.mirror[0xC000] == 42
     emitted_writes = [
         (t, value)
@@ -175,7 +197,7 @@ def test_actual_full_memory_mid_fetch_write_frame_and_pending_disk(sources, tmp_
     try:
         proof = checker.replay(machine.phase_tokens, machine.host.cycle)
         frames = [f["pixels"] for f in checker.frames() if f["type"] == 0 and f["lcd_enabled"]]
-        assert frames == [bytes(23040), expected_frame()]
+        assert frames == [bytes(23040), expected_pixels]
         assert [hashlib.sha256(frame).hexdigest() for frame in frames] == machine.host.frame_hashes
     finally:
         checker.close()
@@ -207,7 +229,11 @@ def test_actual_full_memory_mid_fetch_write_frame_and_pending_disk(sources, tmp_
                 "emitted_nominal_lcdc_writes": emitted_writes,
                 "full_c_lcdc_final_callbacks": reference_writes,
                 "lcdc_boundary": "pinned full-C requested-value conflict is one T before nominal host write",
-                "scope": "actual full DMG memory; pending low/high sprite-data disk continuation",
+                "scope": (
+                    "actual full DMG memory; aborted clipped fetch with hidden-pixel disk continuation"
+                    if clipped else
+                    "actual full DMG memory; pending low/high sprite-data disk continuation"
+                ),
             }
         ),
         flush=True,
