@@ -63,11 +63,20 @@ def replay_cpu(machine, image, spans, initial_inputs, edges):
     return len(spans)
 
 
-def c_frame(image, work):
+def c_frame(image, work, *, max_steps=10000):
     library = work / "original-frame.so"
     source = Path(__file__).resolve().parents[1] / "tests/oracles/peanut_frame.c"
     subprocess.run(
-        ["cc", "-O2", "-shared", "-fPIC", str(source), "-o", str(library)],
+        [
+            "cc",
+            "-O2",
+            "-shared",
+            "-fPIC",
+            f"-DQGB_FRAME_STEPS={max_steps}",
+            str(source),
+            "-o",
+            str(library),
+        ],
         check=True,
         capture_output=True,
     )
@@ -79,7 +88,18 @@ def c_frame(image, work):
     return bytes(pixels)
 
 
-def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
+def run(
+    language_path,
+    cpu_path,
+    work,
+    threads=4,
+    *,
+    language_int8=False,
+    numeric_replay=False,
+    closed_loop=False,
+):
+    if numeric_replay and not closed_loop:
+        raise ValueError("numeric replay proof requires the explicit closed-loop guest")
     setup_start, setup_cpu_start = time.perf_counter(), time.process_time()
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -101,6 +121,8 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
     ):
         raise ValueError("the proof requires full DMG memory, 1 MiB MBC3 and phased DMG I/O")
     config = weights.config
+    if closed_loop and tables.get("feedback_command") is None:
+        raise ValueError("closed-loop proof requires the explicit vector circuit")
     model, source_load = measured(lambda: MergedQwenSM83.from_sources(language_path, weights))
     quantization_time = None
     if language_int8:
@@ -123,8 +145,13 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
             language_path, local_files_only=True, trust_remote_code=False
         )
     )
-    image = program().ljust(1 << 20, b"\0")
+    image = program(closed_loop=closed_loop).ljust(1 << 20, b"\0")
     machine, machine_setup = measured(lambda: model.attach(image, timing="reads"))
+    tape, tape_setup = None, None
+    if numeric_replay:
+        from .merged_feedback_tape import MergedFeedbackTape
+
+        tape, tape_setup = measured(lambda: MergedFeedbackTape(model))
     load_average_before = list(os.getloadavg())
     initial_inputs = machine.input_trace.copy()
     spans, edges = [], {}
@@ -182,8 +209,9 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
         # Exact cache preservation check is outside measured CPU/frame execution.
         language_cache = copy.deepcopy(model.language_cache)
         start_records, start_position = len(machine.commits), model.executor.position
+        start_reused = tape.reused_forwards if tape else 0
         start_wall, start_cpu = time.perf_counter(), time.process_time()
-        for _ in range(4000):
+        for _ in range(12000 if closed_loop else 4000):
             start, cycle = len(machine.input_trace), machine.host.cycle
             result = model.advance(1)
             spans.append((start, len(machine.input_trace), cycle))
@@ -194,12 +222,15 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
         wall, cpu = time.perf_counter() - start_wall, time.process_time() - start_cpu
         records = len(machine.commits) - start_records
         tokens = model.executor.position - start_position
+        reused = tape.reused_forwards - start_reused if tape else 0
         executions.append(
             {
                 "wall_seconds": wall,
                 "cpu_seconds": cpu,
                 "instructions": records,
                 "cpu_forward_tokens": tokens,
+                "physical_cpu_forwards": tokens - reused,
+                "replayed_cpu_forwards": reused,
                 "instructions_per_wall_second": records / wall,
                 "cpu_tokens_per_wall_second": tokens / wall,
                 "completed_frame_latency_seconds": wall,
@@ -218,6 +249,8 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
             flush=True,
         )
 
+    if tape and not tape.reused_forwards:
+        raise AssertionError("the replay proof did not execute a physically qualified cycle")
     audit_calls, model.audit_calls = model.audit_calls, None
     peak_rss_after_timed_frames = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (
         1 if platform.system() == "Darwin" else 1024
@@ -241,6 +274,7 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
     # A fresh loader, not just an in-memory rewind, must continue both banks.
     fresh, fresh_load = measured(lambda: MergedQwenSM83.load(str(bundle)))
     fresh.attach(image, timing="reads")
+    fresh_tape = MergedFeedbackTape(fresh) if numeric_replay else None
     fresh.restore(saved)
     assert torch.equal(fresh([tokenizer.eos_token_id]), continuation_logits)
     for _ in range(8):
@@ -248,9 +282,15 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
     assert same_state(expected_cpu, fresh.executor)
     assert expected_cpu["position"] == fresh.executor.position
     assert fresh.machine.host.snapshot() == expected_host
+    if fresh_tape:
+        fresh_tape.detach()
 
     checked, check_time = measured(lambda: replay_cpu(machine, image, spans, initial_inputs, edges))
-    assert machine.host.last_frame == c_frame(image, work) == expected_frame()
+    assert (
+        machine.host.last_frame
+        == c_frame(image, work, max_steps=30000 if closed_loop else 10000)
+        == expected_frame()
+    )
     # The independent stock model and its memory costs stay outside frame timing.
     del fresh
     gc.collect()
@@ -274,9 +314,23 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
                 ), "pretrained stock logit bytes differ"
     trace = b"".join(t.to_bytes(2, "little") for record in machine.commits for t in record)
     report = {
-        "format": "qwengameboy.merged-proof.v2"
-        if model.cpu_feedback
-        else "qwengameboy.merged-proof.v1",
+        "format": "qwengameboy.merged-proof.v3"
+        if closed_loop
+        else (
+            "qwengameboy.merged-proof.v2" if model.cpu_feedback else "qwengameboy.merged-proof.v1"
+        ),
+        "homebrew_idle_loop": "closed_nop_jr" if closed_loop else "recursive_call",
+        "cpu_forward_token_counting": "logical reserved-stream calls; physical/replayed counts separate",
+        "numeric_replay": None
+        if tape is None
+        else {
+            "boundary": "literal numeric writes and generated buffers inside the owning merged CPU port; every logical forward enters its owner; no atomic record skipping",
+            "counters_scope": "in-process including validation rewind; per-frame deltas are separate",
+            **{
+                name: getattr(tape, name)
+                for name in ("closed_periods", "reused_forwards", "input_misses", "atomic_records")
+            },
+        },
         "cpu_feedback": model.cpu_feedback,
         "cpu_feedback_boundary": "model-generated inputs_embeds and canonical trace readout; emitted GDN register commit"
         if model.cpu_feedback
@@ -299,6 +353,16 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
                 "numpy_backend.py",
             )
             + (("feedback.py", "feedback_weights.py") if model.cpu_feedback else ())
+            + (
+                (
+                    "playerframeproof.py",
+                    "feedback_tape.py",
+                    "forward_tape.py",
+                    "merged_feedback_tape.py",
+                )
+                if closed_loop
+                else ()
+            )
         },
         "homebrew_sha256": hashlib.sha256(image).hexdigest(),
         "language_device": str(model.language.device),
@@ -358,6 +422,7 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
             "bundle_save_and_hash": bundle_save,
             "bundle_load_and_hash": bundle_load,
             "machine_initialize": machine_setup,
+            "cpu_replay_attach": tape_setup,
             "tokenizer_load": tokenizer_setup,
             "guest_preinput": preparation,
             "runtime_snapshot_save": snapshot_save,
@@ -392,6 +457,8 @@ def run(language_path, cpu_path, work, threads=4, *, language_int8=False):
     (work / "compiled-homebrew.png").write_bytes(image_bytes)
     report["image_sha256"] = hashlib.sha256(image_bytes).hexdigest()
     (work / "proof.json").write_text(json.dumps(report, indent=2) + "\n")
+    if tape:
+        tape.detach()
     return report
 
 
@@ -402,10 +469,20 @@ if __name__ == "__main__":
     parser.add_argument("--work", required=True)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--language-int8", action="store_true")
+    parser.add_argument("--closed-loop", action="store_true")
+    parser.add_argument("--numeric-replay", action="store_true")
     args = parser.parse_args()
     print(
         json.dumps(
-            run(args.language, args.cpu, args.work, args.threads, language_int8=args.language_int8),
+            run(
+                args.language,
+                args.cpu,
+                args.work,
+                args.threads,
+                language_int8=args.language_int8,
+                numeric_replay=args.numeric_replay,
+                closed_loop=args.closed_loop,
+            ),
             indent=2,
         )
     )

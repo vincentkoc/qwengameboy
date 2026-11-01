@@ -2,7 +2,7 @@ import pytest
 
 from qwengameboy import core
 from qwengameboy.machine import Machine
-from qwengameboy.mergedproof import c_frame, replay_cpu
+from qwengameboy.mergedproof import c_frame, replay_cpu, run
 from qwengameboy.playerframeproof import expected_frame, program
 from qwengameboy.sparse_weights import emit
 
@@ -35,3 +35,17 @@ def test_offline_phase_replay_checks_retirements_after_explicit_button_edge():
 
 def test_proof_uses_independent_original_homebrew_pixels(tmp_path):
     assert c_frame(program().ljust(1 << 20, b"\0"), tmp_path) == expected_frame()
+
+
+def test_explicit_closed_loop_changes_only_the_idle_body_and_keeps_pixels(tmp_path):
+    original, closed = program(), program(closed_loop=True)
+    assert closed[:-3] == original[:-3]
+    assert original[-3:] == bytes([0xCD, len(original) - 3, 0])
+    assert closed[-3:] == b"\0\x18\xfd"
+    assert c_frame(closed.ljust(1 << 20, b"\0"), tmp_path, max_steps=30000) == expected_frame()
+
+
+def test_replay_proof_requires_explicit_closed_guest_before_access(tmp_path):
+    with pytest.raises(ValueError, match="explicit closed-loop guest"):
+        run("missing-language", "missing-cpu", tmp_path / "unused", numeric_replay=True)
+    assert not (tmp_path / "unused").exists()

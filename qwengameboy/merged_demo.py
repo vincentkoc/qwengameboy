@@ -31,13 +31,28 @@ SOURCES = (
     "numpy_backend.py",
 )
 FEEDBACK_SOURCES = ("feedback.py", "feedback_weights.py")
+REPLAY_SOURCES = (
+    "playerframeproof.py",
+    "feedback_tape.py",
+    "forward_tape.py",
+    "merged_feedback_tape.py",
+)
 FEEDBACK_BOUNDARY = (
     "model-generated inputs_embeds and canonical trace readout; emitted GDN register commit"
 )
 TOKEN_BOUNDARY = "serialized generated field tokens update emitted register heads"
+REPLAY_BOUNDARY = (
+    "literal numeric writes and generated buffers inside the owning merged CPU port; "
+    "every logical forward enters its owner; no atomic record skipping"
+)
+REPLAY_SCOPE = "in-process including validation rewind; per-frame deltas are separate"
+LOGICAL_COUNTING = "logical reserved-stream calls; physical/replayed counts separate"
 
 
 def vector_protocol(report):
+    version = report.get("format")
+    if version != "qwengameboy.merged-proof.v3" and report.get("numeric_replay") is not None:
+        raise ValueError("numeric replay requires its explicit proof version")
     if report.get("format") == "qwengameboy.merged-proof.v1":
         if (
             report.get("cpu_feedback", False) is not False
@@ -45,7 +60,7 @@ def vector_protocol(report):
         ):
             raise ValueError("token proof cannot declare vector feedback")
         return False
-    if report.get("format") == "qwengameboy.merged-proof.v2":
+    if version in ("qwengameboy.merged-proof.v2", "qwengameboy.merged-proof.v3"):
         if (
             report.get("cpu_feedback") is not True
             or report.get("cpu_feedback_boundary") != FEEDBACK_BOUNDARY
@@ -64,6 +79,8 @@ def verify_sources(report, commit):
         raise ValueError("source commit must be a complete lowercase Git SHA")
     root = Path(__file__).resolve().parents[1]
     sources = SOURCES + (FEEDBACK_SOURCES if vector_protocol(report) else ())
+    if report["format"] == "qwengameboy.merged-proof.v3":
+        sources += REPLAY_SOURCES
     # Older retained proofs predate the canonical container writer.
     sources += tuple(
         name for name in ("checkpoint.py", "safe_file.py") if name in report["source_hashes"]
@@ -82,6 +99,27 @@ def verify_sources(report, commit):
 def evidence(report, encoded):
     """Admit only the passing bf16 two-turn fixture and its retained pixels."""
     vector = vector_protocol(report)
+    closed = report["format"] == "qwengameboy.merged-proof.v3"
+    replay = report.get("numeric_replay")
+    if closed:
+        if (
+            report.get("homebrew_idle_loop") != "closed_nop_jr"
+            or report.get("cpu_forward_token_counting") != LOGICAL_COUNTING
+        ):
+            raise ValueError("closed-loop proof requires explicit guest and logical counting")
+        if replay is not None and (
+            not isinstance(replay, dict)
+            or replay.get("boundary") != REPLAY_BOUNDARY
+            or replay.get("counters_scope") != REPLAY_SCOPE
+            or any(
+                type(replay.get(k)) is not int or replay[k] < 0
+                for k in ("closed_periods", "reused_forwards", "input_misses", "atomic_records")
+            )
+            or replay["closed_periods"] == 0
+            or replay["reused_forwards"] == 0
+            or replay["atomic_records"] != 0
+        ):
+            raise ValueError("literal replay requires its qualified owning-port boundary")
     expected_provenance = {
         "model": MODEL,
         "revision": REVISION,
@@ -95,7 +133,7 @@ def evidence(report, encoded):
     for name in ("torch_threads", "logical_cpu_count"):
         if type(report[name]) is not int or report[name] <= 0:
             raise ValueError("observed thread and CPU counts are required")
-    if report.get("homebrew_sha256") != digest(program().ljust(1 << 20, b"\0")):
+    if report.get("homebrew_sha256") != digest(program(closed_loop=closed).ljust(1 << 20, b"\0")):
         raise ValueError("only this project's original homebrew is admitted")
     pixels = decode_capture_png(encoded)
     if (
@@ -137,9 +175,22 @@ def evidence(report, encoded):
             if type(execution[key]) is not int or execution[key] <= 0:
                 raise ValueError("positive actual CPU instruction and token counts required")
         if execution["cpu_forward_tokens"] < execution["instructions"] * (2 if vector else 29):
-            raise ValueError(
-                "physical forwards cannot omit the declared register-feedback protocol"
+            raise ValueError("logical forwards cannot omit the declared register-feedback protocol")
+        physical, reused = execution["cpu_forward_tokens"], 0
+        if closed:
+            physical, reused = (
+                execution.get("physical_cpu_forwards"),
+                execution.get("replayed_cpu_forwards"),
             )
+            if (
+                type(physical) is not int
+                or physical <= 0
+                or type(reused) is not int
+                or reused < 0
+                or physical + reused != execution["cpu_forward_tokens"]
+                or (replay is None and reused != 0)
+            ):
+                raise ValueError("physical and replayed forwards must sum to logical owner calls")
         fields = {
             "decision_s": decision["wall_seconds"],
             "prefill_s": decision["prefill_wall_seconds"],
@@ -158,8 +209,15 @@ def evidence(report, encoded):
                 **fields,
                 "instructions": execution["instructions"],
                 "tokens": execution["cpu_forward_tokens"],
+                "physical": physical,
+                "replayed": reused,
             }
         )
+    if (
+        replay is not None
+        and not 0 < sum(t["replayed"] for t in turns) <= replay["reused_forwards"]
+    ):
+        raise ValueError("completed frame intervals must contain the declared actual replay")
     if check["instructions"] != 3 + sum(t["instructions"] for t in turns) + 8:
         raise ValueError("checked retirements must include preparation, frames and continuation")
     return {
@@ -168,6 +226,8 @@ def evidence(report, encoded):
         "stock_calls": language["stock_call_count"],
         "threads": report["torch_threads"],
         "cpus": report["logical_cpu_count"],
+        "replay": replay is not None,
+        "closed_loop": closed,
         "protocol": "generated inputs_embeds from two frozen projections; register updates in emitted GDN heads"
         if vector
         else "generated field tokens consumed by emitted register heads",
@@ -190,10 +250,16 @@ def render(report, encoded, source_commit, report_sha256):
         )
     )
     image = base64.b64encode(encoded).decode("ascii")
+    flags = (
+        " --closed-loop" + (" --numeric-replay" if data["replay"] else "")
+        if data["closed_loop"]
+        else ""
+    )
     return (
         TEMPLATE.replace("__PAYLOAD__", payload)
         .replace("__IMAGE__", image)
         .replace("__HASHES__", hashes)
+        .replace("__PROOF_FLAGS__", flags)
     )
 
 
@@ -230,7 +296,7 @@ details{margin:24px 0}#blank{min-height:330px;display:grid;place-content:center;
 <details><summary>Hashes and reproduction</summary><dl>__HASHES__</dl>
 <p>The retained report asserts the independent checks; this export binds its image and source hashes and does not rerun or cryptographically attest those checks.</p>
 <pre>python -m qwengameboy.mergedproof --language PINNED_QWEN_DIR \\
-  --cpu FULL_MEMORY_CPU_WEIGHTS --work PRIVATE_PROOF_DIR
+  --cpu FULL_MEMORY_CPU_WEIGHTS --work PRIVATE_PROOF_DIR__PROOF_FLAGS__
 python -m qwengameboy.merged_demo --report PRIVATE_PROOF_DIR/proof.json \\
   --image PRIVATE_PROOF_DIR/compiled-homebrew.png \\
   --source-commit FULL_PROOF_SOURCE_COMMIT --output PRIVATE_DEMO.html</pre>
@@ -254,14 +320,15 @@ function update(){
  document.getElementById('response').textContent='Actual learned response: {"buttons": ["RIGHT"], "frames": 1}';
  document.getElementById('screen').hidden=!visible;document.getElementById('blank').hidden=visible;
  document.getElementById('caption').textContent=visible ? `Checked compiled-host frame ${index===3?2:1} · 160 × 144 original pixels` : 'Initial observation: text shade grid';
- const rows=[['Decision wall',t.decision_s.toFixed(3)+' s'],['Prefill / first token',t.prefill_s.toFixed(3)+' / '+t.first_token_s.toFixed(3)+' s'],['Decode / bridge',t.decode_s.toFixed(3)+' / '+t.bridge_s.toFixed(6)+' s'],['Frame wall / process CPU',t.frame_s.toFixed(3)+' / '+t.frame_cpu_s.toFixed(3)+' s'],['Actual CPU instructions / forwards',t.instructions.toLocaleString()+' / '+t.tokens.toLocaleString()]];
+ const rows=[['Decision wall',t.decision_s.toFixed(3)+' s'],['Prefill / first token',t.prefill_s.toFixed(3)+' / '+t.first_token_s.toFixed(3)+' s'],['Decode / bridge',t.decode_s.toFixed(3)+' / '+t.bridge_s.toFixed(6)+' s'],['Frame wall / process CPU',t.frame_s.toFixed(3)+' / '+t.frame_cpu_s.toFixed(3)+' s'],['CPU instructions / logical owner calls',t.instructions.toLocaleString()+' / '+t.tokens.toLocaleString()]];
+ if(proof.closed_loop)rows.push(['Physical / replayed CPU forwards',t.physical.toLocaleString()+' / '+t.replayed.toLocaleString()]);
  const body=document.getElementById('metrics');body.replaceChildren();
  for(const [label,value] of rows){const row=document.createElement('tr');for(const [tag,text] of [['th',label],['td',value]]){const cell=document.createElement(tag);cell.textContent=text;row.append(cell)}body.append(row)}
  document.getElementById('previous').disabled=index===0;document.getElementById('next').disabled=index===steps.length-1;
 }
 document.getElementById('checks').textContent=`${proof.checked.toLocaleString()} CPU retirements and bus phases independently replayed; 23,040 pixels match pinned C and the original formula; ${proof.stock_calls} retained language logit vectors match unchanged stock pretrained Qwen bit for bit. Both state banks resume exactly after disk and fresh-loader continuation.`;
 document.getElementById('hardware').textContent=`Recorded CPU-only workload: ${proof.cpus} observed logical CPUs, ${proof.threads} Torch threads, bf16 learned layers and exact CPU state. This page does not measure the machine viewing it.`;
-document.getElementById('protocol').textContent=`CPU feedback: ${proof.protocol}. The custom scheduler is part of this runtime; ordinary model.generate() is not used for these CPU phases.`;
+document.getElementById('protocol').textContent=`CPU feedback: ${proof.protocol}. The custom scheduler is part of this runtime; ordinary model.generate() is not used for these CPU phases.`+(proof.closed_loop ? ` The guest ends in a closed NOP/JR loop. ${proof.replay ? 'Qualified literal numeric writes replay inside the CPU port; every logical call still enters its owning model.' : 'All CPU forwards execute physically.'}` : '');
 document.getElementById('previous').onclick=()=>{index--;update()};document.getElementById('next').onclick=()=>{index++;update()};update();
 </script></html>
 """

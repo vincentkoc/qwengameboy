@@ -3489,3 +3489,26 @@ their original execution boundaries remain intact.
 
 The original token-tape bounds/incomplete-journal subset also passes eight cases
 in 22.29 s after the explicit executor-selection hook is added.
+
+## Closed-loop merged proof and continuous boot boundary
+
+The opt-in original-homebrew idle loop now uses NOP/JR while the default retains
+its recursive CALL. The closed-loop merged proof separates logical owner calls,
+physical forwards and qualified replay, times attachment separately, and tests
+safe continuation through another replay-equipped combined loader. Six proof/
+homebrew helper cases pass in 13.48 s, with two explicit-local-model skips.
+The offline exporter passes 38 cases in 3.90 s, including three actual Node
+navigation modes, source binding, reproduction flags and rejection of false
+replay/count declarations. Ruff passes. Actual pinned pretrained replay
+qualification is running separately; no completed result is claimed here yet.
+
+The uninterrupted cartridge run reaches a natural guest LCD-disable boundary:
+3,963,466 checked records, T=18,117,440, 245 completed frames. Its new 908,958
+records cost 1,685.771266 s checked execution plus 258.725744 s snapshot writes
+under contention; setup is 22.059004 s. CPU/phase SHA-256 values are
+`5d5dd6b3a1b9fb72d3ae38268de5b6fc767eaf2639f3705a2359cc9ad156ce35` /
+`60d463a1cf47f0fd3265b2bcb8a86445fbb54e79edbda4c963c25f0ee74cfbb1`.
+The exact inactive snapshot and report are retained privately. A continuation
+selects the qualified DMG LCD timing/startup and STAT profiles while genuinely
+off, with CPU/reference/history preserved. This declared host-profile transition
+is not a firmware or boot-to-title claim. Battle and linked trade remain active.

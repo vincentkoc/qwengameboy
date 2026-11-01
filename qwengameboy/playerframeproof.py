@@ -15,7 +15,7 @@ from .playerproof import MODEL, REVISION, WEIGHTS_SHA256, verify_model
 from .sparse_weights import emit
 
 
-def program():
+def program(*, closed_loop=False):
     # Select directions and STOP. After wake, RIGHT moves the sprite one tile.
     p = bytearray(
         [0x3E, 0x20, 0xE0, 0, 0x10, 0, 0xF0, 0, 0xE6, 1, 0x3E, 8, 0x20, 2, 0x3E, 16, 0xEA, 0, 0xC0]
@@ -25,7 +25,7 @@ def program():
     # Use the guest's computed X coordinate, then relocate the recursive CALL.
     p += drawing[:22] + bytes([0xFA, 0, 0xC0]) + drawing[24:-3]
     loop = len(p)
-    p += bytes([0xCD, loop, 0])
+    p += b"\0\x18\xfd" if closed_loop else bytes([0xCD, loop, 0])
     return bytes(p)
 
 

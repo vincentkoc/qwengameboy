@@ -214,3 +214,22 @@ These language fixtures are tiny untrained models. The earlier real pretrained
 proof remains unchanged; actual pretrained execution with this replay adapter
 is the next separate qualification. The standalone measurement above is not
 silently promoted to a merged-model speedup.
+
+The explicit closed-loop proof replaces only the original homebrew's final
+recursive CALL with NOP/JR. This permits genuine numeric-cycle qualification;
+the original guest remains the default. Run it with the pinned local pretrained
+source and full-memory vector checkpoint:
+
+```sh
+python -m qwengameboy.mergedproof --language PINNED_QWEN_DIR \
+  --cpu FULL_MEMORY_VECTOR_WEIGHTS --work PRIVATE_PROOF_DIR \
+  --closed-loop --numeric-replay
+```
+
+Closed-loop reports use `qwengameboy.merged-proof.v3`. They separate logical
+reserved-stream calls from physical CPU forwards and replayed numeric writes,
+and measure tape attachment outside frame execution. Omit `--numeric-replay`
+to run that same guest physically. Neither variant is workload-matched to the
+older recursive-CALL proof. The offline exporter admits the explicit guest,
+checks the separate counts and binds the additional replay sources. Its page
+discloses the idle loop and includes the correct reproduction flags.

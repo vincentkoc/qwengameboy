@@ -237,9 +237,126 @@ def test_mislabeled_vector_feedback_rejected(retained, corruption):
         evidence(report, image)
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="optional local JS runtime")
-def test_actual_export_script_navigates_both_decisions_and_frames(retained):
+def closed_report(report, replay=True):
+    from qwengameboy.merged_demo import (
+        FEEDBACK_BOUNDARY,
+        LOGICAL_COUNTING,
+        REPLAY_BOUNDARY,
+        REPLAY_SCOPE,
+    )
+
+    report.update(
+        format="qwengameboy.merged-proof.v3",
+        cpu_feedback=True,
+        cpu_feedback_boundary=FEEDBACK_BOUNDARY,
+        homebrew_idle_loop="closed_nop_jr",
+        cpu_forward_token_counting=LOGICAL_COUNTING,
+        homebrew_sha256=digest(program(closed_loop=True).ljust(1 << 20, b"\0")),
+        numeric_replay={
+            "boundary": REPLAY_BOUNDARY,
+            "counters_scope": REPLAY_SCOPE,
+            "closed_periods": 1,
+            "reused_forwards": 70,
+            "input_misses": 0,
+            "atomic_records": 0,
+        }
+        if replay
+        else None,
+    )
+    for execution in report["executions"]:
+        execution["replayed_cpu_forwards"] = 30 if replay else 0
+        execution["physical_cpu_forwards"] = (
+            execution["cpu_forward_tokens"] - execution["replayed_cpu_forwards"]
+        )
+
+
+@pytest.mark.parametrize("replay", [False, True])
+def test_closed_guest_exports_honest_counts_flags_and_bound_sources(retained, monkeypatch, replay):
+    from types import SimpleNamespace
+
+    from qwengameboy.merged_demo import FEEDBACK_SOURCES, REPLAY_SOURCES, SOURCES
+
     report, image = retained
+    closed_report(report, replay)
+    data = evidence(report, image)
+    assert data["replay"] is replay and data["closed_loop"]
+    assert data["turns"][0]["physical"] == (50 if replay else 80)
+    page = render(report, image, "a" * 40, "d" * 64)
+    assert "--closed-loop" in page
+    assert ("--numeric-replay" in page) is replay
+    sources = SOURCES + FEEDBACK_SOURCES + REPLAY_SOURCES
+    report["source_hashes"] = {name: digest(name.encode()) for name in sources}
+    monkeypatch.setattr(
+        "qwengameboy.merged_demo.subprocess.run",
+        lambda args, **_: SimpleNamespace(stdout=args[2].split("/")[-1].encode()),
+    )
+    verify_sources(report, "a" * 40)
+    report["source_hashes"][REPLAY_SOURCES[-1]] = "0" * 64
+    with pytest.raises(ValueError, match="source differs"):
+        verify_sources(report, "a" * 40)
+
+
+@pytest.mark.parametrize(
+    "corruption",
+    [
+        "old-version",
+        "rom",
+        "idle",
+        "counting",
+        "boundary",
+        "scope",
+        "empty",
+        "atomic",
+        "sum",
+        "negative",
+        "bool",
+        "global-underflow",
+        "no-frame-reuse",
+        "undeclared-reuse",
+    ],
+)
+def test_incomplete_or_mislabeled_replay_cannot_be_exported(retained, corruption):
+    report, image = retained
+    closed_report(report)
+    replay = report["numeric_replay"]
+    if corruption == "old-version":
+        report["format"] = "qwengameboy.merged-proof.v2"
+    elif corruption == "rom":
+        report["homebrew_sha256"] = digest(program().ljust(1 << 20, b"\0"))
+    elif corruption == "idle":
+        report["homebrew_idle_loop"] = "recursive_call"
+    elif corruption == "counting":
+        report["cpu_forward_token_counting"] = "physical"
+    elif corruption in ("boundary", "scope"):
+        replay["boundary" if corruption == "boundary" else "counters_scope"] = "unchecked"
+    elif corruption == "empty":
+        replay["closed_periods"] = 0
+    elif corruption == "atomic":
+        replay["atomic_records"] = 1
+    elif corruption == "sum":
+        report["executions"][0]["physical_cpu_forwards"] += 1
+    elif corruption == "negative":
+        report["executions"][0]["replayed_cpu_forwards"] = -1
+    elif corruption == "bool":
+        report["executions"][0]["physical_cpu_forwards"] = True
+    elif corruption == "global-underflow":
+        replay["reused_forwards"] = 50
+    elif corruption == "no-frame-reuse":
+        for execution in report["executions"]:
+            execution["physical_cpu_forwards"] = execution["cpu_forward_tokens"]
+            execution["replayed_cpu_forwards"] = 0
+    else:
+        report["numeric_replay"] = None
+    with pytest.raises(ValueError):
+        evidence(report, image)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="optional local JS runtime")
+@pytest.mark.parametrize("mode", ["legacy", "physical", "replayed"])
+def test_actual_export_script_navigates_both_decisions_and_frames(retained, mode):
+    report, image = retained
+    if mode != "legacy":
+        closed_report(report, mode == "replayed")
     page = render(report, image, "a" * 40, "d" * 64)
     script = page.split("<script>", 1)[1].split("</script>", 1)[0]
     harness = r"""
@@ -256,7 +373,7 @@ assert.equal(get('screen').hidden,true);assert.equal(get('previous').disabled,tr
 for(let i=1;i<=3;i++){
  get('next').onclick();assert.equal(get('position').textContent,`${i+1} / 4`);
  assert.equal(get('screen').hidden,false);assert.equal(get('blank').hidden,true);
- assert.equal(get('metrics').children.length,5);
+ assert.equal(get('metrics').children.length,EXPECTED_ROWS);
  assert.equal(get('response').textContent,'Actual learned response: {"buttons": ["RIGHT"], "frames": 1}');
 }
 assert.equal(get('next').disabled,true);
@@ -266,6 +383,7 @@ assert.match(get('stage').textContent,/returns to Qwen/);
 assert.match(get('checks').textContent,/16 CPU retirements/);
 assert.match(get('hardware').textContent,/2 observed logical CPUs, 1 Torch threads/);
 """
+    harness = harness.replace("EXPECTED_ROWS", "5" if mode == "legacy" else "6")
     subprocess.run(
         ["node", "-e", harness], input=script, text=True, check=True, capture_output=True
     )
