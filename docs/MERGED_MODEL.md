@@ -140,7 +140,8 @@ profiles, not the later per-T DMA profile. Its second action advances the live
 machine; the original guest does not repoll direction after its initial sprite
 setup. This proves guided action/frame/observation continuation, not autonomous
 strategy, vision, commercial boot, trading or general hardware fidelity. The
-matched int8 run is next; no pretrained int8 quality or speed claim is made here.
+matched int8 candidate is rejected as described below. No int8 frame or speed
+claim is made.
 
 ## Optional CPU int8 learned projections
 
@@ -167,3 +168,25 @@ cosine similarity is 0.9998912215 and the greedy token agrees. This qualifies
 mechanics on that fixture, not general language quality or pretrained gameplay.
 The proof runner compares actual int8 decisions against the pinned unquantized
 official pretrained model on the same token prefixes and records disagreement.
+
+The actual all-projection W8A8 candidate is **not qualified for action control**.
+Its fresh 1,455,579,716-byte combined file loads, but the identical first 582-token
+prompt produces `{"buttons": ["RIGHT"]}`: the required `frames` field is missing.
+The strict bridge rejects it, injects no action and preserves the full CPU state.
+All 5,285 CPU coefficient buffers match the bf16 bundle bit for bit. The candidate
+quantizes 186 learned projections; its file SHA-256 is
+`b01766c4ff3d9cb22c49bdb7dba3f26f5f487b55b057eefba0ffd95f9c0f68c7`.
+
+On those actual int8 token prefixes, unchanged stock Qwen agrees with seven of
+eight greedy choices; maximum absolute logit error is 2.671875. The rejected
+decision takes 1.799 s wall / 7.123 s process CPU, with 1.300 s prefill and 0.479 s
+decode. It generates seven tokens instead of bf16's valid thirteen, so this is
+not an equivalent-action speedup. There is no completed int8 frame or int8
+gameplay throughput result. Bf16 remains the default and the passing acceptance.
+Tiny-fixture quantization mechanics do not establish pretrained task quality.
+
+The first int8 attempt failed before execution when writing to quota-limited
+RAM-backed `/tmp`. The retry uses the existing lease's persistent volume; no
+capacity or account-policy change was required. Its storage timings are not a
+matched comparison with the bf16 RAM-backed setup. Both source checkpoints and
+the checked bf16 evidence were preserved.

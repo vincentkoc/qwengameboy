@@ -2812,3 +2812,31 @@ guided and its guest polls the direction only during initial sprite setup.
 No autonomous strategy, vision, uninterrupted commercial boot or trade claim is
 added. A sequential matched int8 learned-projection run is in progress on the
 same lease; commercial jobs remain local and preserved.
+
+## Real int8 candidate rejected; bf16 retained
+
+The actual 186-projection W8A8 candidate saves and freshly loads a
+1,455,579,716-byte combined file. On the same first 582-token prompt it emits
+`{"buttons": ["RIGHT"]}`, omitting required `frames`. The strict bridge rejects
+it with no action injection or CPU state change. All 5,285 emitted CPU buffers
+remain bit-identical to bf16. Stock Qwen on the actual candidate prefixes agrees
+with seven of eight greedy choices; maximum logit error is 2.671875.
+
+The invalid seven-token response takes 1.799 s versus bf16's valid thirteen-token
+response at 2.352 s. Those are different outputs, not an equivalent-action
+speedup. No int8 completed frame or gameplay throughput is claimed. Bf16 remains
+the qualified default; the optional int8 mechanism is not pretrained control
+quality. An earlier int8 save hit a RAM-backed `/tmp` quota before execution;
+moving only its work directory to the existing persistent volume resolved that
+storage failure. No provider or account policy changed.
+
+The checked bf16 bundle is retained locally with exactly the remote proof's
+full-file SHA-256. Its numeric payload already matched the local public tensor
+payload; transferring the checked header avoided a second large weight download.
+The successful report/PNG with adjacent provenance and the rejected int8 report
+are retained privately. The existing meaningful commercial export is unchanged.
+The sole task-owned Crabbox lease is released. Its terminal broker row reports
+3,236 runtime seconds, USD 2.70 estimated/committed, USD 3 reserved and zero active
+leases of this instance type; this is broker accounting, not a provider invoice.
+No other leases were changed. The next priority is continuous gameplay and the
+reproducible demo.
