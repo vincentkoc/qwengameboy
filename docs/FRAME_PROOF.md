@@ -347,3 +347,54 @@ Signed phase hashes:
 `ae5fd80b7333525f7c9060e57e4961437ae523cc28bace07328a64b24c2aeade`.
 This extends stable tile-addressing evidence. Dynamic fetch FIFO, startup and
 collision behavior retain their existing limits.
+
+
+## HBlank window pause and DMG insertion
+
+An original cartridge disables LCDC.5 during HBlank of line 40 and enables it
+again during HBlank of line 79, repeating each frame. The WY=37 match remains
+latched. Window rows 0–3 appear on lines 37–40; its row counter pauses on lines
+41–79 and resumes at row 4 on line 80. Both VRAM tiles/maps and the guest's
+SCX/WX and disable/enable markers are independently observed.
+
+This exposed the documented DMG window-disable insertion: with SCX=5 and
+WX=10, the otherwise hidden window would start at a BG tile boundary, x=3.
+Each hidden line inserts one color-ID-zero pixel there and shifts subsequent
+BG pixels right. The host now models that insertion, including BG palette
+mapping and object priority against color ID 0. This is disclosed host PPU
+work; no reference pixel is supplied to the compiled CPU or renderer.
+The behavior is described in [Pan Docs](https://raw.githubusercontent.com/gbdev/pandocs/master/src/Window.md)
+and is independently present in the pinned SameBoy fetcher.
+
+Both emitted bus profiles pass every scalar CPU/access check and all 23,040
+independently rendered/formula pixels. Frame SHA-256:
+`423aa19fd1c60abe95a184b1383e60b2c8b505f7ed2cb8ec9cbad0c20621837e`.
+
+| Sampling | Setup / execution s | Records / final T | LCD enable / complete-frame T | Physical / reused forwards |
+|---|---|---|---|---|
+| End of M | 4.467642 / 108.831581 | 9,774 / 95,776 | 25,552 / 95,776 | 352,179 / 46,595 |
+| Start of M | 4.395984 / 121.107118 | 9,774 / 95,776 | 25,548 / 95,772 | 354,934 / 43,840 |
+
+Neither run uses atomic HALT-record replay: the guest polls and writes through
+actual emitted instructions. Ordinary token replay is separately proved;
+every record and access remains checked. Each display interval is 70,224 T.
+SameBoy independently runs six callbacks / 744,216 half-T units; the adapters'
+startup edges are not equated. Two tests pass in 243.94 s.
+
+CPU SHA-256 (both):
+`1b4a8a35be90313cffd4ac91b6e92a70eca3f4f83a715fbabc7ef316c521b356`.
+Phase hashes (end/start):
+`f4c97278d8e1b71594710559ae14add11eb09c32039b284643a827ff8025cdcf` /
+`05a41f798a6af4b677149ef7e37184430a2fdf4d210d87f15cd264c5c41dd08d`.
+
+Schema 12 retains the scanline's BG shift and checks its exact type/range
+before restore. A legacy active line after a possible insertion rejects rather
+than inventing its missing renderer state. Earlier safe boundaries migrate
+with shift zero; each new transfer resets the latch. Four palette/alignment/
+object cases survive a disk round trip, and malformed/missing/legacy states
+reject before mutation. Fifty window/host/DMA/snapshot cases pass in 87.01 s.
+This does not implement complete FIFO fetches, mid-scanline re-triggering,
+OAM corruption, DMA collisions or silicon startup timing.
+
+The four unchanged signed/unsigned window regressions also pass in 201.56 s,
+with their previous complete CPU/phase/frame hashes and counts.

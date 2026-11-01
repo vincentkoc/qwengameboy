@@ -61,6 +61,7 @@ class Peripherals:
     window_started: bool = False
     window_line: int = 0
     window_y_triggered: bool = False
+    window_bg_shift: int = 0
     dmg_io: bool = False
 
     def __post_init__(self):
@@ -178,6 +179,7 @@ class Peripherals:
                 self.stat_write_until = 0
                 self.window_line = 0
                 self.window_y_triggered = False
+                self.window_bg_shift = 0
                 self.line_sprites = []
                 self.ppu_x = 0
                 self.line_scx_fine = 0
@@ -371,11 +373,20 @@ class Peripherals:
                     break
         return found
 
-    def pixel(self, x, y, objects, window_y=None, window_active=None, background_x=None):
+    def pixel(
+        self,
+        x,
+        y,
+        objects,
+        window_y=None,
+        window_active=None,
+        background_x=None,
+        blank_background=False,
+    ):
         m = self.mirror
         lcdc = m[0xFF40]
         color = 0
-        if lcdc & 1:
+        if lcdc & 1 and not blank_background:
             window = (
                 bool(lcdc & 32 and y >= m[0xFF4A] and x >= m[0xFF4B] - 7)
                 if window_active is None
@@ -444,6 +455,7 @@ class Peripherals:
                 self.sprite_done = set()
                 self.considered_tiles = set()
                 self.window_started = False
+                self.window_bg_shift = 0
                 self.update_stat()
             elif self.lcd_dot > 80 and self.ppu_x < 160:
                 if self.ppu_stall:
@@ -479,13 +491,27 @@ class Peripherals:
                     if stall:
                         self.ppu_stall = stall - 1
                     else:
+                        # DMG window-disable insertion at a BG tile boundary.
+                        # The inserted color ID is 0; objects still composite
+                        # against that ID and subsequent BG pixels shift right.
+                        inserted = bool(
+                            m[0xFF40] & 0x21 == 1
+                            and self.window_y_triggered
+                            and not self.window_bg_shift
+                            and x == m[0xFF4B] - 7
+                            and (x + self.line_scx_fine) % 8 == 0
+                        )
+                        if inserted:
+                            self.window_bg_shift = 1
                         self.frame_pixels[self.ly * 160 + x] = self.pixel(
                             x,
                             self.ly,
                             self.line_sprites,
                             self.window_line,
                             window,
-                            (x + (m[0xFF43] & 248) + self.line_scx_fine) & 255,
+                            (x + (m[0xFF43] & 248) + self.line_scx_fine - self.window_bg_shift)
+                            & 255,
+                            blank_background=inserted,
                         )
                         self.ppu_x += 1
                         if self.ppu_x == 160:
@@ -505,6 +531,7 @@ class Peripherals:
             self.ppu_x = 0
             if self.ly == 144:
                 self.window_y_triggered = False
+                self.window_bg_shift = 0
                 self.interrupt(0, "ppu-vblank")
                 self.last_frame = bytes(self.frame_pixels)
                 self.frame_hashes.append(hashlib.sha256(self.last_frame).hexdigest())
@@ -528,7 +555,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 11, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 12, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -551,7 +578,7 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
@@ -573,6 +600,23 @@ class Peripherals:
                 raise ValueError("snapshot is missing the active LYC latch")
         elif type(state["lyc_line"]) is not bool:
             raise ValueError("invalid LYC latch")
+        shift = state.get("window_bg_shift", 0)
+        if type(shift) is not int or shift not in (0, 1):
+            raise ValueError("invalid window background shift")
+        if snapshot["version"] >= 12:
+            if "window_bg_shift" not in state:
+                raise ValueError("snapshot is missing the window background shift")
+        elif shift:
+            raise ValueError("legacy snapshot cannot carry a window background shift")
+        elif (
+            state["mirror"][0xFF40] & 0xA1 == 0x81
+            and state["window_y_triggered"]
+            and state["ly"] < 144
+            and state["lcd_dot"] >= 80
+            and 0 <= state["mirror"][0xFF4B] - 7 < state["ppu_x"] < 160
+            and (state["mirror"][0xFF4B] - 7 + state.get("line_scx_fine", 0)) % 8 == 0
+        ):
+            raise ValueError("legacy active disabled-window line requires its original renderer")
         if snapshot["version"] >= 10:
             if state.get("serial_timing") not in ("fixed", "divider"):
                 raise ValueError("invalid serial timing profile")
@@ -583,7 +627,7 @@ class Peripherals:
             or state.get("serial_master_clock", False) is not False
         ):
             raise ValueError("legacy snapshot cannot carry divider serial timing")
-        if snapshot["version"] == 11:
+        if snapshot["version"] >= 11:
             if state.get("dma_timing") not in ("legacy", "dmg"):
                 raise ValueError("invalid DMA timing profile")
             if type(state.get("dma_tail")) is not int or not 0 <= state["dma_tail"] <= 4:
@@ -610,6 +654,7 @@ class Peripherals:
         self.__dict__ = copy.deepcopy(snapshot["state"])
         # Legacy states outside pixel transfer acquire a fresh latch at dot 80.
         self.__dict__.setdefault("line_scx_fine", 0)
+        self.__dict__.setdefault("window_bg_shift", 0)
         self.__dict__.setdefault("lyc_line", self.mirror[0xFF44] == self.mirror[0xFF45])
         self.__dict__.setdefault("serial_timing", "fixed")
         self.__dict__.setdefault("serial_master_clock", False)

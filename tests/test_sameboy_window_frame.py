@@ -16,7 +16,7 @@ from qwengameboy.sameboy_reference import SameBoyReference
 from qwengameboy.sparse_weights import emit
 
 
-def cartridge(signed_tiles=False):
+def cartridge(signed_tiles=False, pause_window=False):
     data = bytearray(32768)
     data[0x100:0x103] = b"\xc3\x50\x01"
     data[0x134:0x13F] = b"QGBWINPROOF"
@@ -31,16 +31,35 @@ def cartridge(signed_tiles=False):
     for register, value in ((0x43, 5), (0x42, 3), (0x4B, 10), (0x4A, 37), (0x47, 0xE4)):
         body += bytes([0x3E, value, 0xE0, register])
     body += bytes([0xF0, 0x43, 0xEA, 0, 0xC0, 0xF0, 0x4B, 0xEA, 1, 0xC0])
-    body += bytes([0x3E, 0xE1 if signed_tiles else 0xF1, 0xE0, 0x40, 0x76])
+    lcdc = 0xE1 if signed_tiles else 0xF1
+    body += bytes([0x3E, lcdc, 0xE0, 0x40])
+    if pause_window:
+        loop = len(body)
+        for line, value, marker in ((40, lcdc & ~32, 2), (79, lcdc, 3)):
+            # Wait for this line, then HBlank. Both writes finish well before
+            # its end, so no pixel depends on the two startup-phase adapters.
+            body += bytes([0xF0, 0x44, 0xFE, line, 0x20, 0xFA])
+            body += bytes([0xF0, 0x41, 0xE6, 3, 0x20, 0xFA])
+            body += bytes([0x3E, value, 0xE0, 0x40, 0xEA, marker, 0xC0])
+        for line in (144, 0):
+            body += bytes([0xF0, 0x44, 0xFE, line, 0x20, 0xFA])
+        body += bytes([0x18, (loop - len(body) - 2) & 255])
+    else:
+        body += bytes([0x76])
     data[0x150 : 0x150 + len(body)] = body
     data[0x14D] = -sum(data[0x134:0x14D]) - 25 & 255
     return bytes(data)
 
 
-def expected_frame():
+def expected_frame(pause_window=False):
     def pixel(x, y):
-        if x >= 3 and y >= 37:
-            return 1 if (x - 3 + y - 37) % 2 == 0 else 2
+        if x >= 3 and y >= 37 and not (pause_window and 41 <= y < 80):
+            window_row = y - 37 - (39 if pause_window and y >= 80 else 0)
+            return 1 if (x - 3 + window_row) % 2 == 0 else 2
+        if pause_window and 41 <= y < 80:
+            if x == 3:
+                return 0  # Documented DMG disabled-window FIFO insertion.
+            x -= int(x > 3)
         return 1 if (((x + 5) % 8 < 4) != bool((y + 3) % 2)) else 2
 
     return bytes(pixel(x, y) for y in range(144) for x in range(160))
@@ -49,8 +68,18 @@ def expected_frame():
 @pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
 @pytest.mark.parametrize("signed_tiles", [False, True], ids=("unsigned-tiles", "signed-tiles"))
 def test_actual_scrolled_window_frame_matches_independent_sameboy(sources, bus_start, signed_tiles):  # noqa: F811
-    data, expected = cartridge(signed_tiles), expected_frame()
-    independent = SameBoyReference(data, sources)
+    run_window_proof(sources, bus_start, signed_tiles)
+
+
+@pytest.mark.parametrize("bus_start", [False, True], ids=("end-of-M", "start-of-M"))
+def test_actual_hblank_window_pause_retains_row_counter(sources, bus_start):  # noqa: F811
+    run_window_proof(sources, bus_start, False, pause_window=True)
+
+
+def run_window_proof(source_root, bus_start, signed_tiles, pause_window=False):
+    data = cartridge(signed_tiles, pause_window)
+    expected = expected_frame(pause_window)
+    independent = SameBoyReference(data, source_root)
     try:
         for _ in range(6):
             assert independent.frame()["frame_callback_complete"]
@@ -59,6 +88,8 @@ def test_actual_scrolled_window_frame_matches_independent_sameboy(sources, bus_s
         assert observed[0x9800:0x9C00] == bytes([0xFF if signed_tiles else 1]) * 1024
         assert observed[0x9C00:0xA000] == bytes(1024)
         assert observed[0xC000:0xC002] == bytes([5, 10])
+        if pause_window:
+            assert observed[0xC002:0xC004] == bytes([0xD1, 0xF1])
         stats = independent.stats()
     finally:
         independent.close()
@@ -115,11 +146,20 @@ def test_actual_scrolled_window_frame_matches_independent_sameboy(sources, bus_s
     assert machine.host.mirror[base : base + 32] == observed[base : base + 32]
     assert machine.host.mirror[0x9800:0x9C00] == observed[0x9800:0x9C00]
     assert machine.host.mirror[0xC000:0xC002] == reference.bus.ram[0xC000:0xC002] == bytes([5, 10])
-    assert tape.atomic_records > 17000
+    if pause_window:
+        assert (
+            machine.host.mirror[0xC002:0xC004]
+            == reference.bus.ram[0xC002:0xC004]
+            == bytes([0xD1, 0xF1])
+        )
+        assert not tape.atomic_records
+    else:
+        assert tape.atomic_records > 17000
     print(
         {
             "bus_start": bus_start,
             "signed_tiles": signed_tiles,
+            "hblank_window_pause": pause_window,
             "setup_seconds": setup,
             "execution_seconds": execution,
             "checked_records": len(machine.commits),
@@ -150,6 +190,6 @@ def test_actual_scrolled_window_frame_matches_independent_sameboy(sources, bus_s
             ).hexdigest(),
             "frame_sha256": hashlib.sha256(expected).hexdigest(),
             "sameboy_reference_only": stats,
-            "scope": "complete stable scrolled/window pixels and guest markers; not dynamic FIFO or LCD startup edge equivalence",
+            "scope": "complete scrolled/window pixels and guest HBlank pause markers; not dynamic FIFO or LCD startup edge equivalence",
         }
     )

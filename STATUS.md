@@ -41,7 +41,7 @@ not a hardware-completeness or commercial-compatibility claim.
   loading has not been attempted; small stock-HF fidelity probes are separate.
 - Safe snapshots retain recurrent/convolution state, decoder, phase latches,
   mapper and peripherals. Current schemas: machine 4 (5 with coalesced HALT IO),
-  peripherals 11. Serial-idle
+  peripherals 12. Serial-idle
   peripheral-6 states migrate; active legacy serial states reject before mutation.
   Peripheral-6/7 states without the fine-scroll latch reject during active visible
   transfer; inactive states establish the latch at the next transfer.
@@ -2115,3 +2115,27 @@ TIMA-IF oracle expected failure, 14.45 s). Every commercial controller remains
 on its existing exact state/profile and loads qualified changes only at a
 natural budget boundary. No full turn, uninterrupted title or compiled trade
 completion is claimed.
+
+
+The HBlank window-pause homebrew exposed and now verifies the DMG disabled-
+window pixel insertion. With SCX=5/WX=10, rows 41–79 insert color ID 0 at x=3
+and shift the remaining BG pixels; window row 4 resumes on line 80. Both
+emitted bus profiles match every scalar CPU/access record, both guest markers
+and all 23,040 pinned SameBoy/formula pixels. Two tests pass in 243.94 s;
+frame hash and exact counts/timings are in FRAME_PROOF.md. The host renderer
+remains disclosed and is not a complete fetch FIFO.
+
+Peripheral schema 12 persists the BG shift and rejects ambiguous legacy active
+lines before mutation. Fifty window/host/DMA/snapshot cases pass in 87.01 s,
+including palette mapping, object priority, aligned/nonaligned positions,
+disk replay and malformed-state admission. Existing commercial jobs retain
+their loaded source until natural budget boundaries.
+
+The uninterrupted boot finishes its previous budget at 463,205 checked records,
+2,897,892 T and 29 frames. Its original loaded source takes 16.421640 s setup,
+12,150.102104 s execution and 582.522149 s saving. It resumes that exact state
+with the qualified RMS kernel, unchanged cartridge/peripheral profiles and
+lossless packed histories. No uninterrupted compiled title is claimed yet.
+
+The four unchanged signed/unsigned window regressions also pass in 201.56 s,
+with their previous complete CPU/phase/frame hashes and counts.
