@@ -3115,3 +3115,26 @@ Seven generic arithmetic cases pass in5.26 s;36 scoped native/one-tap/packet
 cases pass in208.68 s; the ISA/merged-state selection passes17, skips one
 inapplicable case and deselects three in126.80 s. Actual stock-HF recurrence,
 all base/CB paths and combined-model state continuation remain qualified.
+
+
+### Portable arithmetic edge qualification
+
+The first isolated Linux run passes eight cases, including all base/CB paths
+and actual stock-HF feedback/recurrent equality, but reports three generic
+NaN edge-fixture failures before timing (3 failed/8 passed in141.67 s).
+Both indirect and ordered matrix paths differ from the COO expression only in
+a NaN sign; the unchanged decay helper differs only in the selected NaN operand
+payload. The old`9ac3470` kernel plus its original tests reproduces both existing
+fixture failures in1.96 s through single-Matrix/Decay diagnostic wrappers. This
+control does not run a whole model across different native ABIs.
+
+The repaired fixtures compare every non-NaN bit, including signed zeros and
+infinities, and the entire NaN mask. Additional direct cache-hit checks require
+the cached executable's own NaN bits to stay unchanged. Eighty initial finite
+mutation steps strengthen cancellation/duplicate-row coverage before exceptional
+inputs. The three affected local cases pass in2.74 s. No production arithmetic,
+CPU trace tolerance, exact finite-state comparison or stock-HF gate is relaxed.
+Only the failed Linux surfaces are rerun:all three pass in2.67 s. The prior
+eight passing ISA/HF/arithmetic cases are retained. A private driver missing-import
+error occurs before timing and is corrected; failed preparation is not reported
+as a successful benchmark.

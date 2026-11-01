@@ -4769,3 +4769,18 @@ ABBA timings overlap scoped tests and existing commercial jobs and are variable;
 an isolated asset-free two-vCPU/8 GiB CPU lease is running sequential tests then
 the matched benchmark. No clean speedup or commercial FPS is claimed yet.
 [Local samples, memory cost and scope](docs/PERFORMANCE.md#ordered-coefficient-locality).
+
+
+The first isolated Linux qualification stops before timing:three generic edge
+fixtures differ only in NaN sign/payload, while all eight other cases pass,
+including all base/CB paths and actual stock-HF recurrence. A controlled replay
+of the pinned prior kernel and original tests at`9ac3470` reproduces both
+pre-existing fixture failures in1.96 s; no whole-model mixed-ABI run is used.
+The tests now require every finite/infinite/signed-zero result bit and the
+complete NaN mask to agree, with separate exact-bit checks that cache hits retain
+their computed NaN bits. An80-step finite-input interval strengthens the matrix
+coverage. No production arithmetic or CPU equality tolerance changes. The three
+repaired local cases pass in2.74 s; only those failed Linux surfaces are rerun
+before the isolated benchmark. All three repaired Linux cases now pass in2.67 s;
+passed ISA/HF cases are retained without rerunning them. A missing private
+benchmark-driver import is corrected before any timing begins.

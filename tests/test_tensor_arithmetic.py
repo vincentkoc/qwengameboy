@@ -8,6 +8,17 @@ import numpy as np
 import pytest
 
 
+def assert_arithmetic_result_bits(actual, expected):
+    # Equivalent x86/GCC expression layouts can choose different NaN operands.
+    # Every non-NaN bit, including infinity and signed zero, must still agree.
+    assert np.array_equal(np.isnan(actual), np.isnan(expected))
+    finite_or_infinite = ~np.isnan(expected)
+    assert np.array_equal(
+        actual.view(np.uint32)[finite_or_infinite],
+        expected.view(np.uint32)[finite_or_infinite],
+    )
+
+
 def test_sparse_residual_preserves_rounding_and_exceptional_bits(tmp_path):
     from types import SimpleNamespace
 
@@ -258,14 +269,23 @@ void products(Matrix *m,const float *x,float *incremental,float *original) {
     x = np.full(24, np.nan, np.float32)  # First-call NaNs must not hit an uninitialized cache.
     incremental, original = (np.empty(18, np.float32) for _ in range(2))
     edges = np.array([0, -0.0, np.inf, -np.inf, np.nan, 1, -2, 1e-30], np.float32)
-    for step in range(180):
+    previous_input = previous_result = None
+    for step in range(260):
         if step == 1:
             x[:] = 1
-        elif step % 5:
+        elif step < 80 and step % 5:
+            x[int(rng.integers(0, 24))] = rng.standard_normal()
+        elif step >= 80 and step % 5:
             column = int(rng.integers(0, 24))
             x[column] = edges[int(rng.integers(0, len(edges)))]
         function(ctypes.byref(bound), fp(x), fp(incremental), fp(original))
-        assert np.array_equal(incremental.view(np.uint32), original.view(np.uint32)), step
+        assert_arithmetic_result_bits(incremental, original)
+        if previous_input is not None and np.array_equal(x.view(np.uint32), previous_input):
+            assert np.array_equal(incremental.view(np.uint32), previous_result), step
+        previous_input, previous_result = (
+            x.view(np.uint32).copy(),
+            incremental.view(np.uint32).copy(),
+        )
     assert bound.valid and not np.any(np.ctypeslib.as_array(bound.dirty, shape=(bound.height,)))
 
 
@@ -391,4 +411,7 @@ void decays(Decay *cache,float *a,float *logs,float *actual,float *expected,int 
             actual, expected = np.empty(7, np.float32), np.empty(7, np.float32)
             cache = Decay()
             function(ctypes.byref(cache), fp(aa), fp(logs), fp(actual), fp(expected), 7)
-            assert np.array_equal(actual.view(np.uint32), expected.view(np.uint32))
+            assert_arithmetic_result_bits(actual, expected)
+            # Repeated inputs must preserve even this executable's chosen NaN bits.
+            assert actual.view(np.uint32)[0] == actual.view(np.uint32)[1]
+            assert actual.view(np.uint32)[5] == actual.view(np.uint32)[6]
