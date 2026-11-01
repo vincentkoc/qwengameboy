@@ -93,13 +93,22 @@ def compare_frames(machine, report, trace, callbacks):
 
 
 def validate_file_hashes(report, hashes):
-    correction = report.get("metric_correction", {})
-    if (
-        report["source_checkpoint_sha256"] != hashes[1]
-        or correction.get("snapshot_sha256") != hashes[2]
-        or correction.get("original_report_sha256") != hashes[4]
-        or correction.get("execution_changed") is not False
-    ):
+    if len(hashes) not in (4, 5) or report["source_checkpoint_sha256"] != hashes[1]:
+        raise ValueError("merged PPU frozen file hashes differ")
+    if "metric_correction" in report:
+        correction = report["metric_correction"]
+        if not isinstance(correction, dict):
+            raise ValueError("merged PPU metric-correction hashes differ")
+        valid = (
+            len(hashes) == 5
+            and correction.get("snapshot_sha256") == hashes[2]
+            and correction.get("original_report_sha256") == hashes[4]
+            and correction.get("execution_changed") is False
+            and report.get("continuation_snapshot_sha256", hashes[2]) == hashes[2]
+        )
+    else:
+        valid = len(hashes) == 4 and report.get("continuation_snapshot_sha256") == hashes[2]
+    if not valid:
         raise ValueError("merged PPU frozen file/metric-correction hashes differ")
 
 
@@ -107,6 +116,7 @@ def compare(source_path, prefix_path, snapshot_path, report_path, original_repor
     paths = [
         private_path(p)
         for p in (source_path, prefix_path, snapshot_path, report_path, original_report_path)
+        if p is not None
     ]
     hashes = [file_digest(p) for p in paths]
     source, prefix, saved = (checkpoint.load_snapshot(p) for p in paths[:3])
@@ -168,8 +178,9 @@ def compare(source_path, prefix_path, snapshot_path, report_path, original_repor
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("source", "prefix", "snapshot", "execution-report", "original-report", "report"):
+    for name in ("source", "prefix", "snapshot", "execution-report", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--original-report", type=Path)
     parser.add_argument("--sameboy-sources", type=Path, required=True)
     args = parser.parse_args()
     result = compare(

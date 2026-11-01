@@ -269,6 +269,7 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         "format": "qwengameboy.merged-cartridge-proof.v1",
         "succeeded": True,
         "source_checkpoint_sha256": source_sha,
+        "continuation_snapshot_sha256": file_hash(snapshot_path),
         "source_checkpoint": str(source),
         "source_preparation": source_preparation,
         "initial_condition_lineage": "inherited validated compiled source; no new uninterrupted boot claim",

@@ -3340,3 +3340,26 @@ This supplements the earlier CPU/access, stock-logit and safe-continuation
 proof; it does not rerun or relabel its contended latency measurements. The
 commercial host retains its disclosed legacy DMA/STAT profiles. Uninterrupted
 boot, the complete battle script and paired Kadabra remain separate active gates.
+
+The retained PPU supplement SHA-256 is
+`7b6b483818f6782845366bcfef6a3639e37b0a5331b801486d9095c9cfad3e2a`.
+The rolling private PNG/provenance now show the checked merged overworld;
+the prior evolution export is archived. PNG SHA-256 is
+`fcbab1c932d6e25d39574299fca930dc7ad96a074609f309fcbd1ab0aaa3a650`.
+Future cartridge proof reports bind their saved continuation SHA-256 directly;
+the checker accepts that normal form as well as the preserved historical clock
+correction chain. The harness/checker selection passes 32 tests in 10.77 s;
+the final direct/corrected binding subset, including a null correction guard,
+passes 11 tests in 1.54 s. Existing proof artifacts are unchanged.
+
+The uninterrupted cartridge route naturally completes its slower budget at
+1,807,395 checked records, T=9,000,284 and 116 frames. Setup / checked execution /
+snapshot writes take 14.571791 / 19,779.319150 / 108.472780 s under contention.
+Its exact saved state then continues with qualified atomic record/token
+tensor-write replay, retaining the original coefficient checkpoint. The next
+198,537 records reach 2,005,932 total, T=9,835,060 and 128 frames. Setup / checked
+execution / snapshot writes take 17.597158 / 222.146912 / 30.957477 s. Different
+live intervals and reuse policies make these progress costs, not a matched
+before/after benchmark. The real copyright screen is retained with an explicit
+CPU/access-only frame receipt; no independent boot pixel or boot-to-title claim
+is made here. The same state continues toward the next natural LCD-off boundary.

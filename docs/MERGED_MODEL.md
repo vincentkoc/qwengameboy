@@ -480,3 +480,8 @@ benchmark measurements. Preparation still begins after 328,632 reference
 frames. These are guided post-evolution overworld frames, not reset-to-title,
 autonomous play, a completed battle turn or a trade. Commercial assets and the
 checked image/provenance remain private.
+
+New cartridge execution reports include `continuation_snapshot_sha256` directly.
+For those reports the PPU checker omits `--original-report`; historical corrected
+reports still require the original file and its unchanged hash chain. This is
+a provenance-format extension, with no new model execution or timing result.

@@ -124,6 +124,27 @@ def test_changed_prepared_lineage_or_execution_accounting_rejects(change):
         validate_documents(source, prefix, saved, report)
 
 
+@pytest.mark.parametrize("change", [None, "snapshot", "missing", "extra", "correction", "null"])
+def test_direct_snapshot_binding_without_a_historical_correction(change):
+    hashes = ["source", "prefix", "snapshot", "report"]
+    report = {"source_checkpoint_sha256": "prefix", "continuation_snapshot_sha256": "snapshot"}
+    if change == "snapshot":
+        hashes[2] = "different"
+    if change == "missing":
+        del report["continuation_snapshot_sha256"]
+    if change == "extra":
+        hashes.append("unrelated")
+    if change == "correction":
+        report["metric_correction"] = {}
+    if change == "null":
+        report["metric_correction"] = None
+    if change:
+        with pytest.raises(ValueError, match="hashes differ"):
+            validate_file_hashes(report, hashes)
+    else:
+        validate_file_hashes(report, hashes)
+
+
 @pytest.mark.parametrize("change", ["clock", "ordinal", "startup", "pixels", "final", "new"])
 def test_changed_independent_capture_or_final_bytes_rejects(change):
     _, _, saved, report, trace, frames = fixture()
