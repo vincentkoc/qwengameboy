@@ -4683,9 +4683,39 @@ owner-only input preparation then passes eight explicit hardware-owner/closed
 HALT replay cases in 38.66 s. The current owner-prepared dispatcher passes 56 selected native cases in
 207.75 s, including phase failure settling; nine fresh-process dispatch-switch
 cases pass in 276.40 s. Four explicit pending-HALT interrupt flush cases pass
-in 33.97 s. Stock-HF and isolated full-memory frame checks are running. These are implementation
-checks, not a commercial trade or speed claim. A private contended packet cable
+in 33.97 s. The clean lease additionally passes 17 benchmark/actual-stock-HF
+cases in 261.82 s, covering both sampling profiles. These are implementation
+checks, not a commercial trade claim. A private contended packet cable
 profile of 2,048 checked records takes 30.235247 s instrumented execution plus
 13.189311 s setup; feedback forward self time is 27.569515 s. Command and commit
 cumulative totals overlap nested work and must not be summed. This profile
 motivates concurrency; it is not an uninstrumented latency/FPS measurement.
+
+
+## Clean phase-parallel measurements
+
+The same full-memory DMG/1 MiB MBC3 packet one-tap coefficients and original
+homebrew workloads run serial/phase-parallel in two reversed-order pairs on one
+isolated eight-vCPU CPU-only lease. Mean paired full-frame wall time falls
+148.565113→106.920610 s (28.031145%); process CPU is148.555065→148.642285 s
+(+0.058712%). The branch workload falls8.235385→5.971239 s wall, with process
+CPU8.234564→8.421826 s. This is concurrency, without a CPU-work saving claim.
+
+All74,792 completed CPU/access records are independently checked outside timing.
+Four paired frame workloads produce eight independently checked160×144 images;
+all canonical histories, inputs, host/scheduler state and numeric CPU bits agree.
+Forwards are unchanged. Setup, worker shutdown and checking are outside execution
+timing. The21 recorded runtime/oracle hashes match`e3d9648`. The task-owned
+lease is released with no remaining host or possible provisioning resource.
+Its1,138-second class-usage increment is approximately USD0.9483 at the configured
+USD3/hour estimate, not a provider invoice. No commercial assets left the host.
+[Raw samples, setup, provenance and limits](docs/PERFORMANCE.md#clean-phase-parallel-comparison).
+
+A separate commercial serial/phase differential completed512 new checked records
+and saved a matching continuation. Its fresh-loader tail stopped before execution
+because HALT-TIMA was admitted twice; only that failed tail needs recovery.
+Existing onward battle/title/cable workers remain untouched. The latest observed
+battle is frame878, uninterrupted packet boot frame1260; neither final gate is
+claimed. A two-candidate generic qkv prefix experiment was withdrawn after its
+bounded screens showed no consistent improvement; production arithmetic remains
+unchanged. [Rejected screen](docs/PERFORMANCE.md#withdrawn-generic-qkv-prefix-screen).

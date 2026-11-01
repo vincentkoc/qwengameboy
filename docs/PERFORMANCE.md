@@ -2948,3 +2948,79 @@ FPS or resident-memory reduction claims. Private report SHA-256:
 The report retains base`84f3e7a` and the exact uncommitted candidate bytes.
 All45 focused corruption/storage/snapshot/pending-peer continuation cases pass
 in24.58 s; Ruff format/lint and whitespace checks pass.
+
+
+## Clean phase-parallel comparison
+
+Source`e3d96488f312a63ad5d7618deb20ab580ecc0f27` is checked byte-for-byte
+against all21 runtime/oracle hashes in the isolated report. One task-owned AWS
+c7a.2xlarge lease supplies8 logical CPUs/affinity8,16,371,769,344 bytes RAM,
+AVX512, Python3.13.15 and torch2.15.0+cpu; GPU count is zero. The same emitted
+DMG/1 MiB MBC3 phase-packet one-tap coefficient bank is used for both dispatches,
+SHA-256`e10d66e72da5ae9211c7d58b1f81aa2eb518b6a104c28b4943fdb6b059615eef`.
+No learned model, numeric replay, commercial assets or other owner jobs are on
+this lease. Ordinary OS activity remains; load averages before/after are
+1.000/.730/.363 and1.020/1.085/.757. There are two paired trials, not a variance
+study. The second reverses dispatch order.
+
+| Workload / trial | Serial wall s | Phase wall s | Serial process CPU s | Phase process CPU s |
+|---|---:|---:|---:|---:|
+| branch1024 / 0 | 8.195799 | 5.953483 | 8.195350 | 8.396641 |
+| branch1024 / 1 | 8.274971 | 5.988995 | 8.273777 | 8.447010 |
+| paired-striped-frame / 0 | 148.829064 | 105.460258 | 148.819487 | 146.790492 |
+| paired-striped-frame / 1 | 148.301161 | 108.380962 | 148.290643 | 150.494079 |
+
+Branch wall means8.235384647→5.971238983 s (27.492895% lower); process CPU
+8.234563714→8.421825631 s (2.274096% higher). Frame wall means
+148.565112581→106.920609845 s (28.031145% lower); process CPU
+148.555065194→148.642285129 s (0.058712% higher). Do not compound these
+percentages with earlier checkpoints or infer commercial FPS.
+
+Every run is independently checked outside timing:74,792 completed CPU/access
+records in total, exact canonical inputs/host/scheduler state, positions and all
+numeric recurrent bits. Each of four paired frame runs completes one160×144
+image per peer: all eight images equal the pinned independent C replay and
+original formula. Each frame run checks[8,837,8,837] records with[78,235,78,235]
+forwards; phase dispatch has22,122 parallel phase batches. Each branch run
+checks[512,512] records with[4,400,4,400] forwards and1,280 phase batches.
+No forward reduction is introduced.
+
+Setup is separate. Compile/emit/compact/save wall times are10.734740/31.032021/
+0.025504/1.150548 s (process CPU10.733985/31.029271/0.025506/1.150468 s).
+Weight loading is1.547585 wall/1.547469 process CPU s; native compile/load is
+0.844948/0.000864 s, whose process CPU excludes the child compiler. Per-pair
+construction/ROM/seed costs4.149999793–4.744659134 wall seconds. Worker shutdown
+and independent checks remain outside execution timing. Cumulative process peak
+RSS is3,671,016 KiB; this is not a resident-memory reduction measurement.
+
+Before timing,17 benchmark/actual-stock-HF tests pass in261.82 s, including
+both bus-sampling profiles and serial/commit/phase dispatch. Private comparison
+SHA-256`96dd29917d51768875266b0e60d6f3e10fe979dfa00ecd63808d1a8c49d80b90`;
+preparation SHA-256`77084458adc8eed5bbb33a0839ac80f59dc8611830b62909f598565a266fff0d`.
+Artifacts were collected and hashes checked before release. The exact task-owned
+lease is released, ready=false, host absent and provisioningResourceMayExist=false.
+Broker class usage increases1,138 seconds (approximately USD0.9483 at the
+configured USD3/hour estimate); this is not an invoice. Reproduce with
+`qwengameboy.parallel_benchmark --parallel-phases`, the same coefficient bank
+and its reported fixed workloads/trials.
+
+## Withdrawn generic qkv prefix screen
+
+A private generic qkv prefix-sharing experiment over`e3d9648` tries two bounded
+candidates. The first bulk tree ignores dirty-row locality; an incremental
+revision evaluates only demanded prefix nodes with dependency generations.
+Neither is adopted. The existing qualified output-projection prefix operator
+is unchanged.
+
+The incremental ABBA screen uses four original full-memory workloads, exact
+same coefficients and candidate ABI with prefix caching off/on. Mean process
+CPU changes are boundary17:+9.20%, store5:−1.02%, branch512:+4.14%,
+halt512:−0.446%. The initial two-case screen gives branch:+0.795%,
+HALT:−3.897%. These are contended bounded screens, not an isolated comparison
+against the old executable or full-frame/FPS measurements. Each completed
+CPU/access record and full numeric/input/phase/host state agrees; setup is
+separate. They are not a broad ISA/stock-HF qualification of this rejected code.
+Both production source files are restored exactly to`e3d9648`; patches/reports
+remain private to explain the rejection without shipping optional complexity.
+Initial report SHA-256`c05c683c816d20ff9c2daaf9edb8903f80638c90d01b55a8cd5517b210939a75`;
+incremental SHA-256`8c86d7b47ed16c747f8528c37fd8e848176a7aed924d11ceadc3686ea93e4548`.

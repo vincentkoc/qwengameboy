@@ -527,4 +527,8 @@ independent of dispatch, so a fresh process can resume through another mode.
 No guest opcode interpreter or host CPU-result substitution is introduced.
 The matched benchmark accepts `--parallel-phases` with setup, checking and
 worker shutdown outside steady-state timing. Native phase dispatch, owner-thread HALT wake and fresh-process mode-switch
-checks pass. Isolated measurements are pending.
+checks pass. Actual stock-HF cases on both sampling profiles also pass. A clean
+eight-vCPU full-memory comparison measures28.031145% lower paired-frame wall
+time with nearly unchanged process CPU. All eight produced homebrew images and
+74,792 CPU/access records are checked independently outside timing.
+[Raw measurements and setup](PERFORMANCE.md#clean-phase-parallel-comparison).
