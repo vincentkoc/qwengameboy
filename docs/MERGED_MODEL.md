@@ -457,3 +457,26 @@ The 14.704659 s local correctness check includes rewrites, hash scans and loadin
 The disposable file is removed. Earlier qualified files, reports and their
 strict runtime snapshot bindings remain preserved; they are not silently
 converted to a new container hash.
+## Independent retained-cartridge PPU supplement
+
+The later `merged_ppu_check` verifies the saved `3c349e4` commercial continuation
+without running a CPU or pretrained model. Frozen raw/corrected report hashes,
+the combined snapshot hash, original prepared memory and exact compiled-prefix
+histories are required. The same pinned CPU-disabled SameBoy PPU consumes only
+the saved generated bus writes. No C pixels supply the actual compiled image.
+
+All 23 post-reset host frame hashes match independently rendered hashes: 21
+inherited normal-evolution frames and the two new guided frames. Raw C callback
+clocks equal logged host VBlank captures, at 2,794,135 and 2,864,359 T for the
+new pair. No guessed shift or nearest-image selection is used. The host's later
+LY=0 completion clocks retain their separate meaning. Both new frame hashes are
+`068f2592cdcb2bb053550e8a003413469ee14e65dc551149272ca92a75d7d18a`,
+and the final 23,040 bytes compare directly. Eighteen original-fixture tests
+pass in 2.78 s; changed histories, file bindings, clocks and pixels reject.
+
+The private PPU supplement preserves the earlier raw report and its disclosed
+clock correction. It strengthens pixel evidence without changing execution or
+benchmark measurements. Preparation still begins after 328,632 reference
+frames. These are guided post-evolution overworld frames, not reset-to-title,
+autonomous play, a completed battle turn or a trade. Commercial assets and the
+checked image/provenance remain private.

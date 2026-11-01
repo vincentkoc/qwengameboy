@@ -3312,3 +3312,31 @@ compile/emit/construct/prefix/following costs are 3.664365 / 18.610607 / 1.89047
 194.259512 / 0.613265 s, not FPS. The visible frame SHA-256 is
 `b0cf5b8a9e4708c90c891056c30cb7cbfe297756787f76b60ab4056ee74f089f`.
 The existing one-T full-C LCDC conflict boundary is unchanged and explicit.
+
+## Independent pixels for the retained merged cartridge continuation
+
+The new `merged_ppu_check` checks the retained combined-model snapshot without
+running either CPU or language inference. It binds the unchanged raw execution
+report, its clock-corrected derivative, the saved combined state, the checked
+compiled prefix and the original reference-prepared memory. Inherited CPU,
+phase and input histories must remain exact. Original preparation remains
+328,632 reference frames; execution remains the earlier `3c349e4` result.
+
+All 23 frame hashes after the generated long LCD reset match the independently
+rendered PPU hashes: 21 inherited frames and both new Qwen-guided frames.
+Comparison uses ordinal captures and logged `ppu-vblank` events, which match
+the raw C callback clocks. LY=0 completion clocks are distinct and are not
+shifted into capture times. The two new callbacks occur at T=2,794,135 and
+2,864,359. Their common raw-frame SHA-256 is
+`068f2592cdcb2bb053550e8a003413469ee14e65dc551149272ca92a75d7d18a`;
+the final 23,040 pixel bytes also compare directly. No reference pixels enter
+compiled execution or the exported image.
+
+Eighteen original-fixture tests pass in 2.78 s, covering raw capture clocks,
+startup flags, ordinal/pixel mismatches, packed history prefixes and changed
+snapshot/report bindings. Ruff passes. The first actual comparison reaches a
+report-writer type error; the fixed writer's retained check passes completely.
+This supplements the earlier CPU/access, stock-logit and safe-continuation
+proof; it does not rerun or relabel its contended latency measurements. The
+commercial host retains its disclosed legacy DMA/STAT profiles. Uninterrupted
+boot, the complete battle script and paired Kadabra remain separate active gates.
