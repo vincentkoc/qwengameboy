@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <float.h>
 
 typedef struct {
     int32_t *rows, *cols; double *values; int n, height, width;
@@ -66,6 +67,7 @@ typedef struct {
 typedef struct {
     int32_t *parents,*cols;double *values,*sums;int32_t *leaves;int count;
 } Prefix;
+typedef struct {double *low,*high;int columns,slots,block;} HeadBounds;
 typedef struct {
     int hidden, nk, nv, layers, vocab;
     float eps;
@@ -74,6 +76,7 @@ typedef struct {
     Layer *layer;
     Prefix *head_prefix;
     Journal *journal;
+    HeadBounds *head_bounds;
 } Model;
 
 static int profiling;
@@ -171,6 +174,62 @@ static void prefix_mat(Matrix *m,Prefix *p,const float *x) {
     }
     m->valid=1;
     if(profiling)m->profile[3]+=now_ns()-start;
+}
+/* Coefficient intervals eliminate rows only when their rounded score cannot
+   reach the current winner. Leaf scores retain the original ordered COO sum.
+   The small sparse-column admission and generous outward guard cover both
+   interval summation and any leaf's double-addition order. Extreme magnitudes
+   decline the optimization, preserving the original nonfinite rejection. */
+static double head_upper(const Matrix *m,const HeadBounds *b,const float *x,int node,double *magnitude) {
+    double upper=0,absolute=0;
+    for(int j=0;j<b->columns;j++) {
+        double input=x[m->used[j]];
+        double a=b->low[node*b->columns+j]*input,c=b->high[node*b->columns+j]*input;
+        upper+=fmax(a,c);absolute+=fabs(a)+fabs(c);
+    }
+    if(magnitude)*magnitude=absolute;
+    double guard=(absolute+1.0)*DBL_EPSILON*(8*b->columns+8);
+    return (double)bf((float)nextafter(upper+guard,INFINITY));
+}
+typedef struct {int best,tied,bad;float score;} HeadWinner;
+static void head_search(const Matrix *m,const HeadBounds *b,const float *x,int node,int start,int span,HeadWinner *winner) {
+    if(start>=m->height)return;
+    if(head_upper(m,b,x,node,NULL)<winner->score)return;
+    if(node>=b->slots) {
+        int end=start+span;if(end>m->height)end=m->height;
+        for(int row=start;row<end;row++) {
+            double value=0;
+            for(int at=m->row_ptr[row];at<m->row_ptr[row+1];at++) {
+                int i=m->row_order[at];
+                if(x[m->cols[i]]!=0.0f)value+=m->values[i]*(double)x[m->cols[i]];
+            }
+            float score=bf((float)value);
+            if(!isfinite(score)){winner->bad=1;return;}
+            if(winner->best<0 || score>winner->score){winner->score=score;winner->best=row;winner->tied=0;}
+            else if(score==winner->score)winner->tied=1;
+        }
+        return;
+    }
+    int half=span/2,left=node*2,right=left+1;
+    double a=head_upper(m,b,x,left,NULL),c=start+half<m->height?head_upper(m,b,x,right,NULL):-INFINITY;
+    if(c>a){head_search(m,b,x,right,start+half,half,winner);head_search(m,b,x,left,start,half,winner);}
+    else {head_search(m,b,x,left,start,half,winner);head_search(m,b,x,right,start+half,half,winner);}
+}
+static int bounded_head(Matrix *m,const HeadBounds *b,const float *x,int *best) {
+    if(!b || !b->columns)return 0;
+    for(int j=0;j<b->columns;j++)if(!isfinite(x[m->used[j]]))return 0;
+    double magnitude;
+    head_upper(m,b,x,1,&magnitude);
+    /* This stronger bound keeps every leaf sum, cast and bf16 round finite.
+       It also avoids relying on relative error bounds for tiny underflows. */
+    if(!isfinite(magnitude) || magnitude>FLT_MAX/4.0)return 0;
+    uint64_t start=profiling?now_ns():0;
+    HeadWinner winner={-1,0,0,-INFINITY};
+    head_search(m,b,x,1,0,b->slots*b->block,&winner);
+    *best=winner.bad || winner.tied?-1:winner.best;
+    m->valid=0; /* A later fallback must never see partial head outputs. */
+    if(profiling){m->profile[0]++;m->profile[3]+=now_ns()-start;}
+    return 1;
 }
 static void norm(const float *x,const float *w,float *y,int n,float eps,float *scratch,
                  const Matrix *consumers,int count,float *inverse,int *valid) {
@@ -464,16 +523,19 @@ int qgb_forward(Model *m,int token) {
         norm_valid&=residual_reduced(x,&la->maps[7],h,&residual_safe,&reduction);
     }
     norm_reduced(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid,&reduction);
+    int best=0;
+    if(!bounded_head(&m->head,m->head_bounds,y,&best)) {
     if(m->head_prefix)prefix_mat(&m->head,m->head_prefix,y);
     else mat(&m->head,y,NULL,scratch);
     result=m->head.cached;
-    int best=0;float runner=-INFINITY;
+    float runner=-INFINITY;
     for(int i=0;i<m->vocab;i++) {
         if(!isfinite(result[i])){best=-1;break;}
         if(result[i]>result[best]){runner=fmaxf(runner,result[best]);best=i;}
         else if(i!=best)runner=fmaxf(runner,result[i]);
     }
     if(best>=0 && result[best]<=runner)best=-1;
+    }
     free(reduction.squares);free(reduction.values);free(reduction.leaves);free(reduction.dirty);
     free(arena);
     if(profiling){forward_calls++;forward_ns+=now_ns()-start;}

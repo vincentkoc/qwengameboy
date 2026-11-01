@@ -2895,3 +2895,38 @@ No game-FPS or kernel improvement is inferred. Two exact argmax variants retain
 all compared state bits but give mixed or essentially flat original-program
 timings; both remain unadopted. The qualified kernel is unchanged. Continuous
 boot, battle-turn and linked-trade jobs continue on their existing routes.
+
+## Qualified exact output-logit pruning
+
+The native tensor runtime now derives a binary interval tree from finite sparse
+head coefficients. Conservative rounded upper bounds eliminate only rows that
+cannot reach the current winner. Reached leaves retain the original ordered
+COO sum and bf16 rounding; equal bounds remain eligible so ties still reject.
+Nonfinite/extreme inputs, duplicate coordinates and unsupported head shapes
+retain the original full projection. The backend contains no CPU opcode or
+address semantics. CPU coefficients, recurrent state and snapshot schemas are
+unchanged; the bounded path returns a greedy token rather than a full head
+vector. Derived intervals rebuild on binding/restore.
+
+Four alternating pairs of the original full-memory boundary/store programs
+preserve every trace, next token, position and numeric bit. Mean steady process
+CPU times fall 0.313012→0.274351 s and 0.093891→0.075845 s. A separate frozen
+busy-prefix ABBA comparison executes 16 warmup records / 627 forwards and 512
+measured records / 20,175 physical forwards per run. Both CPU pairs improve:
+13.702757→12.553119 s and 15.143498→13.284031 s (8.39% / 12.28%). All 528 new
+retirements and bus clocks replay independently after timing; complete CPU/
+phase/input histories, final host state and all numeric bits agree. Setup,
+construction, restore, seeding and steady costs are separate in PERFORMANCE.md.
+These Darwin arm64 measurements have concurrent project jobs; no isolated
+game-latency or FPS result is inferred.
+
+Twenty-six native/math/journal cases pass in 19.23 s. Fifteen cancellation,
+stock-HF/token/replayed-state, full-frame, active-LCD DMA/disk, LCD power/reset
+and merged-bank cases pass in 1,005.95 s. Two targeted actual-forward fallback/
+admission cases pass in 1.60 s. Numeric cases include every bf16 input pattern,
+nonfinite/extreme fallback, arbitrary COO order, cancellation and ties. Ruff and
+whitespace checks pass. The retained kernel hash is
+`a6766adaca51189dd73ac61156900e3f45795484d87eb18e7b67d6e6d9ac9a1d`.
+Existing commercial jobs preserve their loaded runtimes and profiles. The next
+performance investigation is emitted trace/register feedback; merely dropping
+serialized fields would omit register writes and is not a valid optimization.

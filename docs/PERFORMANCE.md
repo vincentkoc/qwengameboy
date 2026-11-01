@@ -1893,3 +1893,93 @@ finite/tie regression covers all 65,536 bf16 bit patterns, random float vectors
 and late winners; 26 native/arithmetic/journal cases pass in 9.55 s. Mixed helper
 timings and essentially flat inline timings leave both variants unadopted.
 Temporary source/test changes are removed; private measurements remain retained.
+
+### Conservative coefficient bounds for exact greedy output
+
+A separate candidate avoids evaluating every output logit when numeric
+coefficient bounds prove that a row cannot win. The head's immutable coefficients
+form a binary interval tree over 32-row leaf blocks, with minimum/maximum values
+per consumed input column. This is generic matrix arithmetic: no guest opcode,
+address, instruction class or CPU result enters its construction or search.
+Reached leaves retain the original ordered double COO accumulation, float32
+cast and bf16 rounding. Only the greedy output is produced on this path; a full
+head vector is not materialized and the ordinary projection cache is invalidated.
+
+Admission requires 1–32 consumed columns, finite coefficients, unique COO
+coordinates and 1,024–262,144 output rows. Other heads retain the original path.
+For each interval, the maximum endpoint products bound each rounded leaf term.
+The sum is enlarged by
+`DBL_EPSILON * (8 * columns + 8) * (1 + sum(abs(endpoint products)))`, followed
+by an outward double step and the unchanged float32/bf16 rounding. This guard
+dominates the double summation error of both the interval and any admitted
+leaf's at-most-32-term addition order. A node is pruned only when this rounded
+upper bound is strictly below the current winner; equal bounds remain eligible
+so ties still reject. Nonfinite inputs or root endpoint magnitude above
+`FLT_MAX / 4` decline the optimization, leaving the original finite-output
+validation intact. Near-zero cancellation gets the additive guard rather than
+relying only on relative error. Derived intervals rebuild on binding/restore;
+no snapshot schema, coefficient or recurrent bit changes.
+The maintained build keeps round-to-nearest arithmetic without fast-math or
+floating-point contraction; no reassociated leaf sum is introduced.
+
+Four alternating pairs execute the same original full-memory programs on
+Darwin arm64 with 18 observed logical CPUs, using native CPU tensor arithmetic
+and unchanged bf16 boundaries/fp32 recurrent state. Every
+trace, next token, position and numeric state bit matches the original kernel,
+and independent scalar checking follows steady timing. Compilation/emission
+take 7.538043 / 17.583471 s. Native library compilation takes 0.718311 / 1.373315 s
+before/after. Executor construction takes 1.441176 / 1.369736 s wall and
+1.417066 / 1.336582 s process CPU. Both arms use the common new Python binding;
+the original C kernel ignores its derived bound plan.
+
+| Pair / backend / program | Reset/ROM / seed s | Steady wall / process CPU s |
+|---|---|---|
+| 0 / original / boundary17 | 0.620395 / 0.021818 | 0.336511 / 0.332606 |
+| 0 / bounded / boundary17 | 0.868585 / 0.022428 | 0.283323 / 0.281595 |
+| 1 / bounded / boundary17 | 0.601921 / 0.021745 | 0.297244 / 0.296109 |
+| 1 / original / boundary17 | 0.589149 / 0.021966 | 0.315864 / 0.314819 |
+| 2 / original / boundary17 | 0.571825 / 0.021242 | 0.328935 / 0.327004 |
+| 2 / bounded / boundary17 | 0.594850 / 0.021616 | 0.270777 / 0.269883 |
+| 3 / bounded / boundary17 | 0.497421 / 0.019073 | 0.250364 / 0.249816 |
+| 3 / original / boundary17 | 0.512774 / 0.019441 | 0.278157 / 0.277618 |
+| 0 / original / store5 | 0.609563 / 0.022114 | 0.087826 / 0.087656 |
+| 0 / bounded / store5 | 0.582405 / 0.022090 | 0.086338 / 0.085649 |
+| 1 / bounded / store5 | 0.595154 / 0.021667 | 0.077526 / 0.077251 |
+| 1 / original / store5 | 0.564870 / 0.021823 | 0.090916 / 0.090484 |
+| 2 / original / store5 | 0.593659 / 0.022153 | 0.089621 / 0.089383 |
+| 2 / bounded / store5 | 0.821643 / 0.019943 | 0.069760 / 0.069599 |
+| 3 / bounded / store5 | 0.506940 / 0.019300 | 0.071115 / 0.070882 |
+| 3 / original / store5 | 0.531033 / 0.022872 | 0.115376 / 0.108040 |
+
+Mean steady CPU times decrease 0.313012→0.274351 s (boundary17) and
+0.093891→0.075845 s (store5). All four pairs improve for both programs. Each
+retains 17 / 5 retirements, 493 / 145 tokens and its original trace hash.
+
+A frozen checked full-memory boot source also runs in ABBA order. Every run
+physically warms 16 records / 627 forwards and measures 512 records / 20,175
+forwards, ending at T=1,992,396. All 528 new retirements and bus clocks are
+independently replayed after timing. Complete final numeric bits, position,
+host state and input/CPU/phase histories agree. Coefficient loading is
+0.882657 s outside the following costs.
+
+| Order / backend | Construction / restore / warmup s | Steady wall / process CPU s |
+|---|---|---|
+| 0 / original | 1.769223 / 16.152309 / 0.476494 | 13.818485 / 13.702757 |
+| 1 / bounded | 1.581496 / 9.671437 / 0.409540 | 12.668237 / 12.553119 |
+| 2 / bounded | 1.694916 / 14.645381 / 0.455322 | 13.396568 / 13.284031 |
+| 3 / original | 1.673475 / 14.176824 / 0.503688 | 15.350275 / 15.143498 |
+
+The two busy-prefix CPU pairs improve 8.39% and 12.28%. Three existing local
+commercial jobs remain active throughout both comparisons. These are matched
+workload measurements with concurrent jobs, not isolated game latency or FPS.
+The candidate is retained with kernel SHA-256
+`a6766adaca51189dd73ac61156900e3f45795484d87eb18e7b67d6e6d9ac9a1d`.
+Twenty-six native/arithmetic/journal cases pass in 19.23 s. The new
+cancellation-order case and stock-HF/literal-token/every-replayed-state checks,
+independent complete frames, active-LCD DMA/disk continuation, LCD power-reset
+and merged-bank continuation checks pass together (15 cases, 1,005.95 s).
+Two targeted full-forward fallback/admission cases also pass in 1.60 s. The
+numeric regressions cover all 65,536 bf16 input patterns, nonfinite/extreme
+fallback, arbitrary COO order, cancellation, late winners and exact ties.
+Ruff and whitespace checks pass. Existing processes keep their loaded kernel;
+new processes and later safe resumes use the qualified change.

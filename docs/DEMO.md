@@ -50,6 +50,14 @@ pass (15 tests, 9.86 s). Browser access is unavailable on the worker, so rendere
 visual inspection of this HTML remains unverified. The embedded original PNG
 retains its independent pixel proof.
 
+Current private caption draft, for owner review:
+
+> An SM83 CPU in exact compiled Qwen-compatible weights, routed alongside frozen
+> pretrained Qwen in one loadable bundle. Two guided RIGHT actions produce
+> independently checked original homebrew frames; both state banks resume
+> exactly after disk reload. Text observations, host PPU and a custom runtime;
+> no real-time or autonomous gameplay claim.
+
 ## Earlier separate-controller proof
 
 The standalone SM83 circuit runs in actual emitted Qwen3.5-compatible weights.

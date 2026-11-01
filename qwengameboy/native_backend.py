@@ -95,6 +95,12 @@ class Journal(c.Structure):
     ]
 
 
+class HeadBounds(c.Structure):
+    _fields_ = [("low", D), ("high", D)] + [
+        (name, c.c_int) for name in ("columns", "slots", "block")
+    ]
+
+
 @dataclass(frozen=True)
 class NumericWrites:
     owner: object
@@ -112,6 +118,7 @@ class Model(c.Structure):
         ("layer", c.POINTER(Layer)),
         ("head_prefix", c.POINTER(Prefix)),
         ("journal", c.POINTER(Journal)),
+        ("head_bounds", c.POINTER(HeadBounds)),
     ]
 
 
@@ -266,6 +273,33 @@ def prefix_matrix(m):
     )
 
 
+def head_bounds(m, *, minimum_rows=1024):
+    """Immutable numeric coefficient intervals; no token/guest semantics."""
+    used = m.native_cache[0]
+    if not (
+        minimum_rows <= m.shape[0] <= 262144 and 0 < len(used) <= 32 and np.isfinite(m.values).all()
+    ):
+        return HeadBounds()
+    order = np.lexsort((m.cols, m.rows))
+    if np.any(
+        (m.rows[order[1:]] == m.rows[order[:-1]]) & (m.cols[order[1:]] == m.cols[order[:-1]])
+    ):
+        return HeadBounds()  # Preserve duplicate COO additions through the original path.
+    block = 32
+    slots = 1 << (((m.shape[0] + block - 1) // block) - 1).bit_length()
+    dense = np.zeros((slots * block, len(used)), np.float64)
+    dense[m.rows, np.searchsorted(used, m.cols)] = m.values
+    low = np.zeros((slots * 2, len(used)), np.float64)
+    high = np.zeros_like(low)
+    leaves = dense.reshape(slots, block, len(used))
+    low[slots:], high[slots:] = leaves.min(axis=1), leaves.max(axis=1)
+    for node in range(slots - 1, 0, -1):
+        low[node] = np.minimum(low[node * 2], low[node * 2 + 1])
+        high[node] = np.maximum(high[node * 2], high[node * 2 + 1])
+    m.native_bounds = low, high
+    return HeadBounds(low.ctypes.data_as(D), high.ctypes.data_as(D), len(used), slots, block)
+
+
 class NativeExecutor(Executor):
     def __init__(self, weights):
         self.lib = library()
@@ -353,6 +387,7 @@ class NativeExecutor(Executor):
             )
         head = matrix(self.head)
         self.head_prefix = prefix_matrix(self.head)
+        self.head_bounds = head_bounds(self.head)
         self.model = Model(
             self.embedding.shape[1],
             self.nk,
@@ -366,6 +401,7 @@ class NativeExecutor(Executor):
             self.c_layers,
             c.pointer(self.head_prefix) if self.head_prefix.count * 4 < head.n * 3 else None,
             None,
+            c.pointer(self.head_bounds) if self.head_bounds.columns else None,
         )
 
     def capture_forward(self, token, *, capacity=65536):

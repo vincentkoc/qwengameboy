@@ -6,6 +6,15 @@ The host owns deterministic clocks, PPU rendering, controller inputs and the
 serial cable. Its mirror receives generated writes; peripheral feedback is
 logged and injected into recurrent memory before the next CPU instruction.
 
+The native CPU's sparse output head can select its exact greedy token using
+coefficient interval bounds. It prunes only provably losing rows, evaluates
+eligible leaves in their original COO order, and preserves tie/nonfinite
+rejection. Wide, nonfinite or extreme cases retain the full projection path.
+This changes numeric logit selection, with no guest opcode/address dispatch or
+CPU rule in the backend. The bounded path does not materialize a full logit
+vector; its old projection cache is marked invalid. Coefficients, recurrent
+state and snapshot schemas remain unchanged. See [measured qualification](PERFORMANCE.md#conservative-coefficient-bounds-for-exact-greedy-output).
+
 ## Checkpoints and bounded runs
 
 ```sh
