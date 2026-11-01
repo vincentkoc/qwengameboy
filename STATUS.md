@@ -2184,3 +2184,15 @@ and 3.590989 s saving; these costs are separate, not a segment-to-segment speed
 comparison. It resumes its exact state with the qualified complete-normalization
 kernel and schema-12 host, preserving the coefficient checkpoint and original
 bus/serial/DMA profiles. No uninterrupted title is claimed.
+
+The independent C checker now has an opt-in read-only frame-event observer.
+Two disclosed hooks count actual LCD-on VBlanks separately from synthetic
+LCD-off callbacks; metadata is outside guest state and all source/transformed
+hashes are recorded. Default execution and historical recipe identity remain
+unchanged. Bounded visible advancement rejects overshoot instead of searching
+for matching pixels. Eight reference/event tests pass in 13.82 s, including
+every raw CPU/memory/ERAM/timing/pixel boundary across three off ticks and six
+VBlanks. Twelve source-pin cases pass in 8.06 s, including exact historical
+recipe replay with and without observation. This is reference instrumentation,
+not a new compiled-frame proof; the comparator's cadence guard stays strict
+until explicit LCD power-epoch alignment is independently qualified.

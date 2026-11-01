@@ -154,5 +154,14 @@ def test_original_historical_c_recipe_replays_without_new_admission_claims():
             assert state["eram"][0] == 42  # Written by the genuine homebrew guest.
         finally:
             replay.close()
+        observed = ReferencePlay.replay(
+            original_cartridge(), record, oracle_sources=sources, observe_frames=True
+        )
+        try:
+            assert observed.summary() == record["summary"] and observed.record == record
+            assert observed.pixels == pixels and observed.probe.initial_state() == state
+            assert observed.probe.frame_events() == {"on_vblanks": 4, "off_ticks": 0}
+        finally:
+            observed.close()
     with pytest.raises(ValueError, match="provenance changed"):
         ReferencePlay.replay(original_cartridge(), record)  # Current sources still reject it.

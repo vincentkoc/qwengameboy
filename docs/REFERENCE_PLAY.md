@@ -27,6 +27,19 @@ declared post-firmware profile hashes. Reopening replays the entire input list
 from cartridge entry and checks counters and final pixel hash before continuing.
 This is a reproducible reference recipe, not a complete model checkpoint.
 
+The opt-in `CartridgeOracle(observe_frames=True)` test helper separately counts
+LCD-on VBlanks and synthetic LCD-off ticks. Peanut-GB signals both through its
+raw frame flag; raw recipe counts are therefore not display counts across LCD
+power changes. The helper copies the selected, hash-verified C sources into its
+temporary build and inserts two counter hooks, leaving CPU/display decisions
+unchanged. Metadata lives outside the guest structure. Original/instrumented
+header and observer hashes disclose this transformation; default builds remain
+untouched. `visible_vblank()` skips only counted off ticks, rejects multiple
+VBlanks in one CPU call and bounds the raw wait. It never searches pixels or
+guesses a frame offset. `ReferencePlay.execute_visible()` is a separate test
+continuation; existing recipes still replay their original raw callback counts.
+These counters alone do not establish compiled/reference frame alignment.
+
 An original asset-free test cartridge draws a coordinate-checked stripe frame,
 writes cartridge RAM itself, replays buttons identically and verifies private
 permissions, provenance rejection and exported bytes. A separate test rejects

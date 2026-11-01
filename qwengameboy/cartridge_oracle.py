@@ -4,6 +4,7 @@ It is not imported by any emitted-tensor backend or production Machine.
 """
 
 import ctypes
+import hashlib
 import subprocess
 import tempfile
 from pathlib import Path
@@ -12,16 +13,45 @@ from . import core as k
 
 
 class CartridgeOracle:
-    def __init__(self, data, memory, *, source_dir=None):
+    def __init__(self, data, memory, *, source_dir=None, observe_frames=False):
+        if type(observe_frames) is not bool:
+            raise ValueError("observe_frames must be a boolean")
         self.directory = tempfile.TemporaryDirectory(prefix="qgb-cartridge-oracle-")
+        self.context = None
         library = Path(self.directory.name) / "probe.dylib"
         source = (
             Path(source_dir)
             if source_dir
             else Path(__file__).resolve().parents[1] / "tests/oracles"
-        ) / "peanut_prepare.c"
+        )
+        self.frame_observation = None
+        flags = []
+        if observe_frames:
+            target = Path(self.directory.name) / "sources"
+            target.mkdir()
+            for name in ("peanut_gb.h", "peanut_cartridge.c", "peanut_prepare.c"):
+                (target / name).write_bytes((source / name).read_bytes())
+            header = (target / "peanut_gb.h").read_bytes()
+            marker = b"gb->gb_frame = true;"
+            if header.count(marker) != 2:
+                self.directory.cleanup()
+                raise ValueError("frame observation requires exactly two known C event sites")
+            instrumented = header.replace(marker, marker + b" qgb_reference_frame_event(gb);")
+            (target / "peanut_gb.h").write_bytes(instrumented)
+            observer = Path(__file__).resolve().parents[1] / "tests/oracles/peanut_frame_events.c"
+            self.frame_observation = {
+                "original_header_sha256": hashlib.sha256(header).hexdigest(),
+                "instrumented_header_sha256": hashlib.sha256(instrumented).hexdigest(),
+                "observer_sha256": hashlib.sha256(observer.read_bytes()).hexdigest(),
+                "hook_sites": 2,
+                "scope": "read-only C LCD-on VBlank and synthetic LCD-off event counters",
+            }
+            flags = ["-I", str(target)]
+            source = observer
+        else:
+            source = source / "peanut_prepare.c"
         subprocess.run(
-            ["cc", "-O2", "-shared", "-fPIC", str(source), "-o", str(library)],
+            ["cc", "-O2", "-shared", "-fPIC", *flags, str(source), "-o", str(library)],
             check=True,
             capture_output=True,
         )
@@ -46,13 +76,28 @@ class CartridgeOracle:
                 observer.restype = ctypes.c_int
             self.admission_observers[name] = observer
         self.library.cartridge_destroy.argtypes = [ctypes.c_void_p]
+        self.create = self.library.cartridge_create
+        self.destroy = self.library.cartridge_destroy
+        if observe_frames:
+            self.create = self.library.cartridge_observed_create
+            self.create.argtypes = self.library.cartridge_create.argtypes
+            self.create.restype = ctypes.c_void_p
+            self.destroy = self.library.cartridge_observed_destroy
+            self.destroy.argtypes = [ctypes.c_void_p]
+            self.library.cartridge_frame_events.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            self.library.cartridge_visible_vblank.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_uint8,
+                ctypes.c_uint,
+                ctypes.c_void_p,
+            ]
         self.data = ctypes.create_string_buffer(data)
         io = bytearray(256)
         for address, value in memory.items():
             if address >= 0xFF00:
                 io[address - 0xFF00] = value
         io[15] = 1
-        self.context = self.library.cartridge_create(self.data, len(data), bytes(io))
+        self.context = self.create(self.data, len(data), bytes(io))
         if not self.context:
             raise ValueError("independent C oracle rejected cartridge header")
         self.checked = 0
@@ -105,6 +150,37 @@ class CartridgeOracle:
         self.library.cartridge_ram(self.context, out)
         return bytes(out)
 
+    def _observed_context(self):
+        if self.frame_observation is None or not self.context:
+            raise ValueError("requires an open frame-observed reference")
+
+    def frame_events(self):
+        self._observed_context()
+        out = (ctypes.c_uint64 * 2)()
+        error = self.library.cartridge_frame_events(self.context, out)
+        if error:
+            raise RuntimeError(f"independent C frame observation error {error}")
+        return dict(zip(("on_vblanks", "off_ticks"), out))
+
+    def visible_vblank(self, buttons=0, *, raw_callback_limit=1200):
+        """Reference only; skip off ticks by event identity, never pixel matching."""
+        self._observed_context()
+        if type(buttons) is not int or not 0 <= buttons <= 255:
+            raise ValueError("button mask must be a byte")
+        if type(raw_callback_limit) is not int or not 1 <= raw_callback_limit <= 1200:
+            raise ValueError("raw callback limit must be an integer in 1..1200")
+        out = (ctypes.c_uint64 * 5)()
+        error = self.library.cartridge_visible_vblank(
+            self.context, buttons, raw_callback_limit, out
+        )
+        if error:
+            raise RuntimeError(f"independent C visible VBlank error {error}")
+        pixels = (ctypes.c_uint8 * (160 * 144))()
+        self.library.cartridge_pixels(self.context, pixels)
+        return bytes(pixels), dict(
+            zip(("instructions", "t_cycles", "raw_callbacks", "on_vblanks", "off_ticks"), out)
+        )
+
     def ei_settled(self):
         """Conservative reference-only admission check; never a CPU input."""
         return self._admission("ei_settled")
@@ -153,6 +229,6 @@ class CartridgeOracle:
 
     def close(self):
         if self.context:
-            self.library.cartridge_destroy(self.context)
+            self.destroy(self.context)
             self.context = None
         self.directory.cleanup()
