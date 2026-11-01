@@ -3500,7 +3500,7 @@ homebrew helper cases pass in 13.48 s, with two explicit-local-model skips.
 The offline exporter passes 38 cases in 3.90 s, including three actual Node
 navigation modes, source binding, reproduction flags and rejection of false
 replay/count declarations. Ruff passes. Actual pinned pretrained replay
-qualification is running separately; no completed result is claimed here yet.
+qualification subsequently passes as recorded below.
 
 The uninterrupted cartridge run reaches a natural guest LCD-disable boundary:
 3,963,466 checked records, T=18,117,440, 245 completed frames. Its new 908,958
@@ -3512,3 +3512,32 @@ The exact inactive snapshot and report are retained privately. A continuation
 selects the qualified DMG LCD timing/startup and STAT profiles while genuinely
 off, with CPU/reference/history preserved. This declared host-profile transition
 is not a firmware or boot-to-title claim. Battle and linked trade remain active.
+
+## Actual pretrained merged replay qualification
+
+Source `808e88f` completes both guided RIGHT/1 actions on the explicit closed
+homebrew guest. All 17,632 retirements and bus phases pass independent replay.
+All 23,040 pixels match pinned C and the coordinate formula; all 28 captured
+language logit vectors match official stock Qwen bit for bit. Safe disk rewind
+and a fresh combined loader preserve language logits, every CPU bit and host
+state. CPU trace SHA-256 is
+`0c5c0ac2cbd161756420204062a752705d6eb2ae80f1236473cd41fb1e7b508f`;
+frame SHA-256 remains
+`ac6074d11ff11b47f8e6692f6a4fea483dc20d099ed979e5dc65eb29567127c9`.
+
+Frame 1 / 2 retire 8,843 / 8,778 instructions, with 113,669 / 112,743 logical
+owner calls, 63,493 / 62,319 physical forwards and 50,176 / 50,424 literal write
+reuses. Frame wall / process CPU costs are 83.688118 / 78.992472 s and
+74.450189 / 71.684139 s. Setup is 13.802694 wall / 12.148833 CPU s; replay
+attachment is separately measured at 0.000023416 s wall. This functional run
+shares the Mac with the three commercial continuations and scoped helper tests.
+There is no workload-matched merged speedup, isolated latency or game-FPS claim.
+
+The exact 1,951,580,772-byte combined bundle, continuation, image and report stay
+private. Report SHA-256:
+`669105157a41c8462da5e84d7af1cfd42532e37a7e32e1898f373843c8d6643d`.
+The source-bound offline export passes an actual Node four-step navigation and
+separate-forward-count check plus a private-data allowlist scan. Its 9,673-byte
+HTML has SHA-256
+`0a997b6794290af548cb931bcd3afea7be6bdbd9aca03b999094d9203fa82934`.
+It performs no inference. Existing commercial image exports remain intact.

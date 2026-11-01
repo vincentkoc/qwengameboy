@@ -233,3 +233,11 @@ to run that same guest physically. Neither variant is workload-matched to the
 older recursive-CALL proof. The offline exporter admits the explicit guest,
 checks the separate counts and binds the additional replay sources. Its page
 discloses the idle loop and includes the correct reproduction flags.
+
+The actual pinned pretrained run at `808e88f` passes this gate: two guided
+RIGHT/1 frames, 17,632 independently checked retirements/phases, all 23,040
+pixels equal to pinned C/formula and 28 stock-logit vectors bit-identical.
+Safe rewind and a fresh replay-equipped combined loader preserve both banks.
+The frame intervals reuse 50,176 and 50,424 forwards as literal writes, while
+all 226,412 logical CPU calls still enter their owner. This contended functional
+run is not a matched speed comparison. See [MERGED_MODEL.md](MERGED_MODEL.md).

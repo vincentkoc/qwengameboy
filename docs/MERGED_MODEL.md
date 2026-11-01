@@ -485,3 +485,62 @@ New cartridge execution reports include `continuation_snapshot_sha256` directly.
 For those reports the PPU checker omits `--original-report`; historical corrected
 reports still require the original file and its unchanged hash chain. This is
 a provenance-format extension, with no new model execution or timing result.
+
+## Pretrained merged execution with literal vector replay
+
+The explicit closed-loop homebrew proof at source `808e88f` passes with the same
+pinned official bf16 Qwen3.5-0.8B source. Only the guest's final recursive CALL
+changes to NOP/JR; the default proof retains its original guest. The loaded
+combined model consumes two learned RIGHT/1 actions, completes both frames and
+returns the first observation to its preserved language context. Replay occurs
+inside the owned CPU port. Every logical forward still enters the combined
+model; no atomic record skipping is admitted by this adapter.
+
+All 17,632 CPU retirements and access phases pass independent replay after
+timing. The final 23,040 pixels match pinned C and the original coordinate
+formula. All 28 captured language logit vectors are bit-identical to unchanged
+stock pretrained Qwen. Safe disk rewind and a fresh replay-equipped combined
+loader continue language logits, all numeric CPU bits and host state exactly.
+CPU trace SHA-256 is
+`0c5c0ac2cbd161756420204062a752705d6eb2ae80f1236473cd41fb1e7b508f`;
+raw pixel SHA-256 remains
+`ac6074d11ff11b47f8e6692f6a4fea483dc20d099ed979e5dc65eb29567127c9`.
+
+| Measurement | First decision/frame | Following decision/frame |
+| --- | ---: | ---: |
+| Decision wall / process CPU (s) | 82.313957 / 84.405404 | 69.355658 / 80.110363 |
+| Prefill wall / process CPU (s) | 12.848019 / 31.929451 | 13.979328 / 34.099335 |
+| First token wall (s) | 12.848310 | 13.979586 |
+| Decode wall / process CPU (s) | 69.431786 / 52.444255 | 55.375031 / 46.009731 |
+| Bridge wall (s) | 0.006423583 | 0.000070084 |
+| Completed frame wall / process CPU (s) | 83.688118 / 78.992472 | 74.450189 / 71.684139 |
+| CPU instructions | 8,843 | 8,778 |
+| Logical owner CPU calls | 113,669 | 112,743 |
+| Physical forwards / replayed writes | 63,493 / 50,176 | 62,319 / 50,424 |
+
+Setup through the prepared boundary is 13.802694 s wall / 12.148833 s process
+CPU, excluding Python imports. This includes source verification, cached circuit
+loading, native compilation/loading, combined assembly/save/load, tokenizer and
+machine setup. Replay attachment is separately measured at 0.000023416 s wall.
+The checkpoint's CPU compilation is outside this workload. Parent process CPU
+does not include the native compiler child. Independent CPU replay costs
+0.158524 s wall after timing. High-water RSS after timed frames is 5,871,566,848
+bytes; the final 10,184,261,632-byte value includes fresh-loader/stock checks.
+
+The Mac has 18 observed logical CPUs and four Torch threads, Torch 2.15.0 and
+Transformers 5.22.1, with CPU bf16 language and exact CPU coefficients/state.
+Three commercial jobs and scoped helper tests share the host; initial load
+averages are 9.973 / 13.963 / 16.100. These are functional qualification costs,
+without an isolated or workload-matched merged speedup claim. The old proof's
+different recursive guest cannot serve as its baseline. Host peripheral and
+custom runtime boundaries remain unchanged.
+
+The retained report SHA-256 is
+`669105157a41c8462da5e84d7af1cfd42532e37a7e32e1898f373843c8d6643d`.
+The 1,951,580,772-byte combined bundle has SHA-256
+`db66a6ea7683ecd6670508d4b49a4d2b2304aee853a913ef3244fbe54155d252`.
+The private offline export binds these sources and pixels, discloses literal
+replay, and includes `--closed-loop --numeric-replay` in its reproduction
+command. Its actual four-step Node navigation, final physical/replayed count
+and allowlist checks pass. GUI visual QA remains unqualified. The page performs
+no inference and makes no new cartridge, autonomous strategy or trade claim.
