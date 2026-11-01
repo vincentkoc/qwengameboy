@@ -672,3 +672,30 @@ cartridge FPS. The custom scheduler, text shade-grid observations, original
 guided homebrew task and disclosed host PPU remain the same boundaries. Bf16
 and four-tap production defaults remain unchanged; active commercial jobs have
 not migrated their coefficients or state attribution.
+
+## Cartridge MLP-int8 admission and coefficient lineage
+
+The cartridge proof retains bf16 as its default. Explicit `--language-int8`
+admits only the complete learned MLP projection manifest; partial, attention
+and CPU manifests reject. Generated CPU coefficients and recurrent state keep
+their exact validated representation. The proof compares every quantized
+greedy choice against unchanged pinned stock Qwen on the same token prefixes,
+reports maximum logit error and counts byte-identical vectors. Lossy logits
+never inherit the bf16 bit-exact claim. Optional `--sameboy-sources` uses cached
+pinned sources to compare every final pixel against CPU-disabled PPU replay
+after timing; exports use the compiled machine's pixels. Full startup/ordinal
+or hardware timing equivalence is outside this final-pixel check.
+
+Merged snapshots now retain an existing checked coefficient-lineage ledger.
+Safe disk rewind and fresh combined restoration validate its retained prefix
+trace/model/count/clock before destination mutation. This carries an already
+qualified projection forward; it creates no new protocol/controller conversion
+and does not relabel the older compiled prefix. Ten token/packet lineage cases
+pass in 39.62 s, including fresh combined CPU/language continuation and tamper
+rejection. Twelve existing merged cases pass in 34.33 s. Cartridge/retained-PPU
+contracts pass 28 cases in 11.05 s; the prepared merged-PPU consumer passes
+25 cases in 2.34 s, admitting both report versions while retaining lineage
+binding. Two additional pending-action/lineage cases pass in 23.71 s; button
+edges, deadlines, CPU state and language cache survive fresh safe-disk
+continuation. Three additional v2 lineage-disagreement cases pass in 1.98 s.
+Actual quantized cartridge qualification is still running.

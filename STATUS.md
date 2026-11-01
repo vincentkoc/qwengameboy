@@ -4141,3 +4141,23 @@ with no provisioning resource remaining. Its 2,383-s usage delta estimates
 USD1.985833 at the configured broker USD3/hour; this is not an invoice. No
 commercial assets enter the lease or Git.
 [Reproduction, samples and hashes](docs/PERFORMANCE.md#isolated-paired-full-memory-dispatch-comparison).
+
+## Merged cartridge int8 and lineage preparation
+
+The cartridge runner now has explicit complete-MLP-int8 admission, strict
+unquantized stock greedy comparisons, separate lossy-logit metrics and an
+optional pinned independent final-pixel check outside execution timing. Bf16
+remains the default; exact CPU blocks are unchanged. Merged safe snapshots
+retain and validate existing checked coefficient lineage before restoration.
+Twelve new token/packet lineage cases (including pending actions), twelve
+existing merged regressions,
+28 cartridge/retained-PPU contracts and 28 merged-PPU consumer cases pass
+across scoped runs.
+
+A local 1,670,820,292-byte token/one-tap combined bundle reloads with unchanged
+qualified MLP-int8 learned tensors and exact CPU model identity. The separate
+guided two-frame cartridge proof is running from the immutable, already
+CPU/pixel-checked opening frame776, with coefficient lineage retained. No new
+quantized cartridge frame or title is claimed before this gate completes.
+Commercial data and proof outputs remain private; continuous boot/battle/cable
+jobs retain their existing processes and outputs.

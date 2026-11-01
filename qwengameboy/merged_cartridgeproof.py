@@ -88,7 +88,52 @@ def frame_clocks(machine, records, cycle):
     return elapsed
 
 
-def run(bundle, language, manifest, name, source, work, source_preparation, *, turns=2, threads=4):
+def check_language_bank(model, provenance, language_int8):
+    manifest = model.language_quantization
+    if (
+        model.provenance != provenance
+        or model.language.device.type != "cpu"
+        or model.language.dtype != torch.bfloat16
+        or bool(manifest) != language_int8
+    ):
+        raise ValueError("cartridge proof requires the declared pinned CPU language bank")
+    if language_int8:
+        expected = {
+            f"model.layers.{i}.mlp.{projection}"
+            for i in range(model.language.config.num_hidden_layers)
+            for projection in ("gate_proj", "up_proj", "down_proj")
+        }
+        if len(manifest) != len(expected) or set(manifest) != expected:
+            raise ValueError("cartridge int8 proof admits only the complete learned MLP scope")
+
+
+def compare_language_logits(actual, expected, *, lossy):
+    if not torch.isfinite(actual).all() or not torch.isfinite(expected).all():
+        raise AssertionError("nonfinite pretrained logit vector")
+    identical = torch.equal(
+        actual.contiguous().view(torch.uint8), expected.contiguous().view(torch.uint8)
+    )
+    if not lossy and not identical:
+        raise AssertionError("stock pretrained logit bytes differ")
+    if actual.argmax() != expected.argmax():
+        raise AssertionError("quantized pretrained greedy choice differs from stock")
+    return identical, (actual.float() - expected.float()).abs().max().item()
+
+
+def run(
+    bundle,
+    language,
+    manifest,
+    name,
+    source,
+    work,
+    source_preparation,
+    *,
+    turns=2,
+    threads=4,
+    language_int8=False,
+    sameboy_sources=None,
+):
     if (
         type(turns) is not int
         or not 1 <= turns <= 2
@@ -96,8 +141,14 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         or not 1 <= threads <= 8
     ):
         raise ValueError("bounded proof requires 1..2 turns and 1..8 threads")
+    if type(language_int8) is not bool:
+        raise ValueError("language int8 selection must be an explicit boolean")
     if not isinstance(source_preparation, str) or not source_preparation.strip():
         raise ValueError("declare the inherited source preparation explicitly")
+    if sameboy_sources is not None:
+        from .sameboy_reference import verify_sources
+
+        sameboy_sources = verify_sources(sameboy_sources)
     source, work = private_path(source), private_path(work)
     if source.is_relative_to(work) or work.exists() and any(work.iterdir()):
         raise ValueError("use an empty private work directory separate from the source checkpoint")
@@ -117,15 +168,10 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         "language_sha256": WEIGHTS_SHA256,
         "language_license": "Apache-2.0",
     }
-    if (
-        model.provenance != provenance
-        or model.language_quantization
-        or model.language.device.type != "cpu"
-        or model.language.dtype != torch.bfloat16
-    ):
-        raise ValueError("the cartridge proof requires the qualified pinned bf16 language bank")
+    check_language_bank(model, provenance, language_int8)
     machine, attach = measured(lambda: model.attach(data, timing="reads"))
     reference, restore = measured(lambda: restore_validated(machine, data, source))
+    coefficient_lineage = getattr(machine, "coefficient_lineage", None)
     if file_hash(source) != source_sha:
         raise ValueError("source checkpoint changed while restoring")
     prefix = len(machine.commits)
@@ -221,6 +267,7 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
     snapshot_path = work / "continuation.safetensors"
     _, save_time = measured(lambda: checkpoint.save_snapshot(model.snapshot(), snapshot_path))
     saved = checkpoint.load_snapshot(snapshot_path)
+    saved_frame_hash = hashlib.sha256(saved["machine"]["host"]["state"]["last_frame"]).hexdigest()
     logits = model([tokenizer.eos_token_id]).clone()
     for _ in range(8):
         offset, cycle = len(machine.input_trace), machine.host.cycle
@@ -235,6 +282,7 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         assert list(m.commits[prefix:]) == list(expected["commits"][prefix:])
         assert list(m.phase_tokens[phase_prefix:]) == list(expected["phase_tokens"][phase_prefix:])
         assert list(m.input_trace[input_prefix:]) == list(expected["inputs"][input_prefix:])
+        assert getattr(m, "coefficient_lineage", None) == coefficient_lineage
 
     model.restore(saved)
     assert torch.equal(model([tokenizer.eos_token_id]).view(torch.uint8), logits.view(torch.uint8))
@@ -255,24 +303,50 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         language, local_files_only=True, trust_remote_code=False, dtype=torch.bfloat16
     ).eval()
     stock_cache = None
+    byte_exact, maximum_error = 0, 0.0
     with torch.inference_mode():
         for ids, actual in audit:
             output = stock(ids, past_key_values=stock_cache, use_cache=True, logits_to_keep=1)
             stock_cache = output.past_key_values
             expected = output.logits[0, -1]
-            assert torch.equal(
-                actual.contiguous().view(torch.uint8), expected.contiguous().view(torch.uint8)
-            ), "stock pretrained logit bytes differ"
+            identical, error = compare_language_logits(actual, expected, lossy=language_int8)
+            byte_exact += int(identical)
+            maximum_error = max(maximum_error, error)
+    ppu = None
+    if sameboy_sources is not None:
+        from .retained_ppu_check import compare_final_frame
+        from .sameboy_ppu import SameBoyPPUTrace
+        from .sameboy_reference import REVISION as PPU_REVISION
+
+        host = machine.host.snapshot()["state"]
+        checker = SameBoyPPUTrace(
+            data,
+            sameboy_sources,
+            capacity=host["cycle"] // 70224 + 8,
+            stat_writes="dmg" if host.get("stat_timing") == "dmg" else "raw",
+        )
+        try:
+            trace = checker.replay(machine.phase_tokens, host["cycle"])
+            ppu = {
+                "revision": PPU_REVISION,
+                "replay": trace,
+                **compare_final_frame(host, checker.frames()),
+            }
+        finally:
+            checker.close()
+    if saved_frame_hash != hashlib.sha256(machine.host.last_frame).hexdigest():
+        raise AssertionError("continuation checkpoint and exported final frame differ")
     image = png(machine.host.last_frame)
     (work / "compiled-cartridge.png").write_bytes(image)
     report = {
-        "format": "qwengameboy.merged-cartridge-proof.v1",
+        "format": "qwengameboy.merged-cartridge-proof.v2",
         "succeeded": True,
         "source_checkpoint_sha256": source_sha,
         "continuation_snapshot_sha256": file_hash(snapshot_path),
         "source_checkpoint": str(source),
         "source_preparation": source_preparation,
         "initial_condition_lineage": "inherited validated compiled source; no new uninterrupted boot claim",
+        "coefficient_lineage": coefficient_lineage,
         "execution_commit": execution_commit,
         "source_hashes": {
             name: file_hash(Path(__file__).with_name(name))
@@ -293,6 +367,9 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
                 "core_validate.py",
                 "checkpoint.py",
                 "safe_file.py",
+                "retained_ppu_check.py",
+                "sameboy_ppu.py",
+                "sameboy_reference.py",
             )
         },
         "rom_sha256": hashlib.sha256(data).hexdigest(),
@@ -304,7 +381,17 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         "executions": executions,
         "checked_new_retirements_and_accesses": checked,
         "independent_cpu_replay": replay_time,
-        "stock_logit_vectors_byte_exact": len(audit),
+        "stock_logit_vectors_byte_exact": byte_exact,
+        "stock_language_comparison": {
+            "calls": len(audit),
+            "greedy_matches": len(audit),
+            "byte_exact_vectors": byte_exact,
+            "max_absolute_logit_error": maximum_error,
+            "comparison": "lossy learned MLP-int8 against pinned unquantized stock on the same prefix"
+            if language_int8
+            else "all pretrained logit bytes equal unchanged pinned stock",
+        },
+        "language_int8_modules": model.language_quantization,
         "language_cache_bytes_preserved_during_cpu": True,
         "continuation": "safe disk rewind and fresh combined loader: CPU bits/position, host and language logits exact",
         "continuation_save": save_time,
@@ -312,8 +399,12 @@ def run(bundle, language, manifest, name, source, work, source_preparation, *, t
         "new_cpu_trace_sha256": cpu_trace(machine.commits[prefix:])[0],
         "final_frame_sha256": hashlib.sha256(machine.host.last_frame).hexdigest(),
         "image_sha256": hashlib.sha256(image).hexdigest(),
+        "saved_checkpoint_frame_sha256": saved_frame_hash,
         "observations": observations,
-        "ppu_check": "disclosed host PPU; no new independent commercial pixel/fidelity acceptance in this integration proof",
+        "independent_ppu": ppu,
+        "ppu_check": "all final compiled pixel bytes equal pinned CPU-disabled PPU replay; no full timing equivalence"
+        if ppu
+        else "disclosed host PPU; no new independent commercial pixel/fidelity acceptance in this integration proof",
         "runtime_boundary": "one custom stream-gated combined model; actual emitted CPU forwards; no host opcode execution or numeric/token reuse; inherited HALT IO delivery preserved",
         "halt_io_delivery": None if machine.halt_io is None else machine.halt_io.snapshot(),
         "cpu_feedback": model.cpu_feedback,
@@ -355,6 +446,16 @@ def main():
     parser.add_argument("--source-preparation", required=True)
     parser.add_argument("--turns", type=int, default=2)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument(
+        "--sameboy-sources",
+        type=Path,
+        help="cached pinned sources for independent final-pixel checking outside timing",
+    )
+    parser.add_argument(
+        "--language-int8",
+        action="store_true",
+        help="admit only the qualified learned MLP-int8 scope; CPU stays exact",
+    )
     args = parser.parse_args()
     report = run(**vars(args))
     print(

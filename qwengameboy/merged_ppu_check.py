@@ -25,7 +25,8 @@ def validate_documents(source, prefix, saved, report):
         or source.get("reference_only") is not True
         or prefix.get("format") != BOOT_FORMAT
         or saved.get("format") != "qwengameboy.merged-routed.v1"
-        or report.get("format") != "qwengameboy.merged-cartridge-proof.v1"
+        or report.get("format")
+        not in ("qwengameboy.merged-cartridge-proof.v1", "qwengameboy.merged-cartridge-proof.v2")
         or report.get("succeeded") is not True
         or source["recipe"]["rom_sha256"] != report["rom_sha256"]
         or hashlib.sha256(machine["program"]).hexdigest() != report["rom_sha256"]
@@ -39,6 +40,13 @@ def validate_documents(source, prefix, saved, report):
         or host.get("lcd_startup") != "dmg"
     ):
         raise ValueError("merged PPU prepared source/prefix/proof binding differs")
+    if report["format"] == "qwengameboy.merged-cartridge-proof.v2":
+        from .current_sample_boot import checked_lineage
+
+        if not (
+            checked_lineage(prefix) == checked_lineage(saved) == report.get("coefficient_lineage")
+        ):
+            raise ValueError("merged PPU coefficient lineage differs")
     for key in ("commits", "phase_tokens", "inputs"):
         before, after = original[key], machine[key]
         if len(after) < len(before) or any(

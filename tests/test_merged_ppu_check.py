@@ -70,13 +70,24 @@ def fixture():
     return source, prefix, saved, report, {"power_epoch": {"enable_cycle": 0}}, frames
 
 
-def test_exact_raw_vblank_and_pixel_bytes_with_packed_checked_prefix():
+@pytest.mark.parametrize("version", [1, 2])
+def test_exact_raw_vblank_and_pixel_bytes_with_packed_checked_prefix(version):
     source, prefix, saved, report, trace, frames = fixture()
+    report["format"] = f"qwengameboy.merged-cartridge-proof.v{version}"
     machine = validate_documents(source, prefix, saved, report)
     result = compare_frames(machine, report, trace, frames)
     assert len(result["post_reset_frames"]) == 3
     assert [f["host_capture_index"] for f in result["new_guided_frames"]] == [1, 2]
     assert result["final_pixel_bytes_equal"]
+
+
+@pytest.mark.parametrize("changed", ["prefix", "snapshot", "report"])
+def test_v2_coefficient_lineage_disagreement_rejects(changed):
+    source, prefix, saved, report, _, _ = fixture()
+    report["format"] = "qwengameboy.merged-cartridge-proof.v2"
+    {"prefix": prefix, "snapshot": saved, "report": report}[changed]["coefficient_lineage"] = {}
+    with pytest.raises(ValueError, match="lineage"):
+        validate_documents(source, prefix, saved, report)
 
 
 @pytest.mark.parametrize("change", [None, "prefix", "snapshot", "raw", "execution"])

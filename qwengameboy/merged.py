@@ -375,7 +375,7 @@ class MergedQwenSM83(nn.Module):
                 for layer in self.language_cache.layers
             ]
         )
-        return {
+        result = {
             "format": FORMAT,
             "cache_api": transformers.__version__,
             "bundle_hash": self.bundle_hash,
@@ -387,6 +387,12 @@ class MergedQwenSM83(nn.Module):
             "chat_token_count": self.chat_token_count,
             "pending": None if self.pending is None else self.pending.snapshot(),
         }
+        if getattr(self.machine, "coefficient_lineage", None) is not None:
+            from .current_sample_boot import checked_lineage
+
+            result["coefficient_lineage"] = copy.deepcopy(self.machine.coefficient_lineage)
+            checked_lineage(result)
+        return result
 
     def restore(self, snapshot):
         if (
@@ -397,6 +403,9 @@ class MergedQwenSM83(nn.Module):
             raise ValueError("combined model checkpoint identity mismatch")
         if self.machine is None:
             raise ValueError("attach the same original program before restore")
+        from .current_sample_boot import checked_lineage
+
+        lineage = checked_lineage(snapshot)
         cache = None
         if snapshot["language_cache"] is not None:
             cache = DynamicCache(config=self.language.config)
@@ -407,6 +416,7 @@ class MergedQwenSM83(nn.Module):
                     raise ValueError("language cache layer type mismatch")
                 layer.__dict__.update(_unpack(saved["fields"], self.language.device))
         self.machine.restore(snapshot["machine"])
+        self.machine.coefficient_lineage = lineage
         self.language_cache = cache
         self.language_ids = snapshot["language_ids"].copy()
         self.last_response = snapshot["last_response"]
