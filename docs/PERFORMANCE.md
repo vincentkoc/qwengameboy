@@ -2502,7 +2502,9 @@ Both one-tap combined bundles are reconstructed locally byte-identical to the
 actual measured files. Reports, actual PNGs and source-bound offline demos
 are retained privately; remote continuation snapshots are not retained. Node
 navigation verifies all four stages, explicit replay/precision disclosures and
-a private-data allowlist in both exports. GUI visual QA remains unqualified.
+a private-data allowlist in both exports. Subsequent isolated headless Chrome
+review checks desktop/mobile rendering and forward navigation of both unchanged
+exports; see [browser qualification](MERGED_MODEL.md#retained-homebrew-demo-browser-qualification).
 The task-owned lease is released and its exact status verifies `released`;
 no commercial assets were transferred.
 
@@ -2671,3 +2673,60 @@ Physical/replayed/logical counts are steady deltas after constructor seeding.
 Source and coefficient hashes are checked before/after; process peak RSS is
 cumulative, without a variant residency comparison. No learned layers or
 commercial program run in this benchmark, so its results imply no game FPS.
+
+### Isolated full-memory TIMA measurements
+
+One bounded task-owned AWS m7a.large lease supplies two observed vCPUs, 8 GiB
+nominal RAM, AVX512 and zero GPUs. Linux x86_64, Python 3.13.15, Torch
+2.15.0+cpu and NumPy 2.5.4 run one benchmark process with Torch/OMP/OpenBLAS
+threads set to one; OS/SSH services remain active. No other task/inference
+workload runs on that lease. Commercial data and learned weights are absent.
+
+Both original 1 MiB MBC3 programs run twice per delivery variant in ABBA order.
+All eight runs pass: 74,540 CPU/access checks, exact canonical CPU/phase traces,
+host state and newest-history/all recurrent bits, and four full C/formula pixel
+checks. The timer-wake guest reads TIMA after overflow/wake and stores 65;
+the timer-frame guest masks timer IRQ, waits through a frame and receives an
+ordinary button edge. These deliberately timer-heavy HALT workloads establish
+the effect of avoiding unread TIMA inputs invalidating literal replay. Every
+CPU record and peripheral T-cycle remains present.
+
+| Workload / delivery | Steady wall, two trials s | Mean wall s | Mean process CPU s | Steady physical forwards |
+| --- | --- | ---: | ---: | ---: |
+| Timer wake / ordinary HALT IO | 20.190759 / 21.032966 | 20.611863 | 20.608935 | 20,351 |
+| Timer wake / plus TIMA deferral | 0.498389 / 0.498399 | 0.498394 | 0.498315 | 679 |
+| Timer frame / ordinary HALT IO | 341.497853 / 346.046683 | 343.772268 | 343.703351 | 341,408 |
+| Timer frame / plus TIMA deferral | 2.708420 / 2.720107 | 2.714263 | 2.713907 | 3,562 |
+
+Mean steady wall falls 97.582004% / 99.210447% for these two programs;
+process CPU falls 97.582044% / 99.210393%. Results are specific to this input
+delivery contract/workload, without a commercial FPS, learned-model latency or
+compounded speedup claim. Each timer-wake variant checks 1,038 records through
+T=4,228; each timer-frame checks 17,597 through T=70,736. Constructor seeding
+is separate: 93 / 10 forwards respectively in both variants. Declared input
+delivery and logical positions differ; CPU/access/phase results and final
+shared numeric bits agree after pending IO synchronizes.
+
+Compilation/emission/compaction/save/hash takes 43.253647 s outside the matched
+run. Cached weight loading takes 1.535686 s; native compile/load 0.894728 s;
+independent pixel preparation 0.783484 s. Per-run construction/seeding takes
+2.087750–2.574268 s wall. Independent CPU/access replay takes
+0.008729–0.145920 s per run; numeric hashes/equality, pixel equality and GC also
+remain outside steady timing. Peak RSS is 2,911,703,040 bytes for the entire
+process, including coefficients and retained histories, without a per-variant
+residency comparison.
+
+The 429,461,812-byte CPU file SHA-256 is
+`c23eee2b8bc638c8de33abedb55e18355687385c3ba5b02dd8dba1882c483c00`.
+All 24 recorded source-file hashes match published implementation `9be037b`;
+the remote checkout HEAD remains `66e0c2d` with the explicit source overlay.
+Private preparation report SHA-256:
+`376afec71e0fb354aa96806b7c7a88997028ba07ab16d2f29d061b00980ad567`;
+comparison report:
+`e1b4ec215df509dca18cc35600decd6e001c6cee172278ed62816435d77e88df`.
+Only those small reports are collected; the CPU file can be re-emitted from
+source. Existing commercial continuations retain their independent evidence.
+The exact task-owned lease is released; cleanup completes without a remaining
+resource. Broker class-usage delta is 1,182 seconds, estimated US$0.985 at the
+configured US$3/hour. This is a broker estimate, not a provider invoice; only
+the task-owned capacity is changed.

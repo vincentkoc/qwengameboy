@@ -4257,3 +4257,24 @@ delivery coalescing; every new CPU result/access remains independently checked.
 The single/paired and merged-cartridge source manifests now include the TIMA
 implementation, including when its version2 contract arrives through restore.
 The menu-choice-to-complete-turn gate remains pending.
+
+Both retained one-tap homebrew demo exports now pass isolated headless Chrome
+desktop/mobile layout review and four-stage navigation, with their original
+HTML hashes unchanged. This is offline evidence replay, not new inference.
+[Browser qualification](docs/MERGED_MODEL.md#retained-homebrew-demo-browser-qualification).
+
+The isolated full-memory TIMA comparison now passes all eight ABBA runs:
+74,540 CPU/access checks and four complete 23,040-pixel C/formula frame checks.
+Mean steady timer-wake wall falls 20.611863→0.498394 s; timer-frame falls
+343.772268→2.714263 s. Mean process CPU is 20.608935→0.498315 s and
+343.703351→2.713907 s respectively. These are timer-heavy original homebrew
+results with declared input deferral, not commercial FPS or learned-model
+latency. Setup/initial seeding and independent checking remain separate. All
+canonical CPU/phase traces, host state and shared numeric bits agree; source
+and coefficients remain immutable. The two-vCPU CPU-only lease runs one
+benchmark process; all 24 source hashes match `9be037b`. Peak cumulative RSS is
+2,911,703,040 bytes. Both small proof reports are collected and verified.
+The task-owned lease is released with cleanup complete and no remaining
+resource. Broker usage attributes 1,182 seconds, estimated US$0.985 at its
+configured rate; this is an estimate rather than a provider invoice.
+[Measurements and exact evidence](docs/PERFORMANCE.md#isolated-full-memory-tima-measurements).

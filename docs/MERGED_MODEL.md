@@ -754,3 +754,22 @@ its separately retained execution HEAD is
 `2c6192eb510c820849dc3ed745a0d6429f657463`. Reports, model artifacts and
 commercial images stay outside Git. The original continuous boot, battle and
 cable jobs preserve their separate outputs and attribution.
+## Retained homebrew demo browser qualification
+
+Both unchanged private one-tap demo exports now navigate all four stages in
+isolated headless Chrome 156.0.8078.48. Desktop 1440×1150 and mobile 390×844
+layouts have no horizontal overflow; original 160×144 images load, controls
+retain their endpoint states, and text/metrics remain readable. Rendered review
+covers every int8 desktop stage plus its final mobile layout, and bf16 initial,
+final and mobile layouts. Both exports use identical CSS.
+
+The bf16 HTML SHA-256 remains
+`f1ea9e0e25225b4292808ad51a31066c29e82f42363b2206d7cd7e2f24586c9d`;
+the MLP-int8 HTML remains
+`77fddc6afa63945e5631ecdf3012b211f336d50b052c26cf5fc25811c99bb270`.
+The exports replay retained evidence and perform no inference. Their explicit
+precision, host-renderer, guided-input and recorded-timing disclosures remain
+visible. Native interactive browser access was unavailable; this qualifies the
+headless layout/navigation rather than that unavailable surface. Only the two
+task-created temporary profiles/render sets were removed after review; original
+HTML/proof images and source receipts remain private.
