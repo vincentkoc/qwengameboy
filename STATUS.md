@@ -4372,3 +4372,28 @@ one peer inside an instruction retains the pending controller deadline and
 button application clocks. This is manual test qualification, without a
 production paired protocol ledger or commercial adoption. Existing cable jobs
 retain their loaded banks and unchanged action plans.
+
+## Checked paired protocol migration
+
+The production paired adapter now retains both checked CPU/phase prefixes and
+the original controller while changing only its two declared model identities.
+Both peers must be quiescent at the shared checked clock. Canonical coefficient
+admission and exact recurrent copying execute neither CPU; host, cable,
+scheduler, references and inputs stay unchanged. Earlier paired four-to-one-tap
+lineage remains nested and is checked against its original identities. Both
+ledgers and destination bank identities reject before either peer restore.
+The private CLI verifies an existing packet bank and immutable input files.
+`linked_proof --stop-at-quiescent` seeks a boundary through ordinary checked
+execution within a bounded record budget; it cannot force one.
+
+All18 new cases pass across scoped runs, including eight actual active-cable
+continuations across both bus profiles, serial/parallel dispatch and genuine
+four-tap ancestry. Eight cable bits, every future CPU/access/input/phase/host/
+cable/scheduler result and completed-peer recurrent bits agree. Fresh partial
+snapshots, no-forward conversion, private CLI custody, deadline completion
+and17 damage variants per profile pass. Thirty-three existing linked
+coefficient/controller/restore cases pass in183.15 s. Ruff and both CLI help
+surfaces pass. This prepares a separately checked future commercial adoption;
+existing boot, battle and cable processes keep running unchanged. No new title,
+full battle, trade, commercial pixel or isolated speedup claim is added.
+[Paired contract and reproduction](docs/PACKET_STATE.md#checked-paired-protocol-admission).

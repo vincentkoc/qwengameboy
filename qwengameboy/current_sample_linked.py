@@ -126,6 +126,12 @@ def checked_lineage(document):
             or not 0 <= boundary["buttons"] <= 255
         ):
             raise ValueError("paired coefficient lineage differs from retained phase/prefix")
+    check_controller_history(document, value)
+    return copy.deepcopy(value)
+
+
+def check_controller_history(document, value):
+    """Validate an explicitly rebound controller against its retained boundary."""
     source = value.get("source_controller")
     if source is not None:
         current = document.get("controller")
@@ -168,7 +174,6 @@ def checked_lineage(document):
                 raise ValueError("paired coefficient lineage completed deadline differs")
     elif value.get("controller_model_rebinding") is not False:
         raise ValueError("paired coefficient lineage has no controller to rebind")
-    return copy.deepcopy(value)
 
 
 def project_document(weights, document):

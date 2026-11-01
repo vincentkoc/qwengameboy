@@ -82,6 +82,7 @@ def summary(driver):
         else "serial",
         "session_parallel_commit_batches": getattr(driver.scheduler, "parallel_commits", 0),
         "coefficient_lineage": driver.coefficient_lineage,
+        "protocol_lineage": driver.protocol_lineage,
         "commercial_frame_or_trade_gate": "not established by a bounded prefix",
     }
 
@@ -127,6 +128,11 @@ def main():
     p.add_argument("--save-state", type=Path, required=True)
     p.add_argument("--records", type=int, default=512)
     p.add_argument("--save-every", type=int, default=0)
+    p.add_argument(
+        "--stop-at-quiescent",
+        action="store_true",
+        help="stop at the first actual shared checked instruction boundary within the record budget",
+    )
     args = p.parse_args()
     if bool(args.resume) == bool(args.left_start or args.right_start):
         p.error("choose a checked resume or two private prepared starts")
@@ -170,6 +176,9 @@ def main():
                 "linked_validation.py",
                 "linked_actions.py",
                 "current_sample_linked.py",
+                "packet_state_linked.py",
+                "packet_state_boot.py",
+                "packet_state.py",
                 "current_sample_boot.py",
                 "current_sample_state.py",
                 "current_sample_weights.py",
@@ -247,6 +256,12 @@ def main():
     stop_reason = "record_budget"
     try:
         while sum(driver.checked) - sum(prefix) < args.records:
+            if args.stop_at_quiescent:
+                from .packet_state_linked import is_quiescent
+
+                if is_quiescent(driver):
+                    stop_reason = "quiescent_checked_boundary"
+                    break
             if controller is not None and not controller.before_step():
                 stop_reason = "action_script_complete"
                 break

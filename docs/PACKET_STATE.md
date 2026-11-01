@@ -181,3 +181,55 @@ conversion; future CPU positions differ with the number of protocol calls.
 The source controller remains unmodified. Existing commercial cable runs,
 their plans and their coefficient banks are untouched. A production paired
 admission ledger and commercial future checks remain necessary before adoption.
+
+## Checked paired protocol admission
+
+The production `packet_state_linked.project_document` now requires two actual
+quiescent checked instruction boundaries at the same host clock. It checks
+canonical source coefficients, derives the packet bank and copies every
+recurrent bit without executing either CPU. Host/cable/scheduler snapshots,
+independent references, inputs and completed CPU/phase histories remain intact.
+An earlier paired four-to-one-tap coefficient ledger stays nested verbatim.
+The new paired protocol ledger binds both source/target identities and each
+checked CPU/phase prefix, position, clock, input count, cursor and button mask.
+
+An existing paired controller explicitly changes only its two current model
+identities. Its complete original controller remains in the ledger. Action
+history, actual application clocks, pending deadlines and later completion
+are validated against that retained source binding. The legacy coefficient
+parent is admitted through a read-only metadata view; no CPU array is changed
+or used for execution by this view. Both ledgers and both destination bank
+identities are checked before either peer is restored. Ordinary cross-model
+restoration is still forbidden. This paired contract does not relax the
+single-machine adapter's refusal to migrate an existing controller.
+
+Eighteen new cases pass across scoped runs. Eight active-cable continuations
+cover both bus profiles, serial/parallel arithmetic dispatch and direct
+one-tap versus genuine four-tap ancestry. Every future CPU/access/input/phase,
+host/cable/scheduler and completed-peer recurrent bit agrees; eight serial
+edges exchange A5/3C. Fresh safe snapshots retain a partial peer instruction
+and pending controller. Other cases check no CPU execution during conversion,
+immutable CLI inputs, private output permissions, completion of a retained
+deadline and 17 damage variants per bus profile rejecting before either peer
+restore. Thirty-three existing coefficient/controller/checked-linked cases
+also pass in 183.15 s. These are functional checks, not timing benchmarks.
+
+The private CLI verifies a separately saved existing packet bank before
+publishing a fresh numeric snapshot and report outside Git:
+
+```sh
+python -m qwengameboy.packet_state_linked \
+  --source-weights checkpoints/dmg-1m-one-tap.safetensors \
+  --source-state "$PRIVATE/paired-quiescent.safetensors" \
+  --packet-weights checkpoints/dmg-1m-phase-packet-one-tap.safetensors \
+  --output-state "$PRIVATE/paired-packet.safetensors" \
+  --private-report "$PRIVATE/paired-packet.json"
+```
+
+`linked_proof --stop-at-quiescent` can seek the first eligible boundary within
+its explicit record budget using the unchanged actual CPU/reference/controller
+route. It neither forces alignment nor supplies reference CPU state to the
+compiled runtime. Budget exhaustion or a completed script may leave an
+ineligible source; conversion then rejects. Existing commercial jobs are
+unchanged. A commercial future differential qualification remains necessary
+before adopting this protocol for their continuation.

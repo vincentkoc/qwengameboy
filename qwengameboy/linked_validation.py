@@ -30,6 +30,7 @@ class LinkedValidation:
         self.checked = [len(m.commits) for m in scheduler.machines]
         self.failed = False
         self.coefficient_lineage = None
+        self.protocol_lineage = None
         if len(self.cursors) != 2:
             raise ValueError("two input cursors required")
         for m, ref, cursor in zip(scheduler.machines, self.references, self.cursors):
@@ -92,12 +93,16 @@ class LinkedValidation:
         }
         if self.coefficient_lineage is not None:
             document["coefficient_lineage"] = copy.deepcopy(self.coefficient_lineage)
+        if self.protocol_lineage is not None:
+            document["protocol_lineage"] = copy.deepcopy(self.protocol_lineage)
         return document
 
     def restore(self, saved):
         from .current_sample_linked import checked_lineage
+        from .packet_state_linked import checked_protocol_lineage
 
         lineage = checked_lineage(saved)
+        protocol = checked_protocol_lineage(saved)
         machines = self.scheduler.machines
         if (
             saved.get("format") != FORMAT
@@ -114,6 +119,7 @@ class LinkedValidation:
             pending = int(saved["linked"]["states"][i]["stage"] == "end")
             if (
                 state["program"] != m.program
+                or state["cpu"]["model_hash"] != m.backend.model_hash
                 or type(cursor) is not int
                 or not 0 <= cursor <= len(state["inputs"])
                 or type(checked) is not int
@@ -140,4 +146,5 @@ class LinkedValidation:
         self.references = references
         self.cursors, self.checked = saved["cursors"].copy(), saved["checked"].copy()
         self.coefficient_lineage = lineage
+        self.protocol_lineage = protocol
         self.failed = False
