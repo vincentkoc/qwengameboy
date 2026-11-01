@@ -148,7 +148,8 @@ class NativeFeedbackExecutor(NativeExecutor):
                 if before is not after:
                     return False
             elif (
-                not isinstance(before, np.ndarray) or before.dtype != np.float32
+                not isinstance(before, np.ndarray)
+                or before.dtype != np.float32
                 or before.shape != after.shape
                 or not np.array_equal(before.view(np.uint32), after.view(np.uint32))
             ):
@@ -209,8 +210,3 @@ class FeedbackMachine(Machine):
         if continuation not in (STEP, HALT):
             raise RuntimeError("invalid emitted vector feedback continuation")
         return record + [COMMIT, continuation]
-
-    def _commit_instruction(self, advance):
-        if not advance:
-            raise RuntimeError("linked vector feedback is not qualified")
-        return super()._commit_instruction(advance)

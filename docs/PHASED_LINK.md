@@ -365,3 +365,28 @@ comparison, checked action controller and full private snapshot contract. Saved
 pending IO persists; tape qualification is rebuilt after restore. Reports pin
 execution commit/source hashes at launch, before loading the emitted executor,
 so later coherent commits cannot relabel a running budget's runtime identity.
+
+## Explicit vector-feedback peers
+
+`PhasedLinkedMachines` also accepts independently attached `FeedbackMachine`
+instances using `NativeFeedbackExecutor`. The same emitted fetch/read/write
+schedules drive their common clock. Vector commit can leave generated CPU
+state waiting for the scheduled clock tail, exactly as the token path does.
+The scheduler selects a separate `FeedbackTape` for each explicit vector
+executor. Its generated input/readout buffers participate in numeric closure
+and input matching. Partial-record rebinding expires old process-local tapes.
+Atomic HALT replay uses the existing literal closure guards. Vector HALT IO
+coalescing remains rejected; combined-model ports remain a separate admission.
+
+Twenty-six vector cases pass in 74.23 s across both bus sampling profiles,
+reusing the existing independent phased CPU/access, timer, cable, IRQ and safe
+disk oracles. Physical/replayed/atomic peers agree in every numeric bit and
+logical position, including external wake and mid-instruction restore. A
+full-DMG/1 MiB MBC3 paired ROM/RAM-bank case passes in 76.70 s against token,
+physical vector, replayed vector and independent buses. Both peers perform
+actual replay; the CPU semantics stay in emitted weights. Six default token
+replay/coalescing regression cases pass in 47.98 s. Ruff passes.
+
+These are original homebrew/API qualifications, without a linked speed or
+commercial trade result. The private commercial jobs retain their existing
+token models, saved state and input scripts.

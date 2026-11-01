@@ -241,3 +241,12 @@ Safe rewind and a fresh replay-equipped combined loader preserve both banks.
 The frame intervals reuse 50,176 and 50,424 forwards as literal writes, while
 all 226,412 logical CPU calls still enter their owner. This contended functional
 run is not a matched speed comparison. See [MERGED_MODEL.md](MERGED_MODEL.md).
+
+Standalone vector peers now also pass the explicit phased-link admission:
+26 clock/cable/snapshot/replay cases across both bus sampling profiles, plus
+one full-memory paired MBC3 ROM/RAM-bank comparison against token, physical
+vector and replayed vector execution. Six default-token regressions also pass.
+Each peer has isolated numeric state, generated buffers and tape. The host
+cable still supplies only transport. HALT IO coalescing remains rejected for
+vector peers. This does not migrate active commercial jobs or establish trade
+or a speedup; see [PHASED_LINK.md](PHASED_LINK.md).

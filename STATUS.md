@@ -3541,3 +3541,21 @@ separate-forward-count check plus a private-data allowlist scan. Its 9,673-byte
 HTML has SHA-256
 `0a997b6794290af548cb931bcd3afea7be6bdbd9aca03b999094d9203fa82934`.
 It performs no inference. Existing commercial image exports remain intact.
+
+## Independent vector peer clocks, cable and replay
+
+The phased link now admits explicit native vector peers and chooses the matching
+literal tape per executor. The emitted CPU still generates every bus phase;
+the host scheduler only aligns peer clocks and transports cable bits. Pending
+commit tails, independent references and process-local requalification retain
+their existing contracts. Vector HALT IO coalescing remains rejected.
+
+Twenty-six cases pass in 74.23 s across end-/start-of-M sampling: asymmetric
+cable transfer, timer wake, IRQ stack/access phases, controller input, traps,
+safe disk/partial records, literal replay and atomic HALT compare against the
+established independent oracles. One additional full-DMG/1 MiB MBC3 paired
+ROM/RAM-bank case passes in 76.70 s against token, physical vector, replayed
+vector and independent buses, including real replay and complete numeric-bit
+equality. Six default-token replay/coalescing regressions pass in 47.98 s.
+Ruff and diff checks pass. No commercial trade or linked performance result is
+claimed; the original commercial token jobs continue without migration.

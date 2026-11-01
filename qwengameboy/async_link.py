@@ -43,12 +43,17 @@ class PhasedLinkedMachines:
         """Opt in at any healthy phase; capture starts at each next boundary."""
         if self.failed or self.forward_tapes is not None:
             raise ValueError("forward tapes require a healthy unwrapped scheduler")
+        from .feedback import NativeFeedbackExecutor
+        from .feedback_tape import FeedbackTape
         from .forward_tape import ForwardTape
 
         tapes = []
         try:
             for m in self.machines:
-                tapes.append(ForwardTape(m, **bounds))
+                tape = (
+                    FeedbackTape if isinstance(m.backend, NativeFeedbackExecutor) else ForwardTape
+                )
+                tapes.append(tape(m, **bounds))
         except Exception:
             for tape in tapes:
                 tape.detach()
