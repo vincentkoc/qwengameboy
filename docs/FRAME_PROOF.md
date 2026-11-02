@@ -899,3 +899,20 @@ that the host PPU is temporally accurate. The failed whole-game comparison
 remains failed. No reference timing is repaired by fitting clocks, and no
 reference result becomes compiled CPU input. Precise SameBoy homebrew
 timer/interrupt checks remain the separate hardware-timing evidence.
+
+Comparison-only grouping of each emitted interrupt with exactly one handler
+opcode then matches 508 C calls in both banks. At call 509 (compiled record
+510), DIV loads A=95 versus C A=94. Generated time is 4,276 T versus C 4,256 T;
+the original interrupt's uncharged 20 cycles persist. Each bank executes
+20,978 physical forwards, all 510 retirements independently scalar/access
+checked. No clock correction or register-driven search is applied. Grouped
+report SHA-256:
+`cadf0318c250c36da3f0596e9310424a6ce77149655c319b1ed5201cf979ec61`.
+The frame comparison report now explicitly discloses this reference limitation.
+
+A separate reference-only feasibility screen replays all 441 existing actions
+and 14,527 callback counts under pinned SameBoy from declared post-firmware
+entry. It does not reach an active battle: battle/HP markers are zero. Callback
+boundaries differ, so this recipe cannot silently replace the old preparation.
+It produces no compiled proof or shareable compiled frame. Report SHA-256:
+`5103021cc0d158f127a8887aa57179d1e8549fc4f644b4df6c33365470c813ef`.

@@ -5364,3 +5364,19 @@ No re-emission, guest RAM edit, reference-clock adjustment or live-job change
 is made. Next is comparison-only grouping to characterize the later divergence,
 while precise SameBoy homebrew timing remains a separate check.
 [Exact reference boundary and limits](docs/FRAME_PROOF.md#coarse-c-interrupt-boundary-in-prepared-battle-replay).
+
+Comparison-only IRQ/handler grouping matches 508 C calls in both banks, then
+DIV reads A=95 versus C A=94 at compiled record 510. Generated time is
+4,276 T versus C 4,256 T; the unchanged interrupt's 20 uncharged cycles persist.
+Every new retirement remains independently scalar/access checked. Grouped
+report SHA-256:
+`cadf0318c250c36da3f0596e9310424a6ce77149655c319b1ed5201cf979ec61`.
+Frame-comparison reports now explicitly disclose the C interrupt timing limit.
+
+A reference-only SameBoy screen replays all 441 original actions and 14,527
+callback counts from deterministic post-firmware entry. It does not reach an
+active battle; callback recipes cannot transfer silently between references.
+No C result is injected into compiled execution. Screen report SHA-256:
+`5103021cc0d158f127a8887aa57179d1e8549fc4f644b4df6c33365470c813ef`.
+The next gate is a precise-reference preparation through ordinary controller
+inputs. Existing compiled exports and long-running jobs remain preserved.

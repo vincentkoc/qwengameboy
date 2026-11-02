@@ -239,7 +239,9 @@ def compare_frame(
         "reference_result_summary": play.summary(),
         "reference_source_timing": source["state"]["source_timing"],
         "reference_result_timing": reference["source_timing"],
-        "limits": "C early-I/O/line-overshoot timing; markers are stable boundary checks, not cycle-aligned C traces",
+        "limits": "C early-I/O/line-overshoot timing and combined interrupt/handler step "
+        "without interrupt-entry cycle charge; markers are stable boundary checks, "
+        "not cycle-aligned C traces",
     }
     if capture:
         result["captured_frames"] = capture.result()
