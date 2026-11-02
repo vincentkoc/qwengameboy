@@ -131,6 +131,45 @@ def test_cartridge_ram_observer_empty_and_unsupported_size(sources, cart, ram_si
         probe.close()
 
 
+def test_raw_ram_image_observer_preserves_cpu_bus_and_guest_storage(sources):
+    data = bytearray(original_cartridge())
+    code = b"\xf3\xaf\xe0\x40"
+    for address, value in ((0x8000, 17), (0xC123, 42), (0xFE00, 23), (0xFF90, 61)):
+        code += bytes([0x3E, value, 0xEA, address & 255, address >> 8])
+    # Disabled cartridge RAM returns data-bus contents. A raw observer must
+    # preserve that latch; scanning GB_read_memory would replace it.
+    code += b"\xaf\xea\x00\x00\x3e\x69\xfa\x00\xa0\xea\x24\xc1\x76"
+    data[0x100:0x103] = b"\xc3\x50\x01"
+    data[0x150 : 0x150 + len(code)] = code
+    pair = [SameBoyReference(bytes(data), sources) for _ in range(2)]
+    try:
+        for _ in range(100):
+            for probe in pair:
+                probe.step()
+            before = pair[0].stats(), pair[0].run_calls, pair[0].boundary_state()
+            image = pair[0].ram_image()
+            assert (pair[0].stats(), pair[0].run_calls, pair[0].boundary_state()) == before
+            assert pair[0].cpu_state() == pair[1].cpu_state()
+            if pair[0].cpu_state()["halted"]:
+                break
+        else:
+            pytest.fail("original raw RAM guest did not halt")
+        assert len(image) == 65536
+        assert image[0x8000] == 17 and image[0xC123] == image[0xE123] == 42
+        assert image[0xFE00] == 23 and image[0xFF90] == 61
+        assert image[0xC124] == pair[1].ram_image()[0xC124]
+        assert image[:0x8000] == bytes(0x8000) and image[0xA000:0xC000] == bytes(8192)
+        assert image[0xFF04] == pair[0].cpu_state()["divider"] >> 8
+        copy = bytearray(image)
+        copy[0xC123] = 0
+        assert pair[0].ram_image()[0xC123] == 42
+    finally:
+        for probe in pair:
+            probe.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        pair[0].ram_image()
+
+
 def test_rapid_toggle_irq_independently_observes_hardware_bc(sources):
     # Same timed body as the Mooneye-derived emitted fixture. The ISR only
     # records BC through ordinary guest stores after the timer IRQ arrives.

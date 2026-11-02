@@ -120,6 +120,8 @@ def library(root):
             lib.qgb_sameboy_boundary.restype = None
             lib.qgb_sameboy_ram.argtypes = [c.c_void_p, c.c_uint32, c.c_void_p]
             lib.qgb_sameboy_ram.restype = c.c_int
+            lib.qgb_sameboy_ram_image.argtypes = [c.c_void_p, c.c_void_p]
+            lib.qgb_sameboy_ram_image.restype = c.c_int
             lib.qgb_sameboy_frame_events.argtypes = [c.c_void_p] * 2
             lib.qgb_sameboy_frame_events.restype = None
             lib.qgb_sameboy_dma.argtypes = [c.c_void_p] * 3
@@ -366,7 +368,7 @@ class SameBoyReference:
         infer missing latches. Internal PPU clocks are not host dot coordinates.
         """
         self.check_open()
-        state = (c.c_uint32 * 15)()
+        state = (c.c_uint32 * 17)()
         self.lib.qgb_sameboy_boundary(self.context, state)
         return dict(
             zip(
@@ -386,11 +388,25 @@ class SameBoyReference:
                     "dma_restarting",
                     "serial_count",
                     "cartridge_ram_size",
+                    "window_clock_phase",
+                    "buttons",
                 ),
                 map(int, state),
                 strict=True,
             )
         )
+
+    def ram_image(self):
+        """Copy raw RAM/I/O, without CPU bus reads or lazy peripheral sync.
+
+        ROM, cartridge RAM and unmapped bytes are zero in this image. It is
+        preparation data, excluding hidden peripheral latches and bus state.
+        """
+        self.check_open()
+        data = (c.c_uint8 * 65536)()
+        if self.lib.qgb_sameboy_ram_image(self.context, data):
+            raise ValueError("reference RAM image requires the DMG memory layout")
+        return bytes(data)
 
     def cartridge_ram(self):
         """Copy raw 0..32 KiB cartridge RAM without changing mapper or clocks.

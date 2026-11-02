@@ -122,6 +122,9 @@ def test_per_t_dma_admission_rejects_incompatible_profiles_and_pending_latches()
         assert p.snapshot() == saved
     invalid = copy.deepcopy(saved)
     invalid["version"] = 16
+    # A real v16 document predates this field. Leave DMA as the rejection
+    # under test instead of accidentally testing a later window-phase guard.
+    invalid["state"].pop("window_off_phase")
     with pytest.raises(ValueError, match="DMA"):
         p.restore(invalid)
     legacy = Peripherals(dma_timing="dmg").snapshot()

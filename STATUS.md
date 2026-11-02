@@ -5401,3 +5401,51 @@ The final focused reference/serial/timer suite passes 19 cases in 30.95 s;
 the two existing HALT-sampling/TIMA-IF expected failures remain explicit.
 Ruff/formatting pass. Generated coefficients and production host timing rules
 are unchanged; the precise-reference preparation/import gate remains open.
+
+## Restricted precise-reference LCD-off handoff
+
+The new `off_start` loader admits a declared LCD-off reset condition with complete
+raw RAM/SRAM, settled CPU, inactive peripherals and released buttons. It retains
+observed divider/window phase; it does not guess a running PPU clock or copy
+source pixels. Actual continuation uses emitted CPU weights. The separate scalar
+checker and SameBoy CPU never supply runtime CPU results.
+[Admission contract and direct proof](docs/SAMEBOY_REFERENCE.md#restricted-lcd-off-preparation).
+
+A direct physical full-memory original homebrew proof passes 11,748 records /
+140,844 T and two completed frames. Six CPU register pairs, divider and clocks
+match SameBoy at every record; every scalar result/access is checked. All
+23,040 final pixels match both SameBoy and the coordinate formula. WRAM/SRAM
+markers and complete numeric/host/CPU/phase disk continuation match. The two
+initial cases pass in 512.82 s, including setup and independent checking; no
+steady-state speed claim follows. Final loader/observer revision qualification
+adds status/timer/interrupt comparisons and exact numeric tape accounting.
+
+The broader focused selection has 25 passes and two unchanged expected failures
+in 39.16 s, plus a stale schema-16 DMA test fixture failure. Removing its newer
+window-phase field restores the intended DMA rejection; that surface passes in
+2.18 s. Production snapshot and timing rules are unchanged.
+
+Private ordinary-input reference preparation now reaches a genuine battle-entry
+LCD-off boundary after an exact 22,358-callback source replay. Its reference-only
+checkpoint contains no source pixels. Earlier bounded searches stop safely at
+movement/dialogue/transition boundaries without importing state. The strict
+capture SHA-256 is
+`bdb8ccdd426bc4df56f714eade6bd3429d40e7ddc07b01ba620ac1106c1a42a5`.
+This is preparation only, not commercial compiled equivalence or an M4 pass.
+The next gate is exact recipe replay followed by compiled CPU/clock/frame
+comparison from this admitted boundary. Existing compiled exports and protected
+long-running jobs remain unchanged.
+
+The first private compiled continuation now matches all 64 records / 780 T
+against precise SameBoy and the separate scalar/access checker, after exact
+replay of every source field. All 2,685 forwards are physical; zero frames
+are complete. This closes only the initial commercial import/CPU boundary,
+not M4 or a new screenshot gate. CPU trace SHA-256:
+`496d2a9dd527eccdb8d525ddc8569f5acdb940abbadef43bbd8d807679680739`.
+
+Final loader/observer qualification passes both cases in 523.62 s with
+476,345 physical forwards and zero numeric replay. Every step additionally
+checks status, timer and IF/IE against SameBoy; complete frame and disk equality
+remain exact. Latest held-button/bank/checker negatives pass separately in
+4.13 s. Ruff, formatting and diff checks pass. The longer private continuation
+has checked 512 precise-reference records so far; no new frame/M4 claim follows.

@@ -536,3 +536,66 @@ the two existing HALT-sampling/TIMA-IF expected failures unchanged. Boundary
 observation also checks pending EI, returned-copy isolation and closed-state
 rejection. Ruff and formatting pass; generated coefficients and host timing
 rules are unchanged.
+
+## Restricted LCD-off preparation
+
+`off_start.capture()` records a reference-only initial condition after ordinary
+reference execution: raw 64 KiB RAM/I/O, all 32 KiB cartridge RAM, CPU registers,
+mapper fields, divider and observed two-bit window-clock phase. `ram_image()`
+copies storage without CPU bus reads or lazy peripheral synchronization. ROM,
+selected cartridge RAM and unmapped bytes have separate owners; this avoids
+using a full CPU-bus scan that can change the independent oracle's open bus.
+Boundary metadata also records held buttons. Neither observer writes reference
+state, advances clocks, nor supplies compiled CPU results.
+
+The loader requires a matching MBC3-without-RTC ROM/bank, LCD off with LY/mode
+zero, released buttons, inactive timer/serial/DMA and no pending EI, HALT bug,
+halted/stopped CPU or timer reload. Complete RAM images are required; memory
+overlays are rejected. The declared host entry uses precise LCD/startup/STAT,
+per-T DMA, divider serial, split access gates and start-of-M phases. It imports
+the observed divider/window phase and resets the remaining idle peripheral
+latches. It does not infer an arbitrary running PPU/DMA state from upstream
+internal clocks. Existing VBlank/reset-entry guards remain in force.
+
+`off_start.create()` loads initial bytes once and executes subsequent CPU work
+through emitted weights. `new_reference()` is an explicitly separate scalar
+and bus checker, restricted to the unexecuted initial boundary. No reference
+pixels enter the machine; its frame count and image start empty. This is a
+prepared continuation, not uninterrupted cartridge boot.
+
+The first direct physical full-memory homebrew run passes 11,748 generated
+records / 140,844 T, with six CPU register pairs, divider and elapsed clocks
+compared against pinned SameBoy after every record. The separate scalar checker
+validates every CPU result and access phase. Two completed host frames produce
+the expected alternating-shade image; all 23,040 final pixels match independently
+executed SameBoy. Guest-written WRAM/SRAM markers equal 42. A safe disk snapshot
+continues with equal numeric state, complete CPU/phase histories and host state.
+The direct proof plus source rejection test pass in 512.82 s; this includes
+compilation, emission, checking and replay under contention, not a performance
+benchmark.
+
+The initial zero-window-phase admission rejects a genuine off boundary with
+phase one. The qualified representation now retains that observed phase rather
+than inventing zero. A separate legacy DMA rejection fixture is corrected to
+omit the later window-phase field when synthesizing schema 16; the failed
+surface passes in 2.18 s. Production timing and old snapshot rejection rules are
+unchanged by that fixture repair.
+
+A private commercial preparation replays all source fields exactly, including
+7,527,236 watched instructions after the ordinary callback recipe. Its first
+64 actual compiled records / 780 T match both the scalar/access checker and
+precise SameBoy register, status, divider, timer, IF/IE and clock observations.
+All 2,685 forwards are physical; no numeric replay or source pixels are used.
+The emitted bank SHA-256 is
+`34e962ebfbfe0af726d3fd3273d54522d3a9338443d8339343d257cf81edaee8`;
+CPU trace SHA-256 is
+`496d2a9dd527eccdb8d525ddc8569f5acdb940abbadef43bbd8d807679680739`.
+This bounded continuation has zero completed frames and does not qualify M4.
+
+Final loader/observer qualification passes both cases in 523.62 s. It additionally
+compares IME/HALT/STOP, TIMA/TMA/TAC and IF/IE at every record, checks the separate
+reference initializer, and reports 476,345 physical forwards / zero numeric
+replay. The latest held-button admission/checker/bank negatives separately pass
+in 4.13 s. A press/release can legitimately change JOYP/IF without advancing
+clocks; the observer test checks stability of that resulting state instead of
+assuming controller input is inert. Ruff, formatting and diff checks pass.

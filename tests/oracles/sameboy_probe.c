@@ -161,6 +161,8 @@ void qgb_sameboy_boundary(void *context,uint32_t *out){
     out[10]=g->frame_skip_state==GB_FRAMESKIP_LCD_TURNED_ON;
     out[11]=g->dma_current_dest;out[12]=g->dma_restarting;
     out[13]=g->serial_count;out[14]=g->mbc_ram_size;
+    out[15]=(g->wy_check_modulo>>1)&3;
+    out[16]=0;for(unsigned i=0;i<8;i++)out[16]|=!!g->keys[0][i]<<i;
 }
 /* Raw cartridge storage observation, including disabled/unselected banks.
    No mapper writes, battery import, RTC data or CPU bus reads occur. */
@@ -168,6 +170,18 @@ int qgb_sameboy_ram(void *context,uint32_t size,uint8_t *out){
     struct qgb_sameboy *p=context;
     if(size!=p->gb.mbc_ram_size || size>32768)return -1;
     if(size)memcpy(out,p->gb.mbc_ram,size);
+    return 0;
+}
+/* Declarative RAM/I/O image, never bus reads. ROM and cartridge RAM have
+   separate owners; unmapped bytes remain zero. No lazy device sync occurs. */
+int qgb_sameboy_ram_image(void *context,uint8_t *out){
+    struct qgb_sameboy *p=context;GB_gameboy_t *g=&p->gb;
+    if(g->ram_size!=8192 || g->vram_size!=8192)return -1;
+    memset(out,0,65536);
+    memcpy(out+0x8000,g->vram,8192);memcpy(out+0xC000,g->ram,8192);
+    memcpy(out+0xE000,g->ram,7680);memcpy(out+0xFE00,g->oam,160);
+    memcpy(out+0xFF00,g->io_registers,128);memcpy(out+0xFF80,g->hram,127);
+    out[0xFF04]=g->div_counter>>8;out[0xFFFF]=g->interrupt_enable;
     return 0;
 }
 void qgb_sameboy_memory(void *context,uint8_t *out){

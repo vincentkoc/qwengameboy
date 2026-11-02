@@ -34,6 +34,34 @@ class Machine:
         lcd_timing="legacy",
         stat_timing="legacy",
     ):
+        prepared_off = isinstance(host_start, dict) and host_start.get("lcd_off") is True
+        if prepared_off and (
+            set(host_start) != {"lcd_off", "divider", "window_off_phase"}
+            or type(host_start["window_off_phase"]) is not int
+            or not 0 <= host_start["window_off_phase"] < 4
+            or type(host_start["divider"]) is not int
+            or not 0 <= host_start["divider"] < 65536
+            or type(ram_image) not in (bytes, bytearray)
+            or len(ram_image) != 65536
+            or type(eram_image) not in (bytes, bytearray)
+            or len(eram_image) != 32768
+            or memory
+            or ram_image[0xFF40] & 128
+            or ram_image[0xFF44]
+            or ram_image[0xFF07] & 4
+            or ram_image[0xFF02] & 128
+            or lcd_timing != "dmg"
+            or lcd_startup != "dmg"
+            or stat_timing != "dmg"
+            or dma_timing != "dmg-cycle"
+            or not compiled.tables.get("dmg_io")
+        ):
+            raise ValueError(
+                "declared LCD-off start requires complete RAM and idle precise peripherals"
+            )
+        unqualified_preparation = (
+            host_start is not None or ram_image is not None
+        ) and not prepared_off
         if bool(compiled.tables.get("feedback_command")) != self.vector_feedback:
             raise ValueError("vector feedback requires its explicit experimental machine")
         split_bus = compiled.tables.get("split_bus", False)
@@ -41,8 +69,7 @@ class Machine:
             stat_timing == "dmg"
             and (
                 lcd_timing != "dmg"
-                or host_start is not None
-                or ram_image is not None
+                or unqualified_preparation
                 or timing != "reads"
                 or not compiled.tables.get("timed_writes")
             )
@@ -57,8 +84,7 @@ class Machine:
         if serial_timing not in ("fixed", "divider") or (
             serial_timing == "divider"
             and (
-                host_start is not None
-                or ram_image is not None
+                unqualified_preparation
                 or timing != "reads"
                 or not compiled.tables.get("timed_writes")
             )
@@ -67,8 +93,7 @@ class Machine:
         if dma_timing not in ("legacy", "dmg", "dmg-cycle") or (
             dma_timing in ("dmg", "dmg-cycle")
             and (
-                host_start is not None
-                or ram_image is not None
+                unqualified_preparation
                 or timing != "reads"
                 or not compiled.tables.get("timed_writes")
             )
@@ -82,8 +107,7 @@ class Machine:
         if lcd_startup not in ("legacy", "dmg") or (
             lcd_startup == "dmg"
             and (
-                host_start is not None
-                or ram_image is not None
+                unqualified_preparation
                 or timing != "reads"
                 or not compiled.tables.get("timed_writes")
             )
@@ -93,8 +117,7 @@ class Machine:
         if lcd_timing not in ("legacy", "dmg") or (
             lcd_timing == "dmg"
             and (
-                host_start is not None
-                or ram_image is not None
+                unqualified_preparation
                 or timing != "reads"
                 or not compiled.tables.get("timed_writes")
             )
@@ -158,7 +181,13 @@ class Machine:
         if serial_timing == "divider" and self.host.mirror[0xFF02] & 128:
             raise ValueError("divider serial timing requires an initially inactive transfer")
         self.sync_mapper(self.mapper_fields, [])
-        if host_start is not None:
+        if prepared_off:
+            # Explicit reset peripheral condition while retaining declared guest
+            # RAM/divider. This does not restore an arbitrary running PPU/DMA.
+            self.host.divider = host_start["divider"]
+            self.host.window_off_phase = host_start["window_off_phase"]
+            self.host.mirror[0xFF04] = self.host.divider >> 8
+        elif host_start is not None:
             serial_wait = host_start.get("serial_wait", False)
             if (
                 ram_image is None
