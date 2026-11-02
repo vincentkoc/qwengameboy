@@ -1,5 +1,26 @@
 # Hardware-derived DMA and timer qualification
 
+## Paired DIV reads at a raw edge
+
+An original small cartridge disables interrupts/timer and resets DIV through
+ordinary guest writes. Three delays place two successive reads before, across
+and after the256-T divider-byte edge, yielding(0,0), (0,1) and(1,1). Actual
+one-tap phase-packet weights agree with pinned SameBoy on every instruction's
+CPU register/flag/clock and every post-reset raw divider boundary. Guest stores
+retain both reads and their subtraction; the independent scalar CPU/access
+checker agrees throughout. Saving between the reads and continuing from a disk
+restore preserves every numeric CPU bit and complete host/input/phase histories.
+All three cases pass in10.90 s.
+
+This start-of-M qualification is separate from historical end-of-M commercial
+continuations. A later completed battle script differs from coarse C gameplay
+in RNG/move choice despite exact emitted/scalar CPU agreement. Its failed gate
+is preserved; equal declared buttons/frame counts do not imply equal peripheral
+read values across those different clock conventions.
+[Exact failure and limits](../STATUS.md#menu-script-completion-and-failed-c-gate).
+
+## Hardware-derived fixture sources
+
 These are original local emitted-CPU fixtures based on selected experiments in
 the MIT Mooneye Test Suite, revision
 `31510e12eea6286d36eea060a6adde755e1067aa`. Its complete notice is retained in

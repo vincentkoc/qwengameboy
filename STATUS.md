@@ -18,6 +18,12 @@ history storage support those continuations; storage measurements establish no
 new inference speedup or game FPS. The chronological evidence below and private
 progress receipt retain exact checkpoints, measurements and limitations.
 
+The latest menu script finishes912 frames with12,209,877 CPU/access-checked
+records, but its independent C whole-game comparison fails: RNG/move choice
+and682 final pixels differ, and the script has entered a further attack text.
+This is retained as a failed gate, with no promoted battle screenshot.
+[Diagnosis and independent DIV-edge coverage](#menu-script-completion-and-failed-c-gate).
+
 ## Current implementation
 
 The standalone SM83 CPU executes actual emitted Qwen3.5-compatible weights.
@@ -4806,3 +4812,41 @@ The broker's post-warmup class sample increases869 seconds, about USD0.7242 at
 the configured USD3/hour estimate; this excludes preceding warmup and is not a
 total provider invoice. No commercial data or learned model left the host.
 [Raw samples, setup and report hashes](docs/PERFORMANCE.md#clean-ordered-row-comparison).
+
+## Menu-script completion and failed C gate
+
+The114-action compiled continuation exits naturally at912 frames/T=63,978,624,
+with12,209,877 total CPU/access-checked records and2,597,715 new records in its
+last budget. Its actual execution checkpoint remains`e061f499`; current source
+changes do not relabel that run. Last-budget setup is91.672278 s and checked
+execution5,981.801977 s, with638.377264 s separately reported saving. These
+contended validation costs are not a standalone inference benchmark.
+
+Exact source preparation and all114 button/frame actions replay in pinned C,
+but final comparison fails:682 pixels differ. Enemy HP20→14 and Scratch PP35→33
+agree across emitted/scalar/C views. Emitted and scalar player HP14, enemy move
+33 and defense stage6 differ from C's19/move39/stage5. The compiled endpoint
+is printing another attack, so it does not meet the intended returned-menu gate.
+The failed comparison is preserved privately, SHA-256
+`cc269073138701121bfa7c4105d911defa3d73fa1cc72d2c9ccf807b08560b82`.
+
+A write-only observer on the exact historical C sources reproduces preparation
+and final C pixels/state unchanged. RNG already differs on the first resumed
+`hRandomSub` write: compiled value6 at commit514/T=4,308 versus C value7.
+C's second DIV read observes94 at its early instruction boundary; the compiled
+peripheral stream changes DIV to95 at T=4,256. These clocks have the already
+disclosed early-I/O/frame-deadline differences; they are not interchangeable
+deterministic gameplay inputs. The diagnostic observes guest execution only,
+with no state edits or input/RNG correction. Private diagnostic SHA-256:
+`33f9230243c498494d83ff190db43b187609b76452c677d2b89b4346a37d5c3d`.
+
+Three new original homebrew cases independently check paired DIV reads before,
+across and after a raw256-T edge. Actual one-tap phase-packet weights and pinned
+SameBoy agree on every CPU register/flag/clock and post-reset divider boundary,
+with read pairs(0,0)/(0,1)/(1,1). The scalar access checker also passes each
+record, and a fresh disk restore between reads preserves all CPU bits, host
+state, inputs and phase history. All three pass in10.90 s; Ruff/diff checks pass.
+This qualifies start-of-M sampling for these cases and does not repair or
+retroactively qualify the legacy commercial interval. Next: explicit menu-stop
+control and independent frame checking for onward battle execution. The existing
+uninterrupted boot and paired trade continue unchanged.
