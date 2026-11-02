@@ -11,26 +11,11 @@ from qwengameboy.current_sample_weights import compact
 from qwengameboy.idle_cache import same_state
 from qwengameboy.native_runtime import native_tape
 from qwengameboy.off_start import create, new_reference
+from qwengameboy.palette_benchmark import cartridge as raster_cartridge
 from qwengameboy.sameboy_compare import SameBoyCompare
 from qwengameboy.sameboy_ppu import generated_writes
 from qwengameboy.sameboy_reference import SameBoyReference
 from qwengameboy.sparse_weights import emit
-
-
-def cartridge(delay):
-    data = bytearray(32768)
-    data[0x100:0x103] = b"\xc3\x50\x01"
-    data[0x147], data[0x149] = 0x13, 3
-    data[0x40] = 0xD9
-    code = b"\xf3\x3e\x11\xe0\x40"
-    code += b"\xaf\xe0\x0f\xe0\xff\x3e\xff\xe0\x47\x31\x80\xc0"
-    code += b"\x3e\x01\xe0\xff\x3e\x91\xe0\x40\xfb\x00\x76"
-    code += b"\xf3\xaf\xe0\xff"
-    code += b"\xf0\x44\xfe\x00\x20\xfa\xf0\x44\xfe\x03\x20\xfa"
-    code += bytes(delay) + b"\x3e\xe4\xe0\x47\xf0\x47\xea\x00\xc0\x76\x18\xfd"
-    data[0x150 : 0x150 + len(code)] = code
-    data[0x14D] = -sum(data[0x134:0x14D]) - 25 & 255
-    return bytes(data)
 
 
 @pytest.fixture(scope="module")
@@ -57,7 +42,7 @@ def bank():
 
 @pytest.mark.parametrize("delay", [16, 18])
 def test_actual_palette_raster_clock_pixels_and_disk(sources, bank, delay, tmp_path):  # noqa: F811
-    data = cartridge(delay)
+    data = raster_cartridge(delay, 32768)
     probe = SameBoyReference(data, sources)
     tape = other_tape = None
     try:

@@ -3826,3 +3826,92 @@ earlier actual-model proof explicitly enabled the same arithmetic; the matched
 test also includes the subsequent autocast guard. This adoption changes
 admission only, without changing learned parameters, generated CPU weights,
 serialized state, or already loaded commercial workers.
+
+## Precise palette workload: eager versus numeric replay
+
+The power/palette compiler bank is measured on two original 1 MiB MBC3
+cartridges, using all DMG memory pages. Both programs execute genuine VBlank
+HALT/IRQ handling, poll LY and change BGP on line 3. Sixteen versus eighteen
+NOPs move the checked raster boundary from x=30 to x=38. Each run completes
+34,181 actual CPU records / 140,544 T and two full frames. The program generator
+is shared with the physical-write-clock, stock-HF and disk-continuation tests.
+
+Eight runs use per-program ABBA order: eager, coalesced/replayed,
+coalesced/replayed, eager. Both variants load the identical FP32 circuit bank
+`3c109141aab440a9d9a435f723bda0daa4b10d699c7be6670b5ebe8c617089ed`.
+The optimized variant explicitly drives `native_tape(..., atomic=True).step()`
+and enables HALT IO delivery coalescing. It replays literal numeric writes only
+after a closed numeric cycle is physically proved; changed inputs invalidate
+the replay. Every guest CPU record and peripheral T-cycle still executes.
+There is no host opcode interpreter or reference CPU feedback.
+
+The table gives two-run means in seconds.
+
+| Delay NOPs | Eager wall | Replay wall | Ratio | Wall reduction | Eager CPU | Replay CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 133.446791 | 6.663933 | 20.0252x | 95.0063% | 133.435099 | 6.663104 |
+| 18 | 134.322076 | 6.683278 | 20.0982x | 95.0244% | 134.309328 | 6.682392 |
+
+The individual eager wall values are 131.861451, 135.032130 s (delay16) and
+133.925411, 134.718742 s (delay18). Replay values are 6.652156, 6.675711 s and
+6.704268, 6.662289 s, respectively. These are fixed original raster workloads,
+not commercial game FPS or learned-model decision latency. The disclosed host
+PPU supplies the frames. Observation collection remains inside timing; hashes,
+independent CPU replay, scalar/access checking and pixel comparisons run after
+timing. All 273,448 CPU records and all sixteen completed frames pass.
+
+Delay16 uses 213,702 physical forwards eagerly versus 3,989 physical and 203,266
+exact replayed forwards. Delay18 uses 213,706 versus 4,005 physical and 203,254
+replayed. Both variants have identical CPU/phase traces and full host snapshots.
+Complete numeric state repeats exactly within each profile. Cross-profile
+numeric states are deliberately not called identical at this halted endpoint:
+the coalesced profile still retains deferred, unobservable IO. Existing wake
+tests separately require complete synchronization before any possible wake.
+
+Setup is separate: native compile/load 4.176863 s, circuit compilation 10.797828 s,
+emission plus one-tap compaction 31.487678 s, checkpoint save 1.131103 s, and
+benchmark checkpoint loading 1.539729 s. Per-run machine construction and ROM
+seed cost 3.079329–4.343320 s eagerly and 3.087761–3.110563 s with replay.
+The first independent source/library preparation costs 3.783485 s; subsequent
+preparations cost about 0.0035 s. Each post-timing independent check costs
+0.777906–0.830642 s. These setup and validation costs are excluded from steady
+execution, rather than hidden in its ratio.
+
+The task-owned AWS c7a.2xlarge has eight visible/allowed logical CPUs and
+16,371,777,536 bytes RAM; CUDA reports zero GPUs. Python is 3.13.15, torch is
+2.15.0+cpu, and circuit arithmetic is float32. Torch and BLAS each use one
+thread. Only this benchmark process and ordinary system/desktop services were
+observed before timing. Peak process RSS is 3,006,038,016 bytes across all runs,
+including setup. The remote bank is generated from source; no commercial ROM,
+save, image or private guest snapshot is transferred.
+
+A separate instrumented 1,024-record prefix checks CPU/phase/full host state
+against both profiles and each record against SameBoy/scalar. Native physical
+forwards fall from 6,399 to 150, with 6,054 exact replayed forwards. Instrumented
+forward time is 3.973926 versus 0.128579 s; normalization, convolution and gated
+delta counters are recorded separately. This diagnostic is outside the eight
+latency runs. Its instrumented wall values are not additional benchmark samples.
+The high convolution cache count does not remove per-forward layer traversal;
+closed-cycle replay avoids that work while preserving generated CPU results.
+
+SameBoy remains pinned to
+`1506d8046b411bd61c10cfd23c7c5c694d16535d`. Both full 23,040-pixel frames match
+its output and an independent coordinate formula, with exact CPU/status/timer/
+IF/IE/raw clocks and the fixed, disclosed HALT4+IRQ20 comparison group. Existing
+stock-HF token equivalence for this timing profile remains separately
+qualified; this full-capacity benchmark uses the exact native emitted executor.
+All fifteen captured benchmark/runtime file hashes match the committed source.
+Private benchmark report SHA-256:
+`0fa0a4eb477cb98b1c63232e02e40f56c12f2c01079287d7b700f1150fb9fae3`.
+Separate kernel profile SHA-256:
+`54f3a01c6183f15615b7628be0e951f6a7f32643ebee3156c2605ac05cce17e6`.
+
+To reproduce with the qualified bank and explicitly acquired pinned sources:
+
+```sh
+python -m qwengameboy.palette_benchmark \
+  --cpu checkpoints/dmg-1m-start-m-power-palette-packet-one-tap.safetensors \
+  --sources checkpoints/sameboy-reference/1506d8046b411bd61c10cfd23c7c5c694d16535d \
+  --private-report "$HOME/.local/state/qwengameboy-handoff/palette-benchmark.json" \
+  --repeat 2 --contention 'describe actual observed machine contention here'
+```

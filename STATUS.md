@@ -5592,3 +5592,30 @@ is separately comparing the same full-memory programs, with setup and precise
 checking outside steady execution. Merged Qwen/int8 integration remains
 qualified; whole-turn, continuous boot and paired trade qualification remain
 open.
+
+## Isolated full-memory precise runtime comparison
+
+Eight matched original 1 MiB raster runs pass 273,448 actual records and sixteen
+full-frame comparisons against pinned SameBoy, scalar/access replay and a pixel
+formula. Per-program ABBA repeats preserve CPU/phase/full host identity, plus
+complete repeated numeric state within each delivery profile. Setup, reference
+preparation and independent checking are separately measured.
+
+Mean steady wall falls from 133.446791 to 6.663933 s for delay16 and 134.322076
+to 6.683278 s for delay18: 20.0252x and 20.0982x, respectively, about 95% less
+time on these fixed homebrew workloads. Both use the same full-memory FP32
+power/palette bank. Literal numeric replay and HALT IO coalescing preserve every
+CPU record; they do not calculate guest instructions in the host. No commercial
+FPS or learned-model latency claim follows.
+
+A separate 1,024-record native kernel profile checks both variants exactly;
+physical forwards fall from 6,399 to 150. The benchmark runs on one task-owned
+8-vCPU CPU-only lease, with one torch/BLAS thread. Peak process RSS across all
+runs/setup is 3,006,038,016 bytes. All fifteen recorded source hashes match.
+The shared raster/continuation regression passes 4 cases in 20.46 s; Ruff,
+format and diff checks pass. Stock-HF timing-profile qualification is retained.
+[Exact samples, setup, counters, hashes and reproduction](docs/PERFORMANCE.md#precise-palette-workload-eager-versus-numeric-replay).
+
+The later private commercial stream has passed frame14 without a CPU/clock or
+pixel divergence and continues on the retained source. Whole-turn and paired
+trade gates remain open; merged/int8 integration remains qualified.
