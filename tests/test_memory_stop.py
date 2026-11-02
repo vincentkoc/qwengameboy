@@ -10,6 +10,7 @@ from qwengameboy.bootproof import validate
 from qwengameboy.bootstate import restore_validated
 from qwengameboy.core_validate import oracle
 from qwengameboy.current_sample_weights import compact
+from qwengameboy.frame_capture import FrameCapture
 from qwengameboy.memory_stop import MemoryStop
 from qwengameboy.native_runtime import native_machine, native_tape
 from qwengameboy.phase_reference import PhaseBus
@@ -109,6 +110,7 @@ def test_actual_packet_stop_keeps_pending_script_deadline_and_disk_continuation(
         ],
     )
     path = tmp_path / "observation.safetensors"
+    capture = FrameCapture(tmp_path / "frames", limit=8)
     tape = native_tape(machine, atomic=True)
     try:
         report = validate(
@@ -120,6 +122,7 @@ def test_actual_packet_stop_keeps_pending_script_deadline_and_disk_continuation(
             memory_stop=MemoryStop(specification()),
             forward_tape=tape,
             save_path=path,
+            frame_capture=capture,
         )
     finally:
         tape.detach()
@@ -130,6 +133,7 @@ def test_actual_packet_stop_keeps_pending_script_deadline_and_disk_continuation(
     assert saved_controller["index"] == 0 and not controller.done
     assert saved_controller["pending"]["target_frames"] == 8
     assert machine.host.buttons == 0
+    assert capture.closed and report["frame_capture"]["frames"] == 2
     before = machine.snapshot()
     restored_reference, state = restore_validated(machine, data, path, include_controller=True)
     resumed = ActionScript.restore(machine, state)

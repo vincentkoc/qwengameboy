@@ -4874,3 +4874,17 @@ stability starts afresh on continuation. A match does not complete a script or
 qualify any game pixels or C timing. Onward battle work will use an explicit
 private menu predicate from the preserved latest state; no earlier prefix is
 restarted. [Contract and example](docs/PLAYER.md#checked-memory-observation-stops).
+
+The observation-stop fixture also retains both complete original captures and
+finalizes their CPU/access-bound manifest before the pending-script snapshot
+is resumed. This capture plus fresh-CLI case passes in17.55 s. Independent pixel
+checking remains a separate gate. The onward commercial continuation starts
+from the actual latest912-frame state, with a private predicate copied from the
+previous verified returned-menu bytes. Its initial3,904 new CPU/access-checked
+records retain the same frame912; no returned menu or new screenshot is claimed.
+
+The uninterrupted packet worker separately exits cleanly at1,400 completed
+frames,22,351,782 checked records/T=100,295,740. Its actual execution identity
+remains`bfd3d6d`; no buttons or reference CPU warm start are introduced. Final
+fixed-clock independent CPU-disabled PPU replay is running before any title
+pixel or screenshot claim. The original paired trade route remains active.
