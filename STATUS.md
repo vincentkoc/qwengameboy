@@ -5619,3 +5619,25 @@ format and diff checks pass. Stock-HF timing-profile qualification is retained.
 The later private commercial stream has passed frame14 without a CPU/clock or
 pixel divergence and continues on the retained source. Whole-turn and paired
 trade gates remain open; merged/int8 integration remains qualified.
+
+## Independent battle-state snapshot audit
+
+The immutable twelve-frame compiled snapshot also passes a read-only complete
+physical RAM audit against ordinary-input replay of pinned SameBoy. All 49,439
+bytes across VRAM, WRAM, OAM, HRAM and cartridge RAM match. CPU registers, visible
+timer/interrupt state, raw clocks and all 23,040 last-frame pixels agree. Thirteen
+build-symbol observations agree, including battle type, opponent, menu/text
+state and both battle-mon HP/species/level fields. They confirm trainer battle
+entry; battle-mon slots are still uninitialized, so no completed turn is claimed.
+
+This audit executes only the independent checker against the retained actual
+compiled snapshot; it writes no runtime state and feeds no values to the ongoing
+execution. Private audit SHA-256:
+`f2d6f83adc6bce4c723128c96a2f5adb588f6b3426c72faaf326b832b0c99a7e`.
+
+The isolated performance lease is released; exact-ID status reports released,
+no host and not ready. Per-lease pricing is unavailable because the broker's
+quote preview is disabled; custody/elapsed evidence and that exact pricing
+limitation remain in the private receipt. No paid capacity remains owned by
+this benchmark. The battle continuation has independently checked frame21 and
+continues toward its current natural budget.
