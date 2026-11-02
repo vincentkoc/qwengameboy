@@ -3238,21 +3238,21 @@ gain. The candidate is withdrawn; no production allocation change is adopted.
 The private report SHA-256 is
 `93358b4272557cf40dc9429e5ac5766d29c1410f970fa8ca2c3d4a62eb7fc52e`,
 with both source hashes and the retained candidate patch. No new lease is used.
-## Owned reduction workspace spike
+## Withdrawn owned reduction workspace spike
 
-The opt-in internal `NativeExecutor.use_reduction_workspace` keeps four derived
-reduction buffers per executor. Only the integer leaf map is reusable: every
-forward dirties every used tree node, recomputes initial squares and resets the
-normalization metadata. Float reductions and their addition order are unchanged.
-Binding owns the arrays; restore rebuilds them, while literal numeric replay
-uses the existing cache invalidation. No workspace result enters a snapshot or
-write journal. There is no global/shared workspace or new CPU operation.
+The temporary `NativeExecutor.use_reduction_workspace` option kept four derived
+reduction buffers per executor. Only the integer leaf map was reusable: every
+forward dirtied every used tree node, recomputed initial squares and reset the
+normalization metadata. Float reductions and addition order stayed unchanged.
+Binding owned the arrays; restore rebuilt them. No workspace result entered a
+snapshot or write journal. This was per-executor scratch, without CPU operations.
+The tested code remains in checkpoint`7750380`; the isolated result below
+withdraws the option and restores the prior runtime byte for byte.
 
-The full-memory bank retains129,024 derived bytes per executor instead of four
+The full-memory candidate retained129,024 derived bytes per executor instead of four
 temporary allocations and a rebuilt7,168-entry leaf map on every physical call.
 The previously rejected forward-arena change remains withdrawn. Workspace reuse
-is disabled by default pending an isolated comparison; its retained allocation
-path supports a matched diagnostic baseline.
+was disabled by default during qualification and is now removed.
 
 Six initial reduction/poison cases pass in8.89 s. A broader enabled selection
 passes31 tests in191.95 s, with one expected vector-only case skipped for the
@@ -3283,3 +3283,49 @@ this is a promising contended screen, not isolated throughput or game FPS.
 The private comparison SHA-256 is
 `c024f1098b499bdfa035e7f98139dcf05cdab986a10aaba2ac02dc66fde80eeb`.
 It binds both C sources, the Python ABI, driver and exact coefficient file.
+
+### Isolated result and withdrawal
+
+A dedicated CPU-only`m7a.large` lease with two vCPUs/8 GiB regenerates the same
+`e10d66e…` full-memory coefficients. Twenty ABBA runs complete39,532 independent
+CPU/access checks and four complete original images. All CPU/input/phase/host
+states, numeric bits, positions and next tokens agree; every image matches C
+and the coordinate formula. No numeric replay or learned bank is used. Checks
+and setup stay outside timing; no tests overlap inference on this lease.
+
+| Workload | Original mean CPU s | Workspace mean CPU s |
+|---|---:|---:|
+| boundary17 | 0.187243 | 0.192555 |
+| store5 | 0.046986 | 0.046960 |
+| branch512 | 3.611310 | 3.626375 |
+| halt512 | 1.930983 | 1.916612 |
+| striped-frame | 65.762867 | 65.799749 |
+
+Frame CPU runs are66.217291,66.213282,65.386217 and65.308444 s; wall runs are
+66.226333,66.222482,65.394762 and65.317206 s. Mean frame time is effectively
+unchanged. The positive contended local screen does not establish a portable
+gain. The option, native ABI addition and experiment-only test are withdrawn;
+the previously published runtime is restored exactly. Existing jobs are intact.
+
+Setup wall/CPU seconds are10.737441/10.736150 compilation,
+31.132408/31.128406 emission,0.025466/0.025468 compaction,
+2.654074/1.121669 save and1.370991/1.370911 load. Original/candidate native
+compile/load wall times are0.863458/0.874926 s; their parent CPU excludes the
+compiler child. Peak process RSS is2,939,500 KiB. The receipt records Python
+3.13.15, CPU-only torch2.15.0, NumPy2.5.4 and single-thread tensor setup.
+
+The first Linux functional batch finishes12 native/journal cases, then the
+dense expanded-stock fixture is killed by the kernel OOM path at7,319,380 KiB
+anonymous RSS on a7,731 MiB/no-swap host. It is not retried unchanged. A fresh
+bounded selection instead passes19 cases with one expected skip in108.30 s:
+actual stock four/one-tap logits/execution, merged/int8 continuation and poisoned
+scratch. The expanded-stock Darwin result remains passed; no expanded-stock
+Linux pass is claimed. This is a test-capacity limit, not failed numeric equality.
+
+All45 source/oracle/dependency hashes match checkpoint`7750380`; the original C
+hash matches`c82e2bf`. Private comparison/preparation SHA-256:
+`c13bd1eb5aa0c099bc710806041aa003c2938ed2410e7f31adb21ee36ace8585` /
+`4943f8d24b858a8ca8fcfb16b78209fa92d826703f63f6be198d9143391a316d`.
+Only283 inspected code/docs/license files were synced. Commercial inputs,
+learned checkpoints and machine receipts stayed local. The exact task lease
+is released after collecting and verifying both JSON reports.

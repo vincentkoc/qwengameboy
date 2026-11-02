@@ -4935,7 +4935,7 @@ interruption. Their gates remain pending; the verified uninterrupted compiled
 title and merged/int8 proofs remain preserved. A separate per-model reduction
 workspace experiment will test allocation/tree-initialization reuse without
 changing reduction order, emitted CPU semantics or serialized numeric state.
-## Qualified reduction workspace; isolated measurement next
+## Qualified reduction workspace experiment; subsequently withdrawn
 
 A separately owned reduction workspace now passes stock-HF/native/NumPy,
 journal, merged/int8, poison and continuation coverage:31 tests pass in191.95 s
@@ -4946,8 +4946,31 @@ ABBA comparison against the published C executable.
 
 The contended frame CPU runs are55.563686→48.236074 and56.993053→52.496174 s,
 with construction and checking separate. One small workload regresses, so no
-isolated latency or game-FPS conclusion follows. The option remains disabled
-by default while a bounded CPU-only tiny lease measures the same programs.
+isolated latency or game-FPS conclusion follows. The option stayed disabled
+by default during the bounded CPU-only measurement described below.
 No commercial assets or learned checkpoints enter that lease. The larger arena
 is unchanged, and all existing battle/trade workers retain their original code.
-[Workspace contract and measured evidence](docs/PERFORMANCE.md#owned-reduction-workspace-spike).
+[Workspace experiment and measured evidence](docs/PERFORMANCE.md#withdrawn-owned-reduction-workspace-spike).
+
+## Isolated workspace result: no gain, runtime restored
+
+The dedicated two-vCPU/8 GiB CPU-only comparison completes20 runs,39,532 checked
+records and four independent full-frame matches. All45 source/oracle/dependency
+hashes match the actual`7750380` experiment. Mean frame CPU is65.762867 s for the
+published original executable and65.799749 s for workspace reuse; mean wall is
+65.771769→65.808622 s. This does not demonstrate acceleration. The experimental
+option, ABI fields and its test are withdrawn; both runtime files are restored
+byte-identical to the previously published`c82e2bf` versions.
+
+The initial dense expanded-stock Linux fixture reaches kernel OOM on8 GiB,
+after12 native/journal cases. A bounded actual stock four/one-tap plus remaining
+merged/int8/poison selection passes19 cases with one expected skip in108.30 s.
+The expanded-stock Darwin pass is retained; Linux is not relabeled as passed.
+No unchanged OOM retry or larger lease is used. Both JSON reports are collected,
+hash-verified and checked against their source commit before the exact task
+lease is released. Commercial assets and learned checkpoints remain local.
+
+Separately, a read-only128-record checked paired clone counts9,573 conservative
+identity-reuse opportunities in126,896 layer entries per peer. No layer bypass
+or performance conclusion is adopted. Battle and paired trade continue from
+their original prefixes; the verified merged/int8 and title exports remain intact.
