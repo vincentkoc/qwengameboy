@@ -599,3 +599,26 @@ replay. The latest held-button admission/checker/bank negatives separately pass
 in 4.13 s. A press/release can legitimately change JOYP/IF without advancing
 clocks; the observer test checks stability of that resulting state instead of
 assuming controller input is inert. Ruff, formatting and diff checks pass.
+
+## Prepared packet protocol and DMA
+
+A second original full-memory guest uses a 32 KiB MBC3 cartridge. Ordinary
+reference instructions store tile bytes, DMA source bytes and an HRAM routine
+before the admitted LCD-off boundary. Actual execution enables LCD, starts DMA
+from HRAM, waits through copying, and reads OAM back. Both the serialized token
+bank and the one-tap phase-packet bank execute 400 checked records / 2,028 T.
+Six register pairs, IME/HALT, divider and elapsed clocks match SameBoy at every
+record. All 160 final OAM bytes match independent DMA; readback markers are
+16,16,42. CPU/phase/input histories and complete host snapshots match between
+protocols. A checkpoint at record four retains pending DMA; both variants resume
+with exact numeric/host/history equality. One test passes in 72.82 s.
+
+This qualifies the new prepared-entry profile through active per-T DMA in both
+protocols. It does not add a full-frame or commercial packet-execution claim.
+The separate 1 MiB commercial token continuation reaches 16,384 records /
+124,604 T with 658,042 physical forwards, zero numeric replay, and every precise
+reference/scalar/access comparison exact. Its first 64-record prefix remains
+identical. It is still LCD-off loading with zero completed frames. Validation
+elapsed is 421.8748 s, including checkers; this is not a steady-state benchmark.
+Report SHA-256:
+`b6a775524c3fb7171bc5909d56b3e0aa027d5cf4ebe3d85227a5f1cafd4c219a`.

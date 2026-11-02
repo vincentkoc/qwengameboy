@@ -5449,3 +5449,21 @@ checks status, timer and IF/IE against SameBoy; complete frame and disk equality
 remain exact. Latest held-button/bank/checker negatives pass separately in
 4.13 s. Ruff, formatting and diff checks pass. The longer private continuation
 has checked 512 precise-reference records so far; no new frame/M4 claim follows.
+
+## Precise prepared packet/DMA qualification
+
+The original 32 KiB MBC3 full-memory guest now executes active per-T DMA in
+both token and one-tap phase-packet weights. Each variant checks 400 records /
+2,028 T, independent CPU/divider/clocks and all 160 OAM bytes. Canonical CPU,
+phase, input and complete host states agree across protocols; pending-DMA disk
+continuation is numerically exact. One test passes in 72.82 s; Ruff/format pass.
+[Exact scope](docs/SAMEBOY_REFERENCE.md#prepared-packet-protocol-and-dma).
+
+The separate 1 MiB commercial token continuation completes its 16,384-record
+budget at 124,604 T, with all precise-reference/scalar/access comparisons exact.
+All 658,042 forwards are physical; the first 64-record prefix is unchanged.
+Zero frames are complete: this is still LCD-off loading. Report SHA-256:
+`b6a775524c3fb7171bc5909d56b3e0aa027d5cf4ebe3d85227a5f1cafd4c219a`.
+The next step retains this natural checkpoint while explicitly projecting exact
+numeric state to the qualified packet/one-tap profile. Historical model bindings
+must remain disclosed; no CPU/reference result is computed by projection.
