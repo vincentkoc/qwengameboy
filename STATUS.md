@@ -10,9 +10,15 @@ are lossy under int8 while the CPU remains exact. This uses an explicit custom
 runtime and disclosed host PPU. Prepared prefixes remain attributed explicitly.
 [Integration boundary and evidence](docs/MERGED_MODEL.md).
 
-The active gates are a continuous menu-selected battle turn, uninterrupted
-compiled post-firmware entry to title, and the full two-instance serial trade.
-They remain pending; ROM inputs are verified and available. Existing jobs and
+Uninterrupted compiled post-firmware entry now reaches a verified Red title
+frame:22,351,782 CPU/access-checked records and all23,040 final pixels match
+independent PPU replay at the fixed saved clock. Hardware firmware execution and
+full startup/animation/ordinal fidelity remain unqualified.
+[Title evidence and private export](docs/FRAME_PROOF.md#uninterrupted-compiled-cartridge-title).
+
+The active gates are a continuous menu-selected battle turn and the full
+two-instance serial trade. They remain pending; ROM inputs are verified and
+available. Existing jobs and
 latest checked prefixes are preserved. Faster packet execution and lossless
 history storage support those continuations; storage measurements establish no
 new inference speedup or game FPS. The chronological evidence below and private
@@ -57,8 +63,9 @@ locally byte-identical to the measured files; the task-owned lease is released.
 
 Independent reference, expanded compiled CPU, memory/peripheral homebrew,
 full-frame, serial primitive and local pretrained-controller gates below are
-implemented and tested. Owner-provided Red/Blue ROMs are now verified privately; bounded cartridge boot
-validation is active. Prepared battle rendering and an authentic HP application
+implemented and tested. Owner-provided Red/Blue ROMs are verified privately;
+uninterrupted post-firmware execution through the final Red title frame passes.
+Prepared battle rendering and an authentic HP application
 pass below. Continuous prepared attack resolution through both moves and return
 to FIGHT now passes, as do separate normal-evolution completion intervals.
 Menu-choice-to-turn execution, full evolution animations and authentic trade
@@ -4888,3 +4895,28 @@ frames,22,351,782 checked records/T=100,295,740. Its actual execution identity
 remains`bfd3d6d`; no buttons or reference CPU warm start are introduced. Final
 fixed-clock independent CPU-disabled PPU replay is running before any title
 pixel or screenshot claim. The original paired trade route remains active.
+
+## Verified uninterrupted compiled title
+
+The final retained image now passes independent CPU-disabled SameBoy replay
+driven solely by423,950 emitted bus writes. All23,040 pixels agree, and visual
+inspection confirms the Red title, trainer and Charmander. The selected host and
+independent captures both occur at T=100,291,163 within the fixed checked end
+clock100,295,740. Selection is the last enabled normal callback at that clock;
+there is no image search. Independent normal callbacks number1,404 versus1,400
+host completed frames, so startup/ordinal/whole-animation equivalence is excluded.
+
+All23 recorded runtime hashes match the actual`bfd3d6d` execution checkpoint.
+The preserved original compiled prefix continues through exact snapshots and
+disclosed coefficient/protocol projections, with no reference CPU warm start,
+button input or hardware boot firmware. This standalone emitted-CPU continuation
+is separate from the already verified pretrained merged-model opening proof.
+
+The meaningful160×144 PNG and adjacent structured preparation/proof receipt are
+exported privately as`latest-compiled-title.png/json`. Existing post-evolution
+and merged-opening exports remain preserved. PNG SHA-256:
+`48707a26b445be80c9c387c9e8e4d49029fa73e1e1ac01c9a18ccc96fa8a5f92`;
+independent PPU report SHA-256:
+`d299c4c366394b9228a7ae3f0cc4da81ff27ed2ca200832fe2a3d519ea2d0b2e`.
+No commercial bytes or private receipts are committed. The observation-bound
+battle and original paired trade continue from their existing prefixes.

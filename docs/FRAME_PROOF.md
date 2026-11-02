@@ -773,3 +773,47 @@ Those two tests use synthetic pixel metadata and establish admission only;
 the existing actual full-frame C proofs remain separate. Final pixels are still
 selected at the fixed checked clock, with capture-clock/ordinal differences
 retained. This change supplies no new title, startup, animation or timing claim.
+
+## Uninterrupted compiled cartridge title
+
+The retained standalone full-memory Red continuation reaches1,400 host completed
+frames,22,351,782 independently CPU/access-checked records and T=100,295,740.
+Its original compiled post-firmware entry is retained through exact checked
+snapshots and explicit one-tap/packet projections. No reference CPU warm start,
+button input or hardware boot firmware is introduced. The actual latest execution
+commit is`bfd3d6d8596114a50f632830546309f97d2fe811`; all23 recorded runtime source
+hashes match that commit, independently of the current checkout.
+
+Pinned SameBoy`1506d8046b411bd61c10cfd23c7c5c694d16535d`, with its CPU disabled,
+replays only423,950 generated bus writes through the same saved end clock.
+The final image is selected as the last enabled normal callback at that fixed
+clock, without searching pixels. Every160×144 pixel matches the original
+compiled-machine frame. Both capture clocks are100,291,163. Visual inspection
+confirms the Pokemon Red title logo, trainer and Charmander.
+
+The independent PPU observes1,404 normal callbacks versus1,400 host completed
+frames. Equal final capture clocks do not qualify startup, callback ordinals or
+the entire animation; earlier mismatches stay recorded. This is a final title
+pixel proof for uninterrupted cartridge execution from a declared post-firmware
+state. Hardware firmware and pretrained language execution are separate gates;
+this continuation uses the standalone emitted CPU and disclosed host PPU.
+
+The meaningful PNG and adjacent JSON remain private. The receipt records the
+exact source checkpoint, execution commit, verified source hashes, explicit
+preparation/continuation boundary and proof status. It exports the compiled
+machine's pixels. No reference pixels or commercial assets enter Git.
+
+| Evidence | SHA-256 |
+|---|---|
+| Checked source snapshot | `ef680e74d30a10f91768acc012d2552ff3faf5e9bd741de77442645e210946c7` |
+| CPU report | `f98612ce88c2dbe7af572097876ffa928c3a1b2c3b8cda2f049449cd73e1acfe` |
+| Independent final PPU report | `d299c4c366394b9228a7ae3f0cc4da81ff27ed2ca200832fe2a3d519ea2d0b2e` |
+| Pixel bytes | `9e5abc9ea992de28a14f47dc49601b3952b2798b2f0d5d32a0eee07f8da0fd6c` |
+| Exported PNG | `48707a26b445be80c9c387c9e8e4d49029fa73e1e1ac01c9a18ccc96fa8a5f92` |
+
+The final4,211,472-record budget takes101.984117 s setup,8,393.680942 s checked
+execution and1,577.693081 s separately reported saving on the contended local
+host. These are validation costs, without unchecked inference/FPS claims. The
+observation-bound battle continuation and original paired-trade route remain
+active; this title image establishes neither a completed menu-selected turn nor
+a trade.

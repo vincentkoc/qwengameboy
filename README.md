@@ -2,12 +2,15 @@
 
 A direct SM83 circuit compiled into Qwen3.5-compatible neural weights.
 
-**Verified compiled SM83 and merged pretrained-Qwen proofs; menu-selected Pokémon
-turns, uninterrupted title and serial trade gates remain pending.** The standalone emitted model
+**Verified compiled SM83, merged pretrained-Qwen and uninterrupted post-firmware
+title-frame proofs; menu-selected Pokémon turns and serial trade remain pending.** The standalone emitted model
 free-runs original homebrew and recurrent memory operations, checked against an
 independent scalar oracle. Stock Hugging Face checkpoint save/load reproduces
 the same generated trace. No emulator runs inside RISC-V. Private bounded
 commercial frames and learned actions are checked; ROMs and assets are excluded.
+The [compiled Red title frame](docs/FRAME_PROOF.md#uninterrupted-compiled-cartridge-title)
+matches every independent PPU pixel at the fixed saved clock. Hardware boot
+firmware and full startup/animation fidelity remain outside that result.
 
 ```sh
 uv sync --frozen --python 3.13
