@@ -16,6 +16,13 @@ independent PPU replay at the fixed saved clock. Hardware firmware execution and
 full startup/animation/ordinal fidelity remain unqualified.
 [Title evidence and private export](docs/FRAME_PROOF.md#uninterrupted-compiled-cartridge-title).
 
+The qualified generic MLP input cache is now enabled by default. An isolated
+balanced comparison reduces mean full-memory homebrew frame CPU
+66.218326→62.317357 s (5.89%), with all 79,064 CPU/access checks and eight full
+images exact. Actual frozen merged/int8 and paired-state regression also pass.
+This does not change existing loaded cartridge workers or establish game FPS.
+[Setup, steady timing and provenance](docs/PERFORMANCE.md#isolated-qualification-and-default-adoption).
+
 The active gates are a continuous menu-selected battle turn and the full
 two-instance serial trade. They remain pending; ROM inputs are verified and
 available. Existing jobs and
@@ -5089,3 +5096,29 @@ Enabled bounded Linux qualification passes 36 cases with one expected skip in
 tests, without overlapping remote work. The cache remains opt-in until that
 result is checked. Existing commercial workers and verified exports remain
 unchanged. [Actual merged proof and limits](docs/MERGED_MODEL.md#actual-merged-regression-with-mlp-input-reuse).
+
+## Isolated MLP-cache qualification and adoption
+
+The unchanged measured kernel passes all 79,064 independent CPU/access checks,
+numeric/canonical states and eight complete C/formula images over 40 balanced
+runs. Mean full-memory frame CPU is 66.218326→62.317357 s (5.89% less); wall is
+66.227142→62.325817 s. All four frame pairs improve. Setup CPU is separately
+2.169871→2.191706 s. All 45 source/oracle/dependency hashes match `935a67f`, the
+executed driver and both collected JSON reports are verified, and the E10 bank
+is unchanged. No CPU interpreter, opcode dispatch or numeric replay is added.
+
+The cache is enabled by default after real frozen merged/int8, paired full-bit
+and parallel recovery qualification. The default switch passes 21 focused
+cases in 29.44 s, plus Ruff/formatting. Existing commercial workers retain
+their loaded code. The exact isolated lease is released and independently
+confirmed unready; no commercial or learned assets were synced. The rounded
+post-warmup class estimate increases $0.93, not a total invoice.
+[Measurements, hashes and cost scope](docs/PERFORMANCE.md#isolated-qualification-and-default-adoption).
+
+Further read-only profiling identifies QKV projections as the largest measured
+matrix group. A bounded wider-tuple LRU observer finds potential reuse, while
+the small-column group already mostly hits the existing single-entry cache.
+No multi-entry projection cache or acceleration is claimed from those counts.
+The continuous battle and paired trade gates remain pending. Their unchanged
+workers continue; the earlier failed whole-game battle/RNG comparison and all
+verified exports remain preserved.

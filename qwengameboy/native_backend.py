@@ -347,7 +347,7 @@ def head_bounds(m, *, minimum_rows=1024):
 
 class NativeExecutor(Executor):
     use_ordered_rows = True
-    use_mlp_reuse = False
+    use_mlp_reuse = True
 
     def __init__(self, weights):
         if (

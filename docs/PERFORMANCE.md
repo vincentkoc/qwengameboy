@@ -3421,7 +3421,7 @@ increases $0.98. This excludes preceding warmup and is not a total invoice.
 
 ## MLP input projection reuse
 
-The replacement opt-in cache reuses only the MLP normalization and two input
+The cache reuses only the MLP normalization and two input
 projections. It requires an already valid RMS inverse with identical bits,
 identical raw consumed columns, valid gate/up projection caches and a rounded,
 finite residual without negative zero. Every hidden coordinate still contributes
@@ -3463,8 +3463,8 @@ Actual frame CPU times in ABBA order are 45.545908, 42.081882, 40.889784 and
 Loading takes 0.832559 wall/0.830598 CPU s; native original/candidate compilation
 and loading take 0.955690/1.225865 wall s. Parent CPU excludes compiler-child
 work. The approximately 7.5% mean steady CPU reduction is a contended local
-result, without isolated latency or game-FPS claims. The option remains off by
-default pending clean measurement.
+result, without isolated latency or game-FPS claims. The option stayed off by
+default for that screen; the isolated qualification below permits adoption.
 
 Final-source private comparison SHA-256:
 `2bdfdecfa21827164278e44b75f3e1904b921468f8b027d7bb380956a9add070`.
@@ -3474,3 +3474,84 @@ Actual candidate C/Python SHA-256:
 An earlier private prototype independently passes the same records/images with
 49.754028→46.155308 mean frame CPU s; it is a separate source/timing sample,
 not pooled into the final-source measurement.
+
+### Isolated qualification and default adoption
+
+The unchanged `935a67f` C implementation is qualified on a dedicated smallest
+2-vCPU/8 GiB CPU-only lease. Eight balanced ABBA/BAAB rounds run the same five
+full-memory programs, with affinity to one CPU and Torch using one thread.
+Setup and every independent check are outside steady timing. All 79,064
+retirements/access schedules, canonical/numeric states, phases, host state and
+eight complete independent C/formula images agree. Numeric replay is disabled.
+
+| Workload | Original mean CPU s | MLP reuse CPU s |
+|---|---:|---:|
+| boundary17 | 0.191318 | 0.187332 |
+| store5 | 0.047226 | 0.045683 |
+| branch512 | 3.679470 | 3.489668 |
+| halt512 | 1.950868 | 1.735045 |
+| complete striped frame | 66.218326 | 62.317357 |
+
+Frame CPU decreases 5.89%; wall means are 66.227142→62.325817 s. All four
+adjacent frame pairs improve. Frame CPU sequence is 65.810443, 62.704750,
+62.965574, 65.403367, 61.384136, 67.115886, 66.543608, 62.214967 s. Each candidate
+frame records 12,477,009 cache hits and unchanged 78,235 physical forwards.
+Frame setup CPU means are separately 2.169871→2.191706 s. This is a bounded
+standalone full-memory homebrew comparison, not commercial or merged game FPS;
+its ratio is not compounded with earlier comparisons.
+
+Compile/emit/compact/save wall costs are 10.694490/30.992491/0.025588/2.456706 s.
+Loading takes 1.404746 wall/1.404539 CPU s. Original/candidate native compilation
+and loading take 0.877766/0.878269 wall s; parent CPU excludes compiler-child
+work. Peak RSS is 3,001,664 KiB. Python 3.13.15, Torch 2.15.0+cpu, one thread
+and zero GPUs are observed. Before timing, 36 enabled bounded Linux cases pass
+with one expected skip in 130.11 s. The previously diagnosed expanded-stock
+8 GiB OOM fixture is not retried; its separate Darwin pass remains recorded.
+
+All 45 source/oracle/dependency hashes match `935a67f`; both reports and the
+executed private driver are hash-verified. The identical E10 coefficient bank
+is regenerated from original homebrew, without commercial inputs. Private
+comparison/preparation SHA-256:
+`674118dfc0d8a0ce42e9d8130ba24ed4e528f918934883d186d80b18d6266129` /
+`eafcf7e0a689c70a516dc4da8889c7a6e32550c63289f41a0d83ff411add4224`.
+
+The actual frozen merged/int8 proof additionally checks 17,632 CPU records,
+all final pixels, stock greedy choices and fresh continuation with positive
+hits. Twenty enabled parallel phase/HALT/failure-recovery cases pass in 45.62 s.
+A separate paired clone checks 128 new records per variant and every numeric
+bit against the disabled baseline. Its two caches observe 110,562/110,549 hits;
+each peer's used-column/previous arrays occupy 491,376 bytes, plus small cache
+structs. The instrumented local counters establish no performance ratio.
+Private paired-profile SHA-256:
+`4ec40facd250649731efb2fffc6a5a5bf8a852311fe46f6ae777a3adc32d7615`.
+
+This evidence permits enabling `NativeExecutor.use_mlp_reuse` by default. The
+kernel and arithmetic stay unchanged from measured source `935a67f`; callers
+can explicitly disable this derived cache. Existing running commercial workers
+retain their original loaded runtimes.
+
+After the default switch, 21 focused native/journal/positive-hit/parallel-phase
+cases pass in 29.44 s; Ruff and formatting pass. The exact task-owned lease is
+released and independently confirmed unready after collecting both reports.
+Post-warmup class runtime increases 1,110 s and the rounded reported class
+estimate increases $0.93. This excludes the period before that usage sample and
+is not a total invoice. No commercial or learned assets were synced.
+
+### Prospective projection-tuple reuse
+
+Read-only observers execute every original operation on a fixed checked paired
+clone. At 128 new records, matrices with 1..64 consumed columns and more than
+10,000 coefficients already repeat the previous QKV tuple 96.55% of the time;
+32-entry LRU reaches 98.74%. The small extra opportunity does not justify an
+output cache for that group. A distinct 1..512-column sample covers 161 QKV
+matrices per peer: previous-tuple hit rate is 28.15%, versus 41.32/41.47% at
+eight entries and 48.44/48.60% at 32. One dense output slot across the admitted
+QKV matrices occupies 5,275,648 bytes per peer, before keys and cache metadata.
+
+These are prospective numeric-input counts, not an implemented cache or a
+performance result. They inspect no opcode, address or game state. Both samples
+independently check 128 new CPU/access records without bypassing arithmetic;
+all 37 runtime-source hashes match `2110d2c`. No live continuation is changed.
+Private narrow/wide report SHA-256:
+`1f68328f68b11201766613a65a7e467a6efff758c299dc2c53eb18919921c6d5` /
+`e70d2801f7011a7ef9db7a373cec3a96aae5ea02e83166f5e27132406a2a2bda`.
