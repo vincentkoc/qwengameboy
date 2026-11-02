@@ -3558,7 +3558,8 @@ Private narrow/wide report SHA-256:
 
 ## Opt-in ordered projection-row batches
 
-The separate row-batching option is disabled by default. It groups only rows
+The row-batching option was initially disabled by default; qualified default
+adoption is recorded below. It groups only rows
 with identical complete ordered column sequences. Different rows occupy SIMD
 lanes, while each row retains the original ordered double additions, duplicate
 columns, zero-input skip and bf16 boundary. There is no column reduction
@@ -3675,3 +3676,43 @@ Private comparison/preparation SHA-256:
 `5ddba23e69055e2fca6c7b925a31d0d10f385ffe441a118e576ac2a3a78bc001`.
 Driver SHA-256:
 `f07ece3176c80fb5154351e242fe358c24d813db2a4704ca8999f6d6dad2e6a6`.
+
+### Qualified row-batching default
+
+The actual pinned Qwen3.5-0.8B merged regression enables row batches explicitly
+on source `21b81b5`. Two learned RIGHT actions generate two complete original
+homebrew frames and return observations to the preserved language cache.
+Every one of 17,632 CPU/access records matches independent replay; all 23,040
+final pixels match C and the coordinate formula. Safe disk and fresh combined
+loader continuation match language logits, every CPU numeric bit and host state.
+All 16 runtime hashes verify. The unchanged quantized language comparison
+retains 28/28 greedy choices, maximum logit error 1.765625: it remains lossy
+relative to frozen unquantized HF. There is no numeric CPU replay.
+
+The byte-identical combined bundle, final image and CPU trace match the prior
+qualified MLP-cache proof. A read-only snapshot observer sees 32,721,781 row
+batch calls, without changing returned snapshots. Private merged proof:
+`da3bb9f616d16a4c720bc62b5cb35f8275711d15023c602dc9a0e702e619d5bd`.
+A separate paired clone checks 128 new records per variant: all CPU numeric
+bits, retired/input/phase traces, controller, host and cable states agree.
+Peers record 215,750/215,998 batch calls and 32,077,344 metadata bytes each.
+All 37 runtime hashes verify; live jobs remain unchanged. Paired proof:
+`5e85253ff288f0a6a303d70db7882054109b4ae25cc2fe16bee9922189b08d83`.
+
+New executors now enable row batching by default; 24 relevant default/native,
+journal, row, MLP and parallel-phase cases pass in 36.61 s. Existing loaded
+workers keep their own code. Set `NativeExecutor.use_row_batches = False`
+before construction to select scalar rows when setup cost, metadata memory
+or the small measured HALT tradeoff matters more than sustained frame latency.
+No coefficient, serialized-state or checkpoint schema changes.
+
+After the transient final usage failure, the same endpoint recovers: the
+released lease's post-warmup class delta is 1,144 runtime seconds and a rounded
+$0.95 estimate. This excludes allocation/startup before that sample and is
+not a total invoice. Released/unready state was independently verified once.
+
+The local merged run also identifies the next latency target: learned prefills
+cost 156.424111/149.236284 wall seconds (155.816095/146.733410 CPU), while
+its actual CPU frames cost 42.098510/45.477593 wall seconds. These are
+contended functional costs, not an isolated row-batching comparison. The
+learned-language path remains separate from the exact emitted SM83 circuit.

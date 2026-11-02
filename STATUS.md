@@ -5245,3 +5245,35 @@ read-only run on the same task lease recovers both exact-hash JSON reports.
 The lease is released and independently confirmed unready. Final usage API
 returns Service Unavailable, recorded as a reporting gap with no invented
 cost. [Exact timings, hashes, setup and tradeoff](docs/PERFORMANCE.md#isolated-row-batching-comparison).
+
+## Row batches qualified for new executors
+
+Actual pinned Qwen3.5-0.8B plus exact emitted CPU passes with row batching:
+two learned RIGHT actions and two completed homebrew frames; 17,632
+independently replayed CPU/access records, all C/formula pixels, exact safe
+disk/fresh-loader language and CPU continuation. The combined bundle, CPU
+trace and frame are byte-identical to the qualified MLP-cache proof. All 16
+runtime hashes verify; the unchanged lossy learned int8 comparison retains
+28/28 greedy choices with maximum logit error 1.765625. Read-only observers
+record 32,721,781 actual row-batch calls. Merged report SHA-256:
+`da3bb9f616d16a4c720bc62b5cb35f8275711d15023c602dc9a0e702e619d5bd`.
+
+A fixed paired clone checks 128 new records per variant: all CPU numeric
+bits, traces, inputs, phases, host/controller and cable states agree. All
+37 runtime hashes verify; live jobs stay unchanged. Paired report SHA-256:
+`5e85253ff288f0a6a303d70db7882054109b4ae25cc2fe16bee9922189b08d83`.
+
+Row batches now default on for new executors after 24 relevant default smoke
+cases pass in 36.61 s. The measured 4.03455% frame gain trades about 0.906 s
+setup CPU, 32 MB metadata and a 0.60955% higher HALT mean. Scalar-row opt-out
+remains available. Existing loaded workers and E10 coefficients do not change.
+The final usage endpoint recovers: post-warmup class delta 1,144 seconds and
+rounded $0.95 estimate, excluding earlier startup and not an invoice.
+[Exact qualification and remaining latency target](docs/PERFORMANCE.md#qualified-row-batching-default).
+
+Learned prefills cost roughly 150–156 wall seconds in the actual local merged
+proof, versus 42–45 s for its CPU frames. The next independent target is to
+profile that learned path while preserving exact integer-product semantics,
+frozen weights, action choices and the separate generated CPU boundary.
+The visible battle menu/static pass and failed whole-C timing gate remain
+recorded above; no M4 or completed trade claim is added.
