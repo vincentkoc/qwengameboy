@@ -622,3 +622,33 @@ identical. It is still LCD-off loading with zero completed frames. Validation
 elapsed is 421.8748 s, including checkers; this is not a steady-state benchmark.
 Report SHA-256:
 `b6a775524c3fb7171bc5909d56b3e0aa027d5cf4ebe3d85227a5f1cafd4c219a`.
+
+## Fixed HALT sample and IRQ comparison groups
+
+`SameBoyCompare` is a test-only comparator, separate from emitted execution and
+the scalar/access checker. Pinned `GB_run` can return a final halted sampling
+M-cycle together with interrupt dispatch. The comparator admits only that fixed
+pair: an emitted 4 T idle-HALT record with a newly pending enabled IRQ, followed
+by exactly one emitted 20 T IRQ record. Before the independent call, the CPU
+must already be halted with IME enabled. The independent call must end at an
+IRQ vector exactly 20 T beyond the first compiled record. The second record
+must then match every observed CPU field and the unchanged raw 8 MHz clock.
+No independent call occurs for that second record. Incomplete groups cannot
+qualify a checkpoint; no repeated record search or clock offset is permitted.
+
+The original VBlank guest passes 16,425 actual records / 65,772 T, including
+one fixed group and the guest-written marker. A malformed second record is
+rejected without another reference call. The separate original timer guest
+still rejects its known four-T sampling gap: a compiled IRQ20 versus a C24
+call has no emitted HALT4 record to group. The two cases pass in 32.65 s.
+These checks change no CPU, timer or PPU timing rule and do not resolve the two
+older timer expected failures.
+
+The private commercial record 38,333 stops at T=230,800 with a 4 T HALT sample;
+SameBoy returns that sample plus IRQ dispatch at T=230,820. A fixed one-record
+audit emits the next IRQ20 without stepping C again. All CPU/status/timer/IF/IE
+fields and raw clocks then match exactly at compiled record 38,334. The complete
+emitted/scalar trace remains unchanged; this establishes comparison granularity,
+not an emulator correction. Zero host frames are complete at that endpoint.
+CPU trace SHA-256:
+`8521ed23efa4a37668fafb8a617d3ae2157daede8b53cb341af0e11fbe870bf9`.

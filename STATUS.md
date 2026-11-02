@@ -5467,3 +5467,25 @@ Zero frames are complete: this is still LCD-off loading. Report SHA-256:
 The next step retains this natural checkpoint while explicitly projecting exact
 numeric state to the qualified packet/one-tap profile. Historical model bindings
 must remain disclosed; no CPU/reference result is computed by projection.
+
+## Exact HALT/IRQ comparison boundary
+
+The private packet continuation reaches record 38,333 before a boundary-shape
+mismatch: an emitted HALT4 returns before SameBoy's combined HALT4+IRQ20 call.
+A fixed single-next-record audit matches every CPU/status/timer/IF/IE field and
+raw clock at record 38,334 / T=230,820, without another C call or clock change.
+No completed frame is claimed at that endpoint.
+
+The new test-only comparator admits exactly that pair and requires an exact
+endpoint; incomplete groups cannot qualify a checkpoint. Its original VBlank
+guest passes 16,425 actual records / 65,772 T with one group. A separate timer
+guest still rejects its known four-T gap. Two cases pass in 32.65 s; malformed
+IRQ continuation is rejected without advancing C. Ruff/format pass. Production
+CPU/peripheral timing is unchanged.
+[Fixed grouping contract and evidence](docs/SAMEBOY_REFERENCE.md#fixed-halt-sample-and-irq-comparison-groups).
+
+The stream resumes from the checked grouped endpoint with historical model
+lineage retained, toward two complete frames. Each actual record remains
+separately scalar/access checked; precise C checking uses the disclosed fixed
+groups. The prior token checkpoint, divergent comparison evidence and successful
+one-record audit remain private and retained.
