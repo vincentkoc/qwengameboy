@@ -8,12 +8,19 @@
 #include <float.h>
 
 typedef struct {
+    int rows,columns;int32_t *row_ids,*cols;double *values;
+} RowBatch;
+typedef struct {
+    RowBatch *groups;int32_t *row_group;int count;uint64_t calls;
+} RowBatches;
+typedef struct {
     int32_t *rows, *cols; double *values; int n, height, width;
     int32_t *used; float *previous, *cached; int nused; uint64_t *profile;
     int32_t *row_ptr,*row_order,*col_ptr,*col_order;uint8_t *dirty;
     int32_t *dirty_rows;int valid,changed_rows;
     int32_t *runs;int run_count;int nonzero_rows,track_nonzero;
     int32_t *ordered_cols;double *ordered_values;
+    RowBatches *batches;
 } Matrix;
 typedef struct {
     uintptr_t *addresses;uint32_t *values;size_t capacity,count;int overflow;
@@ -137,6 +144,21 @@ static float silu(float x) {
     if(x<=-104.0f && isfinite(x))return -0.0f;
     return x/(1.0f+expf(-x));
 }
+static inline __attribute__((always_inline)) void mat_row(Matrix *m,const float *x,int row) {
+    double value=0;
+    if(m->ordered_cols) {
+        for(int j=m->row_ptr[row];j<m->row_ptr[row+1];j++) {
+            int col=m->ordered_cols[j];
+            if(x[col]!=0.0f)value+=m->ordered_values[j]*(double)x[col];
+        }
+    } else for(int j=m->row_ptr[row];j<m->row_ptr[row+1];j++) {
+        int i=m->row_order[j];
+        if(x[m->cols[i]]!=0.0f)value+=m->values[i]*(double)x[m->cols[i]];
+    }
+    float rounded=bf((float)value);
+    if(m->track_nonzero)m->nonzero_rows+=(rounded!=0.0f)-(m->cached[row]!=0.0f);
+    m->cached[row]=rounded;m->dirty[row]=0;
+}
 static void mat(Matrix *m, const float *x, float *y, double *scratch) {
     uint64_t start=profiling?now_ns():0;
     int changed=0,count=0;
@@ -166,22 +188,38 @@ static void mat(Matrix *m, const float *x, float *y, double *scratch) {
     m->changed_rows=count;
     if(profiling){m->profile[0]++;m->profile[2]+=changed;}
     if(profiling && !changed)m->profile[1]++;
-    for(int r=0;r<count;r++) {
-        int row=m->dirty_rows[r];double value=0;
-        if(m->ordered_cols) {
-            for(int j=m->row_ptr[row];j<m->row_ptr[row+1];j++) {
-                int col=m->ordered_cols[j];
-                if(x[col]!=0.0f)value+=m->ordered_values[j]*(double)x[col];
+    RowBatches *batches=m->batches;
+    if(!batches)for(int r=0;r<count;r++)mat_row(m,x,m->dirty_rows[r]);
+    else for(int r=0;r<count;r++) {
+        int row=m->dirty_rows[r],group=batches->row_group[row];
+        if(group>=0) {
+            if(!m->dirty[row])continue;
+            RowBatch *batch=batches->groups+group;
+            /* Rows sharing the complete ordered input sequence become dirty
+               together. SIMD lanes are independent rows; each row retains its
+               original left-to-right double additions, including duplicates. */
+            for(int base=0;base<batch->rows;base+=8) {
+                int width=batch->rows-base;if(width>8)width=8;
+                double sums[8]={0};
+                for(int j=0;j<batch->columns;j++) {
+                    float input=x[batch->cols[j]];
+                    if(input!=0.0f) {
+                        const double *coefficients=batch->values+(size_t)j*batch->rows+base;
+                        #if defined(__clang__)
+                        #pragma clang loop vectorize(enable) interleave(disable)
+                        #endif
+                        for(int k=0;k<width;k++)sums[k]+=coefficients[k]*(double)input;
+                    }
+                }
+                for(int k=0;k<width;k++) {
+                    int target=batch->row_ids[base+k];float rounded=bf((float)sums[k]);
+                    if(m->track_nonzero)m->nonzero_rows+=(rounded!=0.0f)-(m->cached[target]!=0.0f);
+                    m->cached[target]=rounded;m->dirty[target]=0;
+                }
             }
-        } else for(int j=m->row_ptr[row];j<m->row_ptr[row+1];j++) {
-            int i=m->row_order[j];
-            if(x[m->cols[i]]!=0.0f)value+=m->values[i]*(double)x[m->cols[i]];
+            batches->calls++;continue;
         }
-        float rounded=bf((float)value);
-        /* Count only residual producers. NaNs/infinities count as nonzero;
-           invalidation retains both this count and its cached row values. */
-        if(m->track_nonzero)m->nonzero_rows+=(rounded!=0.0f)-(m->cached[row]!=0.0f);
-        m->cached[row]=rounded;m->dirty[row]=0;
+        mat_row(m,x,row);
     }
     m->valid=1;if(y)memcpy(y,m->cached,m->height*sizeof(float));
     if(profiling)m->profile[3]+=now_ns()-start;

@@ -17,6 +17,25 @@ I = c.POINTER(c.c_int32)
 D = c.POINTER(c.c_double)
 
 
+class RowBatch(c.Structure):
+    _fields_ = [
+        ("rows", c.c_int),
+        ("columns", c.c_int),
+        ("row_ids", I),
+        ("cols", I),
+        ("values", D),
+    ]
+
+
+class RowBatches(c.Structure):
+    _fields_ = [
+        ("groups", c.POINTER(RowBatch)),
+        ("row_group", I),
+        ("count", c.c_int),
+        ("calls", c.c_uint64),
+    ]
+
+
 class Matrix(c.Structure):
     _fields_ = [
         ("rows", I),
@@ -44,6 +63,7 @@ class Matrix(c.Structure):
         ("track_nonzero", c.c_int),
         ("ordered_cols", I),
         ("ordered_values", D),
+        ("batches", c.POINTER(RowBatches)),
     ]
 
 
@@ -202,7 +222,45 @@ def fp(a):
     return a.ctypes.data_as(P)
 
 
-def matrix(m, *, track_nonzero=False, ordered_rows=False):
+def row_batches(m, row_ptr, row_order):
+    """Group identical ordered column sequences without changing any row sum."""
+    if len(m.values) < 512:
+        return None
+    columns = m.cols[row_order]
+    patterns = {}
+    for row in np.flatnonzero(np.diff(row_ptr)):
+        key = columns[row_ptr[row] : row_ptr[row + 1]].tobytes()
+        patterns.setdefault(key, []).append(int(row))
+    grouped = [rows for rows in patterns.values() if len(rows) >= 4]
+    if not grouped:
+        return None
+    row_group = np.full(m.shape[0], -1, np.int32)
+    groups = (RowBatch * len(grouped))()
+    owners = [groups, row_group]
+    for index, rows in enumerate(grouped):
+        row_ids = np.array(rows, np.int32)
+        first = rows[0]
+        cols = np.ascontiguousarray(columns[row_ptr[first] : row_ptr[first + 1]])
+        values = np.ascontiguousarray(
+            np.stack(
+                [m.values[row_order[row_ptr[row] : row_ptr[row + 1]]] for row in rows],
+                axis=1,
+            ),
+            dtype=np.float64,
+        )
+        row_group[row_ids] = index
+        owners.extend([row_ids, cols, values])
+        groups[index] = RowBatch(
+            len(rows),
+            len(cols),
+            row_ids.ctypes.data_as(I),
+            cols.ctypes.data_as(I),
+            values.ctypes.data_as(D),
+        )
+    return RowBatches(groups, row_group.ctypes.data_as(I), len(grouped)), owners
+
+
+def matrix(m, *, track_nonzero=False, ordered_rows=False, grouped_rows=False):
     m.rows = np.ascontiguousarray(m.rows, dtype=np.int32)
     m.cols = np.ascontiguousarray(m.cols, dtype=np.int32)
     used, counts = np.unique(m.cols, return_counts=True)
@@ -244,6 +302,7 @@ def matrix(m, *, track_nonzero=False, ordered_rows=False):
         if ordered_rows and len(m.values) >= 512
         else None
     )
+    m.native_batches = row_batches(m, row_ptr, row_order) if grouped_rows else None
     return Matrix(
         m.rows.ctypes.data_as(I),
         m.cols.ctypes.data_as(I),
@@ -266,6 +325,7 @@ def matrix(m, *, track_nonzero=False, ordered_rows=False):
         int(track_nonzero),
         m.native_ordered[0].ctypes.data_as(I) if m.native_ordered is not None else None,
         m.native_ordered[1].ctypes.data_as(D) if m.native_ordered is not None else None,
+        c.pointer(m.native_batches[0]) if m.native_batches is not None else None,
     )
 
 
@@ -348,6 +408,7 @@ def head_bounds(m, *, minimum_rows=1024):
 class NativeExecutor(Executor):
     use_ordered_rows = True
     use_mlp_reuse = True
+    use_row_batches = False
 
     def __init__(self, weights):
         if (
@@ -419,6 +480,7 @@ class NativeExecutor(Executor):
                             layer["maps"][n],
                             track_nonzero=n in ("out_proj", "down_proj"),
                             ordered_rows=self.use_ordered_rows,
+                            grouped_rows=self.use_row_batches,
                         )
                         for n in names
                     ]

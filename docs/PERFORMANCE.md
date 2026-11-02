@@ -3555,3 +3555,67 @@ all 37 runtime-source hashes match `2110d2c`. No live continuation is changed.
 Private narrow/wide report SHA-256:
 `1f68328f68b11201766613a65a7e467a6efff758c299dc2c53eb18919921c6d5` /
 `e70d2801f7011a7ef9db7a373cec3a96aae5ea02e83166f5e27132406a2a2bda`.
+
+## Opt-in ordered projection-row batches
+
+The separate row-batching option is disabled by default. It groups only rows
+with identical complete ordered column sequences. Different rows occupy SIMD
+lanes, while each row retains the original ordered double additions, duplicate
+columns, zero-input skip and bf16 boundary. There is no column reduction
+reordering, contraction, opcode dispatch or architectural-state inspection.
+Executor-owned immutable metadata is excluded from snapshots and rebuilt on
+restore; the E10 coefficients remain unchanged. Clang confirms two-wide row
+vectorization with floating-point contraction disabled.
+
+Static analysis finds 53.68% of the large QKV matrices' coefficients and all
+large Z coefficients in groups of at least four matching rows. This establishes
+an implementation opportunity, not a speedup. Private static-report SHA-256:
+`3ea6dafc0a8598de960e4175a2181038d0e94a5256c70c0b898ebf447ede5714`.
+
+An initial enabled selection passes 47 cases with one expected skip in 147.74 s.
+The first full-memory ABBA screen matches all 39,532 independent CPU/access
+checks, canonical/numeric states and four complete C/formula images. Frame CPU
+means are 40.751865→39.135144 s, but boundary/HALT means regress, so adoption is
+not justified. The exact measured first kernel is retained privately. Report:
+`e90d6ceddf43ac4e8246c07662af127404bd02320e8c3d7bf9c00252bc43ea5a`.
+
+A separate scalar path moves the null-batch check outside the dirty-row loop.
+Its pre-inlining selection passes 47 cases with one skip in 158.72 s. Explicit
+row-helper inlining is verified at both call sites. The final source passes
+three NumPy/raw projection cases in 6.12 s, including cancellation, duplicate
+columns, signed zero, subnormals, infinities/NaNs and partial updates, plus 13
+native/journal/actual one-tap stock HF cases in 91.50 s.
+
+The refined ABBA screen again matches all 39,532 records, full numeric state
+and four independent images. Both executables use the qualified default MLP
+cache, without numeric replay. The original `52b1f1d` C receives only an unused
+pointer after `Matrix.ordered_values` to match the new ABI; its arithmetic is
+unchanged. Actual original/adapted baseline SHA-256:
+`c1b6573bb239a1c436f792b81dcfd49a6e6032645a321b22af947891df047c51` /
+`c7c19629c06c7c40b749ae08c6e1d6ce705d82f2a65029c71b210bd64aecf558`.
+
+| Workload | Original mean CPU s | Row batching CPU s |
+|---|---:|---:|
+| boundary17 | 0.144328 | 0.149299 |
+| store5 | 0.036342 | 0.033371 |
+| branch512 | 2.776446 | 2.874868 |
+| halt512 | 1.365447 | 1.760044 |
+| complete striped frame | 53.115366 | 49.389492 |
+
+Frame wall means are 53.854590→49.979927 s; separate setup CPU means are
+1.530743→2.335121 s. Frame CPU sequence is 48.389000, 46.333778, 52.445205,
+57.841731 s: the substantial baseline drift and small-program regressions
+prevent a portable conclusion. Candidate frame metadata arrays occupy
+32,077,344 bytes plus small structs, with 16,451,204 batch calls per frame.
+Loading costs 0.779171 wall/0.778427 CPU s; baseline/candidate native compilation
+and loading cost 1.009377/0.806729 wall s, excluding compiler-child CPU.
+
+The local screen runs after qualification; an earlier accidentally overlapping
+attempt is discarded without using its timings. These are contended local
+measurements, not isolated latency, merged performance or game FPS. A bounded
+smallest-class CPU-only comparison will decide whether to retain this option.
+Refined private report SHA-256:
+`e95be6c8e92f88c6bfe1f111f8c210988da432b0f7a24ee67c5ea9082997abeb`.
+Final C/Python SHA-256:
+`a456607cc2176af01c5ae29d748aef1a8580b7e05034f0e8db227656c674c4ab` /
+`c13b80d06c1ef0923ed5ef686ef270f65386d920fc956c59b514f8e5b8d9c4ae`.

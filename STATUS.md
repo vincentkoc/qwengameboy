@@ -5122,3 +5122,47 @@ No multi-entry projection cache or acceleration is claimed from those counts.
 The continuous battle and paired trade gates remain pending. Their unchanged
 workers continue; the earlier failed whole-game battle/RNG comparison and all
 verified exports remain preserved.
+
+## Opt-in ordered row-batching spike
+
+A separate disabled-by-default tensor option groups projection rows only when
+their complete ordered input-column sequences match. Independent SIMD lanes
+retain each row's original double-addition order, duplicate columns, zero-input
+skip and bf16 boundary. Coefficients and row metadata remain executor-owned;
+the emitted CPU bank and host boundary do not change. This contains no opcode
+or guest-address dispatch.
+
+Three focused NumPy/raw-projection cases pass in 4.29 s, including restore,
+numeric rewind, cancellation, duplicate columns, signed zero and partial input
+updates. An enabled native/journal/reduction, actual one-tap stock HF,
+merged/int8 and parallel phase selection passes 47 cases with one expected skip
+in 147.74 s. Clang confirms two-wide independent-row vectorization with
+floating-point contraction disabled. No acceleration is claimed yet.
+
+A local full-memory ABBA screen is running after qualification. Its original
+kernel receives only an unused pointer field to match the new Matrix ABI;
+original arithmetic is unchanged. One accidentally overlapping first screen
+was discarded before completion, and none of its timings are used. Existing
+commercial jobs and verified exports stay unchanged. The qualified default MLP
+cache remains enabled independently of this new row-batching option.
+
+The first corrected screen passes all 39,532 CPU/access checks, complete
+numeric/canonical states and four C/formula images. Mean frame CPU is
+40.751865→39.135144 s, but boundary and HALT programs regress, so this does not
+justify adoption. Its exact measured source is retained privately, along with
+report SHA-256
+`e90d6ceddf43ac4e8246c07662af127404bd02320e8c3d7bf9c00252bc43ea5a`.
+A scalar fast-path refinement first passes the same 47 enabled cases with one
+skip in 158.72 s. Explicit helper inlining then passes three raw/NumPy cases,
+now including infinity/NaN input vectors, in 6.12 s and 13 native/journal/actual
+stock cases in 91.50 s. Its separately sequenced ABBA screen is running. No
+new default, isolated speedup or commercial result is claimed.
+
+The refined screen completes all 39,532 checks and four independent images.
+Mean frame CPU is 53.115366→49.389492 s, but baseline frame CPU drifts
+48.389000→57.841731 s and small-program regressions persist. This is local
+contended evidence only. Report SHA-256:
+`e95be6c8e92f88c6bfe1f111f8c210988da432b0f7a24ee67c5ea9082997abeb`.
+The option stays disabled; a bounded smallest-class CPU-only comparison will
+decide retention. The qualified default MLP cache and existing commercial
+workers remain unchanged. [Exact source, ABI adaptation and costs](docs/PERFORMANCE.md#opt-in-ordered-projection-row-batches).
