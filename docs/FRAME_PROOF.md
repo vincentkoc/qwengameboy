@@ -871,3 +871,31 @@ boundary. Future actions are counted as unstarted, never executed or silently
 removed. This remains an independent C button/frame-count comparison; C and
 host frame deadlines are not equal input T-cycles. It does not imply whole-game
 agreement or qualify partially executed actions.
+
+## Coarse C interrupt boundary in prepared battle replay
+
+A bounded private diagnosis on `5e38837` replays the original pinned
+`08c291b3396e57152796f2c7eb2cf859ff52ba0e` C preparation exactly, then
+compares actual full-memory end-of-M and start-of-M emitted banks separately.
+Both independently scalar-checked first retirements enter interrupt vector
+`0x0040` in 20 T-cycles. The C call instead reaches `0x2024` after the vector's
+jump and reports 16 cycles. Registers, stack pointer, IF/IE and mapper agree.
+The unchanged C implementation handles interrupt entry before fetching the
+handler opcode and charges only that opcode's cycles. These are different
+retirement boundaries and peripheral clock timelines, before any PPU image
+comparison. Neither changing bus sampling nor comparing one C call to one
+compiled retirement resolves it. The known EI/HALT limitations also remain.
+
+The old end-M file lacks declarative RAM slots and is rejected before model
+execution. Its already existing RAM-declared counterpart has all 5,285 numeric
+tensors byte-identical, verified before the corrected diagnosis; no coefficient
+or initial RAM change is needed. Each corrected bank executes 63 physical
+forwards and one independently checked retirement. The two C preparations
+match the saved state, summary and pixels exactly. Private report SHA-256:
+`9c8e3d020295565f2a5ca05c7d83a7175b9029054e54a52184ec14a546f2c688`.
+
+This characterizes the reference boundary, not a corrected battle or proof
+that the host PPU is temporally accurate. The failed whole-game comparison
+remains failed. No reference timing is repaired by fitting clocks, and no
+reference result becomes compiled CPU input. Precise SameBoy homebrew
+timer/interrupt checks remain the separate hardware-timing evidence.

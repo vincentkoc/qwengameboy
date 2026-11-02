@@ -5346,3 +5346,21 @@ commercial workers are unchanged.
 The next independent gate compares frozen end/start-M banks against the
 exact pinned C battle preparation. Whole-game battle timing and completed
 trade remain open; the verified visible menu is not an M4 pass.
+
+## Initial battle reference boundary diagnosed
+
+The exact pinned C preparation replays successfully for frozen end/start-M
+full-memory banks. Each bank's first actual interrupt retirement matches the
+scalar oracle: PC `0040`, 20 T-cycles, 63 physical forwards. The unchanged
+C step includes the handler jump, returns PC `2024`, and charges only 16
+cycles. Its interrupt/handler boundary and peripheral timeline therefore
+differ before image checking. This does not establish a host PPU defect or
+repair the failed whole-game battle gate. Report SHA-256:
+`9c8e3d020295565f2a5ca05c7d83a7175b9029054e54a52184ec14a546f2c688`.
+
+An initial admission failure uses an old checkpoint without RAM metadata;
+the corrected existing bank's 5,285 numeric tensors are byte-identical.
+No re-emission, guest RAM edit, reference-clock adjustment or live-job change
+is made. Next is comparison-only grouping to characterize the later divergence,
+while precise SameBoy homebrew timing remains a separate check.
+[Exact reference boundary and limits](docs/FRAME_PROOF.md#coarse-c-interrupt-boundary-in-prepared-battle-replay).
