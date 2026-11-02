@@ -5299,3 +5299,26 @@ continuation. Ruff/format checks pass after removing a test-only unused
 binding. Next is the same pinned 0.8B merged proof with the option enabled;
 there is no model speedup claim or default adoption yet.
 [Arithmetic proof and operator scope](docs/PERFORMANCE.md#exact-bounded-learned-integer-products).
+
+## Actual learned-product proof and autocast correction
+
+The pinned 0.8B merged regression passes on `12bf95c`: two actual RIGHT
+actions, two generated homebrew frames, 17,632 CPU/access records, all
+independent C/formula pixels, exact disk/fresh-loader continuation. All
+language token segments, compiled trace, final frame and combined bundle
+match the original integer-kernel run. All 16 runtime hashes verify; 2,232
+bounded products execute. The lossy language comparison stays 28/28 greedy
+choices with maximum error 1.765625. Private report SHA-256:
+`60969b51e7706854cb887bf87ef925c80ade175f1a6344eaed3de3b17690b658`.
+
+Learned prefills take 13.181865/16.339340 wall seconds versus the earlier
+156.424111/149.236284 s; these are contended functional costs. No game-FPS
+or isolated model speedup is inferred. A matched resident-model ABBA prompt
+comparison is next.
+
+A separate CPU-bf16-autocast test catches reduced GEMM precision despite
+explicit float32 operands. The helper now disables autocast locally without
+changing the caller's context, and reduced float-matmul settings keep original
+integer dispatch. Fifty-seven arithmetic/projection/mixed-Qwen cache, CPU
+isolation and disk cases pass in 12.33 s. Default remains off pending the
+matched comparison. [Exact source and qualification](docs/PERFORMANCE.md#actual-frozen-learned-product-regression-and-precision-boundary).

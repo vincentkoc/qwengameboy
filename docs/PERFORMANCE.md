@@ -3750,3 +3750,29 @@ and an actual mixed-attention Qwen model's cached logits, generated CPU
 state and safe disk continuation. The positive projection tests reject any
 accidental use of the original integer kernel. The pinned 0.8B proof is next;
 no learned-model latency reduction is claimed from these operator results.
+
+### Actual frozen learned-product regression and precision boundary
+
+The same pinned 0.8B merged proof runs with the option explicitly enabled on
+source `12bf95c`: two learned RIGHT actions, 17,632 independently replayed
+CPU/access records, all C/formula pixels and exact disk/fresh-loader continuation.
+All language token segments, the generated CPU trace, final frame and combined
+checkpoint match the original integer-kernel proof. All 16 runtime hashes
+verify; 2,232 bounded learned products execute. The lossy int8/unquantized
+comparison remains 28/28 greedy choices with maximum error 1.765625.
+Private report SHA-256:
+`60969b51e7706854cb887bf87ef925c80ade175f1a6344eaed3de3b17690b658`.
+
+Its learned prefill costs 13.181865/16.339340 wall seconds versus the earlier
+156.424111/149.236284 s on the same fixed language segments. CPU-frame costs
+vary under the protected local commercial jobs; these are functional costs,
+not an isolated end-to-end comparison. A matched resident-model ABBA prompt
+comparison is next, with setup and bitwise cache/logit checking outside timing.
+
+A new outer CPU-bf16-autocast regression initially fails: dtype conversion alone
+does not prevent autocast from reducing GEMM precision. The helper now disables
+CPU autocast locally, preserving the caller's context, and requires highest
+FP32 matmul precision. Reduced-precision callers retain the original integer
+dispatch. Fifty-seven arithmetic/projection and mixed-Qwen continuation cases
+pass in 12.33 s, including the new autocast and fallback regressions. The option
+is still disabled by default until the matched comparison completes.

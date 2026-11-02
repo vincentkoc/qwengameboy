@@ -21,20 +21,25 @@ def bounded_int8_product(left, right):
         or right.ndim != 2
         or left.shape[1] != right.shape[0]
         or not 0 < left.shape[1] <= 131071
+        or torch.get_float32_matmul_precision() != "highest"
     ):
-        raise ValueError("bounded products require compatible CPU int8 matrices within int32 range")
+        raise ValueError(
+            "bounded products require compatible CPU int8 matrices within int32 range "
+            "and highest FP32 precision"
+        )
     result = None
-    for start in range(0, left.shape[1], 1024):
-        # 1024 * 128**2 == 2**24: every integer product and partial
-        # sum is exactly representable in FP32, in any addition order.
-        partial = torch.mm(
-            left[:, start : start + 1024].float(),
-            right[start : start + 1024].float(),
-        ).to(torch.int32)
-        if result is None:
-            result = partial
-        else:
-            result.add_(partial)
+    with torch.autocast("cpu", enabled=False):
+        for start in range(0, left.shape[1], 1024):
+            # 1024 * 128**2 == 2**24: every integer product and partial
+            # sum is exactly representable in FP32, in any addition order.
+            partial = torch.mm(
+                left[:, start : start + 1024].float(),
+                right[start : start + 1024].float(),
+            ).to(torch.int32)
+            if result is None:
+                result = partial
+            else:
+                result.add_(partial)
     return result
 
 
@@ -87,6 +92,7 @@ class Int8Linear(nn.Module):
             self.use_bounded_fp32
             and x.device.type == "cpu"
             and min(self.in_features, self.out_features) >= 512
+            and torch.get_float32_matmul_precision() == "highest"
         ):
             product = bounded_int8_product(quantized, self.qweight)
         else:

@@ -64,13 +64,25 @@ def test_bounded_products_keep_noncontiguous_integer_inputs_unchanged():
     assert torch.equal(left, original[0]) and torch.equal(right, original[1])
 
 
+def test_bounded_products_keep_ieee_precision_under_cpu_autocast():
+    torch.manual_seed(193)
+    left = torch.randint(-128, 128, (3, 1025), dtype=torch.int8)
+    right = torch.randint(-128, 128, (1025, 17), dtype=torch.int8)
+    expected = left.to(torch.int64) @ right.to(torch.int64)
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        actual = bounded_int8_product(left, right)
+        assert torch.is_autocast_enabled("cpu")
+    assert torch.equal(actual.to(torch.int64), expected)
+
+
 @pytest.mark.parametrize(
     "features,outputs,rows", [(512, 512, 1), (1024, 513, 8), (1025, 512, 3), (3584, 1024, 2)]
 )
 @pytest.mark.parametrize("bias", [False, True])
 @pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32])
+@pytest.mark.parametrize("autocast", [False, True])
 def test_opt_in_bounded_language_projection_is_bit_exact(
-    features, outputs, rows, bias, dtype, monkeypatch
+    features, outputs, rows, bias, dtype, autocast, monkeypatch
 ):
     torch.manual_seed(193)
     module = Int8Linear.from_linear(torch.nn.Linear(features, outputs, bias=bias).to(dtype))
@@ -85,10 +97,30 @@ def test_opt_in_bounded_language_projection_is_bit_exact(
         raise AssertionError("bounded projection unexpectedly used the original kernel")
 
     monkeypatch.setattr(torch, "_int_mm", unexpected_integer_kernel)
-    actual = module(x)
+    with torch.autocast("cpu", dtype=torch.bfloat16, enabled=autocast):
+        actual = module(x)
     assert torch.equal(actual.view(torch.uint8), expected.view(torch.uint8))
     assert module.state_dict().keys() == before.keys()
     assert all(torch.equal(value, before[name]) for name, value in module.state_dict().items())
+
+
+def test_reduced_matmul_precision_rejects_direct_helper_and_keeps_integer_dispatch(monkeypatch):
+    from qwengameboy import language_int8
+
+    module = Int8Linear.from_linear(torch.nn.Linear(512, 512).to(torch.bfloat16))
+    x = torch.randn(1, 512).to(torch.bfloat16)
+    module.use_bounded_fp32 = False
+    expected = module(x)
+    module.use_bounded_fp32 = True
+    monkeypatch.setattr(torch, "get_float32_matmul_precision", lambda: "high")
+    with pytest.raises(ValueError, match="compatible CPU int8"):
+        bounded_int8_product(torch.ones((1, 512), dtype=torch.int8), module.qweight)
+
+    def unexpected_float_kernel(*args):
+        raise AssertionError("reduced-precision mode must retain integer dispatch")
+
+    monkeypatch.setattr(language_int8, "bounded_int8_product", unexpected_float_kernel)
+    assert torch.equal(module(x).view(torch.uint8), expected.view(torch.uint8))
 
 
 @pytest.mark.parametrize("kind", ["dtype", "rank", "shape", "zero", "overflow"])
