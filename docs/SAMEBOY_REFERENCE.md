@@ -754,3 +754,26 @@ Its private compiled PNG/JSON export discloses the prepared start, exact source
 checkpoint and source hashes. It contains entering trainers and an empty text
 box; no whole-turn or autonomous gameplay claim follows. The continued source
 snapshot remains immutable while the next bounded stream runs.
+
+## Prepared timer write conflict matrix
+
+Twenty-four new original 32 KiB MBC3/phase-packet guests exercise TIMA and TMA
+writes at six alignments using both LDH and the faster LD (C),A instruction.
+Twenty-three complete programs match every checked independent CPU/status/
+timer/IF/IE/raw-clock boundary, all scalar/access checks and the exact physical
+write observer clocks. Immediate LD A,(C) readback checks writes suppressed
+during reload before a later timer edge can hide an incorrect stored byte.
+
+The remaining case is an explicit negative: a fast TIMA write cancels pending
+reload, while pinned SameBoy retains IF.2. At the first discrepancy every other
+CPU/timer field and raw clock agrees; both TIMA values are 66 hex and IF is
+00 versus 04. The comparator rejects that boundary. This rechecks the existing
+known oracle limitation; it does not normalize the IRQ or change the host's
+hardware-backed cancellation behavior. No exact positive comparison is claimed
+for the remainder of that cancelled guest.
+
+A saved four-T pending overflow also resumes through reload, ignored/accepted
+writes and readback with exact CPU numeric state/position, host, input, phase
+and retirement traces. All 24 cases pass in 17.06 s; Ruff/format/diff checks pass.
+These are functional validation costs, not latency measurements. Production
+CPU coefficients, peripheral rules and protected running streams are unchanged.

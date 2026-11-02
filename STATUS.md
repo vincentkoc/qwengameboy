@@ -5641,3 +5641,19 @@ quote preview is disabled; custody/elapsed evidence and that exact pricing
 limitation remain in the private receipt. No paid capacity remains owned by
 this benchmark. The battle continuation has independently checked frame21 and
 continues toward its current natural budget.
+
+## Timer conflict coverage in prepared packet weights
+
+The new six-alignment TIMA/TMA matrix covers LDH and fast LD (C),A stores plus
+immediate readback. Twenty-three original programs match independent CPU,
+timer/IF/IE, raw clocks, physical write clocks and scalar/access checks. One
+explicit negative verifies the already documented SameBoy cancelled-reload IF
+discrepancy without normalization or a production timing change. Pending-overflow
+disk continuation preserves exact numeric state/position, host and all traces.
+All 24 cases pass in 17.06 s; Ruff/format/diff checks pass.
+[Exact positive and negative scope](docs/SAMEBOY_REFERENCE.md#prepared-timer-write-conflict-matrix).
+
+The commercial continuation has checked frame29 with no CPU/clock or pixel
+divergence. A newer private battle export uses an immutable fully checked
+periodic boundary, preserving the meaningful post-evolution export. Execution
+continues toward its current natural budget; whole-turn qualification is open.
