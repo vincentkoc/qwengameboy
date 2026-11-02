@@ -107,7 +107,7 @@ def test_snapshot_speculation_legacy_and_link_admission():
     assert p.snapshot() == before
     divider = Peripherals(serial_timing="divider")
     before = divider.snapshot()
-    with pytest.raises(ValueError, match="disconnected cable"):
+    with pytest.raises(ValueError, match="profiles must match"):
         Link(divider, p)
     with pytest.raises(ValueError, match="disconnected cable"):
         divider.tick(1, serial=False)
@@ -115,7 +115,7 @@ def test_snapshot_speculation_legacy_and_link_admission():
     link = Link(p, Peripherals())
     p.restore(saved)
     clocks = (p.cycle, link.right.cycle)
-    with pytest.raises(ValueError, match="disconnected cable"):
+    with pytest.raises(ValueError, match="profiles must match"):
         link.tick(1)
     assert (p.cycle, link.right.cycle) == clocks
 
@@ -322,11 +322,11 @@ def test_link_schedulers_reject_divider_profiles_before_cpu_or_snapshot_mutation
                 "machines": [{"host": p.host.snapshot()} for p in peers],
             }
             invalid["machines"][1]["host"]["state"]["serial_timing"] = "divider"
-            with pytest.raises(ValueError, match="disconnected cable"):
+            with pytest.raises(ValueError, match="profiles must match"):
                 scheduler.restore(invalid)
         peers[1].host.serial_timing = "divider"
         advance = getattr(scheduler, "step", getattr(scheduler, "instruction", None))
-        with pytest.raises(ValueError, match="disconnected cable"):
+        with pytest.raises(ValueError, match="profiles must match"):
             advance()
         assert [p.host.cycle for p in peers] == [0, 0]
 

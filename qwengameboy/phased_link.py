@@ -103,7 +103,7 @@ class PhasedPair:
             m.phase_tokens.append((m.host.cycle, ack))
             m.backend.forward(ack)
             if ack // 256 == k.PHASE_ACK:
-                m.host.write(0xFF0F, ack % 256)
+                self.link.write(m.host, 0xFF0F, ack % 256)
         for when, command in zip(reads, (k.SAMPLE, k.SAMPLE2)):
             if when:
                 self.phase(when, command)
@@ -114,6 +114,7 @@ class PhasedPair:
             if not when:
                 continue
             self.phase(when, command)
+            offsets = [len(m.host.events) for m in self.machines]
             for m in self.machines:
                 lo, hi, value = [m.phase_output(family, range(256)) for family in families]
                 address = lo + 256 * hi
@@ -121,10 +122,12 @@ class PhasedPair:
                 if m.host.cpu_accessible(address, m.bus_control, True):
                     if address == 0xFF46:
                         m.validate_dma_source(value, m.mapper_fields)
-                    offset = len(m.host.events)
-                    m.host.write(address, value)
-                    m.inject(m.host.events[offset:])
+                    self.link.write(m.host, address, value)
                     m.phase_writes.append((flag, address, value))
+            # A generated DIV/SC write can also clock the opposite endpoint.
+            # Drain both hosts before either CPU commits its generated record.
+            for m, offset in zip(self.machines, offsets, strict=True):
+                m.inject(m.host.events[offset:])
         result = [m._commit_instruction(advance=False) for m in self.machines]
         cycles = [fields[k.CYCLES] for fields, _ in result]
         if cycles[0] != cycles[1] or cycles[0] < self.elapsed:
@@ -153,11 +156,7 @@ class PhasedPair:
     def restore(self, snapshot):
         if snapshot["version"] != 1:
             raise ValueError("incompatible phased pair snapshot")
-        if any(
-            saved["host"]["state"].get("serial_timing", "fixed") != "fixed"
-            for saved in snapshot["machines"]
-        ):
-            raise ValueError("divider serial profile currently requires a disconnected cable")
+        Link.check_saved_profiles(snapshot["machines"])
         for m, state in zip(self.machines, snapshot["machines"], strict=True):
             m.restore(state)
         if self.machines[0].host.cycle != self.machines[1].host.cycle:

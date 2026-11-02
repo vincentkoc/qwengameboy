@@ -729,9 +729,10 @@ class PairedMachines:
             raise ValueError("two isolated machines must start on the same cycle")
         self.left, self.right = left, right
         self.link = Link(left.host, right.host)
+        self.link.check_profiles(fixed_only=True)
 
     def instruction(self):
-        self.link.check_profiles()
+        self.link.check_profiles(fixed_only=True)
         a, ac = self.left.instruction(advance=False)
         b, bc = self.right.instruction(advance=False)
         if a[CYCLES] != b[CYCLES]:
@@ -757,12 +758,13 @@ class LinkedMachines:
             raise ValueError("isolated link peers must share a starting clock")
         self.machines = [left, right]
         self.link = Link(left.host, right.host)
+        self.link.check_profiles(fixed_only=True)
         self.remaining = [0, 0]
         self.pending = [None, None]
         self.finished = [False, False]
 
     def step(self):
-        self.link.check_profiles()
+        self.link.check_profiles(fixed_only=True)
         for i, machine in enumerate(self.machines):
             if self.remaining[i] == 0 and not self.finished[i]:
                 self.pending[i] = machine.instruction(advance=False)
@@ -798,11 +800,7 @@ class LinkedMachines:
     def restore(self, snapshot):
         if snapshot["version"] != 1:
             raise ValueError("incompatible link snapshot")
-        if any(
-            saved["host"]["state"].get("serial_timing", "fixed") != "fixed"
-            for saved in snapshot["machines"]
-        ):
-            raise ValueError("divider serial profile currently requires a disconnected cable")
+        self.link.check_saved_profiles(snapshot["machines"], fixed_only=True)
         for machine, saved in zip(self.machines, snapshot["machines"], strict=True):
             machine.restore(saved)
         if self.machines[0].host.cycle != self.machines[1].host.cycle:

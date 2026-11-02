@@ -1,5 +1,61 @@
 # Paired serial through emitted bus phases
 
+## Opt-in divider cable
+
+Both phased schedulers now admit peers explicitly constructed with
+`serial_timing="divider"`. Both endpoints must select the same profile. Their
+free-running serial latches toggle on DIV bit7 falling edges, with normal data
+shifts every512 T; generated DIV/SC writes can
+also produce a cable edge. The internal sender's output bit remains latched
+across an SB rewrite until its next shift or internal SC start. Only bits,
+serial MMIO and IRQ events cross the cable; CPU instructions stay in weights.
+The retained pinned SameBoy license and adaptation are in `PROVENANCE.md`.
+
+`Link.write(peer, address, value)` applies generated stores with explicit
+transport for write-induced edges. `Link.tick` advances both peripherals to
+the same T before delivering a divider-induced edge. Transport callbacks are
+local arguments, never serialized machine state. The synchronized scheduler
+drains both endpoints after a write batch so an opposite-endpoint change
+cannot disappear before either CPU commits. Legacy instruction-start
+schedulers still reject divider timing; the existing fixed512-T cable remains
+the default. Existing loaded workers keep their original behavior.
+
+Peripheral-only comparisons cover four start alignments and both internal
+master orientations, checking every four T against the pinned independent
+pair. Eight actual paired emitted-weight cases additionally check every CPU,
+status/timer/IF/IE and raw-clock boundary, separate scalar/access results,
+SB/SC and bit count. They include normal transfer, DIV/SC rewrites and a
+mid-transfer SB overwrite. Both CPU streams have matching schedules, LCD off
+and interrupts disabled; the independent pair is stepped left to right and
+compared only after both reach the joint instruction boundary. No clock is
+fitted or CPU state adjusted.
+
+Each actual case saves after the third cable edge and executes the restored
+numeric tail with scalar/access checks. Its numeric bits/position, host,
+scheduler and all CPU/input/phase traces equal the original C-checked tail.
+Schema23 retains the output latch. Older active disconnected divider snapshots
+remain usable standalone, but a missing line latch rejects cable admission
+rather than inferring a transmitted bit. Mixed profiles, dual internal masters
+and incompatible saved states reject before peripheral advancement.
+
+These are original homebrew qualifications. They establish neither an
+arbitrary asynchronous independent comparison nor a commercial trade or linked
+PPU fidelity. The existing end-of-M serial comparison's four-T gap remains an
+explicit expected failure; precise positives here use start-of-M sampling.
+
+Twenty focused cases pass in 403.34 s, including actual stock-HF versus native
+execution of a write-induced edge and received-byte readback. That case checks
+29 retirements per CPU at T336 in each backend, with identical complete
+CPU/phase/input/host state and generated positions/tokens. Two native token
+synchronized cases check the opposite endpoint's received-byte delivery in both
+master orientations. The eight prepared packet cases check 15,944 original CPU
+records in total, plus restored tails. A further125 regressions pass with three
+existing expected failures in220.27 s. Ruff/format/diff checks pass. These are
+functional validation costs, with existing local jobs present, not performance
+measurements.
+
+## Existing emitted phase contract
+
 `PhasedPair` connects two isolated `Machine` tensor caches on one T-cycle clock.
 Both must use the full emitted fetch/read/write profile. The host follows each
 CPU's generated fetch length, read/write schedule, addresses and data; it never

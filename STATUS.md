@@ -5760,3 +5760,53 @@ The protected whole-turn continuation has independently checked frame78 and
 638,370 records at its latest saved boundary. It still uses its original source
 runtime, with no hot patch or guest state edit. Whole-turn acceptance remains
 open; the verified merged/int8 and isolated homebrew benchmark gates stay closed.
+
+Publication of tested controller checkpoint
+`433ad5f7c7efe746093d8c8d028abc8f99f270b2` hits the same publisher failure:
+the original machine fetches that exact main, then its GitHub push returns
+exit128. The wrapper again omits captured Git stderr. The local commit is
+retained; the last verified remote remains `3c071fb92dc6412210c42a5fdbbeaaf7bf406d61`.
+No credential or system configuration change is attempted. Independent work
+and the already running strict battle proof continue.
+
+## Divider-driven paired serial transport
+
+The phased schedulers now admit an opt-in paired divider cable. Generated
+DIV/SC stores and DIV bit7 falling edges drive the existing serial latches;
+only bits and peripheral events cross peers. The internal sender retains its
+output line across an SB overwrite. The synchronized write path drains both
+endpoints before either commits, including an opposite-peer edge. No CPU
+coefficient or guest opcode execution moves to the host. The fixed512-T
+profile stays the default; existing loaded workers are unchanged.
+
+Twenty focused cases pass in403.34 s: eight independent four-T alignment/master
+checks, eight actual paired packet streams, actual stock-HF/native agreement,
+two native token cross-peer cases and snapshot/admission guards. The prepared
+streams check15,944 original CPU records, all SB/SC/count and raw-clock
+boundaries, then verify numeric/host/all-trace disk continuation after bit3.
+The stock case checks29 retirements per CPU in each backend through one
+write-induced edge and guest received-byte readback at T336. A further125
+regressions pass with three existing expected failures in220.27 s. Ruff/format/
+diff checks pass. These functional costs are not latency measurements.
+[Exact sampling, state and independent-reference limits](docs/PHASED_LINK.md#opt-in-divider-cable).
+
+Schema23 stores the serial output latch. An older disconnected divider source
+with an unknown active output stays usable standalone and is rejected for
+linking. Mixed profiles, dual masters and incompatible saved latch/clock state
+fail closed. Legacy instruction-start schedulers still reject divider timing.
+This is original homebrew coverage, without a new commercial trade or linked
+PPU claim. The next independent gate uses the retained full-memory coefficient
+bank; neither live commercial continuation changes profiles.
+
+A newer private battle export binds the immutable1,162,658-record / T8,429,664
+boundary, with every one of117 completed frames independently equal. Its source
+is the actual loaded `52c5d6e80b73f8ef573069ad25a4971b79a84859` runtime, verified
+against all33 recorded file hashes. The frame shows both trainers above an
+empty text box. PNG SHA-256:
+`22e3c0cf6106a7a61dd541303992961b7623b65c93bb5cf1e8827dcdf9fef0e8`.
+Snapshot SHA-256:
+`0ef113348adc98c4468017ec39ab6bdcd89ef3e74bb0c85796cfc924aa03e333`.
+The meaningful post-evolution export remains retained. The stream continues
+toward a whole turn; frame123 has also passed. A new provided-browser attempt
+still returns host unavailable, so the retained merged/int8 HTML visual QA is
+not claimed. Its existing programmatic navigation and inference proofs stand.

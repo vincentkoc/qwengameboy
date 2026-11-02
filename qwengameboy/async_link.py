@@ -162,7 +162,7 @@ class PhasedLinkedMachines:
                 if m.host.cpu_accessible(address, m.bus_control, True):
                     if address == 0xFF46:
                         m.validate_dma_source(value, m.mapper_fields)
-                    m.host.write(address, value)
+                    self.link.write(m.host, address, value)
                     self.inputs(i)
                     m.phase_writes.append((command.flag, address, value))
             self.next_bus(i)
@@ -181,7 +181,7 @@ class PhasedLinkedMachines:
         elif stage == "prepare":
             reads, writes, ack = m.phase_schedule()
             if ack // 256 == k.PHASE_ACK:
-                m.host.write(0xFF0F, ack % 256)
+                self.link.write(m.host, 0xFF0F, ack % 256)
             state["queue"] = [
                 (when, command, flag, families)
                 for when, command, flag, families in (
@@ -280,11 +280,7 @@ class PhasedLinkedMachines:
     def restore(self, snapshot):
         if snapshot["version"] != 1 or len(snapshot["states"]) != 2:
             raise ValueError("incompatible asynchronous link snapshot")
-        if any(
-            saved["host"]["state"].get("serial_timing", "fixed") != "fixed"
-            for saved in snapshot["machines"]
-        ):
-            raise ValueError("divider serial profile currently requires a disconnected cable")
+        Link.check_saved_profiles(snapshot["machines"])
         for m, state in zip(self.machines, snapshot["machines"], strict=True):
             m.restore(state)
         now = self.machines[0].host.cycle

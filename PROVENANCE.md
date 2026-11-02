@@ -174,3 +174,9 @@ the disclosed controller peripheral, with traced MMIO responses. CPU opcodes,
 registers and game logic remain executed by emitted weights. Independent CPU
 and row-read/write-clock tests use the unchanged pinned reference, configured
 through its public no-bounce option for the declared ideal digital inputs.
+
+The opt-in paired divider cable extends the host serial profile using the
+pinned SameBoy `Core/timing.c`, `Core/memory.c` and `Core/gb.c` clock/count and
+data-line latch rules, under the same retained Expat notice. Only single-bit
+transport and peripheral state cross endpoints. Generated CPU writes and
+divider edges drive it; no reference CPU result supplies execution state.
