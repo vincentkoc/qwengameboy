@@ -5724,3 +5724,11 @@ storage and checks the ordinary button recipe toward a full turn. Its independen
 reference reproduces the original preparation first; only future controller
 edges select the declared ideal digital input policy. No guest state is edited.
 Every new record and completed frame must pass the same strict comparisons.
+
+Publication of status-only commit `7a3ac5fb4fe7a3290fbcf9f36de86b21cb4d78c7`
+fails after the trusted original-machine publisher fetches that exact main.
+Its Git push returns exit128; the wrapper reports `CalledProcessError` without
+the captured Git stderr, so an authentication or network cause is not established.
+The local commit is retained. The last independently verified published SHA is
+`3c071fb92dc6412210c42a5fdbbeaaf7bf406d61`. Independent implementation and the
+strict battle continuation proceed; no authentication repair is attempted.
