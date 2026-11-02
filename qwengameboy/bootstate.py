@@ -95,7 +95,11 @@ def restore_validated(machine, data, path, *, include_controller=False):
     if "controller" in document and not include_controller:
         raise ValueError("snapshot contains an action script; use --continue-actions")
     bus = PhaseBus(
-        data, "mbc3", dmg_io=True, bus_start=machine.compiled.tables.get("bus_start", False)
+        data,
+        "mbc3",
+        dmg_io=True,
+        bus_start=machine.compiled.tables.get("bus_start", False),
+        lcd_power_edges=machine.compiled.tables.get("lcd_power_edges", False),
     )
     for name in BUS_FIELDS:
         setattr(bus, name, document["bus"][name])

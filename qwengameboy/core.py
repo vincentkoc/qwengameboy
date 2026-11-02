@@ -141,6 +141,7 @@ def compile_core(
     split_bus=False,
     feedback=False,
     phase_feedback=False,
+    lcd_power_edges=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
@@ -158,6 +159,12 @@ def compile_core(
         raise ValueError("vector feedback requires compiled fetch/read/write phases")
     if type(phase_feedback) is not bool or phase_feedback and not feedback:
         raise ValueError("phase feedback requires explicit vector feedback")
+    if (
+        type(lcd_power_edges) is not bool
+        or lcd_power_edges
+        and (not bus_start or not dmg_io or (0xFF00, "ram") not in pages)
+    ):
+        raise ValueError("LCD power edges require start-of-M, DMG I/O and its RAM page")
     from . import rom as packed_rom
 
     tables = {}
@@ -1107,6 +1114,40 @@ def compile_core(
             second_when = choose(
                 [(w2, increment(second_when, 252, "write.second.start"))], 8, "write.second.edge"
             )
+        if lcd_power_edges:
+            # Only a power-bit toggle with all other LCDC bits retained. Its
+            # earlier conflict write retains the old byte, so the sole visible
+            # store occurs one T before the generic edge. All decisions live
+            # in generated gates; the host receives no opcode or read answer.
+            old_lcdc = g.slot_head(
+                "power.LCDC",
+                page_writes[0xFF00, "ram"],
+                {row: one * int(row == 0x40) for row in range(128)},
+                {i + 2: bit for i, bit in enumerate(val)},
+                one,
+            )
+            ram_heads.append((len(g.nodes) - 1, 0xFF00, "ram"))
+
+            def power_when(when, enabled, address, value, name):
+                differences = [
+                    g.bitxor(a, b, name + f".diff{i}")
+                    for i, (a, b) in enumerate(zip(old_lcdc, value))
+                ]
+                power = g.and_(
+                    [
+                        enabled,
+                        eq(address, 0xFF40, name + ".address"),
+                        differences[7],
+                        g.zero(differences[:7], name + ".retained"),
+                    ],
+                    name + ".active",
+                )
+                return select_default(
+                    [(power, increment(when, 255, name + ".early"))], when, name + ".when"
+                )
+
+            first_when = power_when(first_when, w1, wa1, wv1, "power.first")
+            second_when = power_when(second_when, w2, wa2, wv2, "power.second")
         cases += [
             ([fam[READ2_TIME]], const(WRITE_TIME, family_bits) + first_when),
             ([fam[WRITE_TIME]], const(WRITE2_TIME, family_bits) + second_when),
@@ -1254,6 +1295,7 @@ def compile_core(
             "split_bus": split_bus,
             **({"feedback_command": FEEDBACK} if feedback else {}),
             **({"phase_feedback": True} if phase_feedback else {}),
+            **({"lcd_power_edges": True} if lcd_power_edges else {}),
         },
         feedback=feedback_projections,
     )

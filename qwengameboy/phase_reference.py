@@ -9,9 +9,10 @@ from .reference import Bus
 
 
 class PhaseBus(Bus):
-    def __init__(self, *args, bus_start=False, **kwargs):
+    def __init__(self, *args, bus_start=False, lcd_power_edges=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.bus_start = bus_start
+        self.lcd_power_edges = lcd_power_edges
         self.clock = 0
         self.pending_idle = 0
         self.inputs = []
@@ -71,8 +72,8 @@ class PhaseBus(Bus):
         if before_write and not found_write:
             raise AssertionError("independent CPU write has no matching generated phase")
 
-    def advance_access(self, write=False):
-        self.clock += (0 if self.bus_start else 4) + self.pending_idle
+    def advance_access(self, write=False, offset=0):
+        self.clock += (0 if self.bus_start else 4) + self.pending_idle + offset
         self.pending_idle = 0
         self.drain(self.clock, before_write=write)
 
@@ -99,12 +100,15 @@ class PhaseBus(Bus):
         return super().read(address)
 
     def write(self, address, value):
-        self.advance_access(write=True)
+        offset = -int(
+            self.lcd_power_edges and address == 0xFF40 and self.ram[0xFF40] ^ value == 128
+        )
+        self.advance_access(write=True, offset=offset)
         super().write(address, value)
         self.phase_accesses.append((self.clock - self.start, "write", address & 65535, value & 255))
         self.drain(self.clock)
         if self.bus_start:
-            self.clock += 4
+            self.clock += 4 - offset
 
     def finish(self, cycles):
         target = self.start + cycles

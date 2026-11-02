@@ -652,3 +652,50 @@ emitted/scalar trace remains unchanged; this establishes comparison granularity,
 not an emulator correction. Zero host frames are complete at that endpoint.
 CPU trace SHA-256:
 `8521ed23efa4a37668fafb8a617d3ae2157daede8b53cb341af0e11fbe870bf9`.
+
+## Compiled LCD power edges
+
+An optional `compile_core(..., lcd_power_edges=True)` rule advances a pure
+LCDC power toggle by one T-cycle. The generated circuit reads its own LCDC
+storage and requires address FF40 and exactly bit 7 changed. It emits the early
+write time for either write slot. Other addresses, unchanged values and
+mixed-bit LCDC changes retain the existing schedule. The host consumes emitted
+addresses, values and times; it does not decode instructions or choose this
+condition. The scalar/access checker independently applies the physical timing
+rule to its own decoded store. The option requires start-of-M, DMG I/O and the
+FF00 RAM page; the runtime also requires the precise DMG LCD profile.
+
+Pinned SameBoy's DMG LCDC conflict writes an intermediate byte two T before
+the generic edge and the final byte one T before it. For a pure power toggle,
+the intermediate byte retains the old LCDC value. This gate qualifies that
+power transition, not the full active-display LCDC conflict, palette conflicts
+or mixed-bit writes. Existing banks retain their original timing and identity.
+CPU state is not projected between the old and new timing banks.
+
+An original 32 KiB MBC3 LY-polling guest reproduced the missing edge: a scanline
+read returned 0 rather than 1 despite equal raw CPU clocks. The new bank checks
+500 actual records at each of three polling alignments, plus a real off/on
+restart. All CPU/status/timer/IF/IE fields and clocks match SameBoy; every access
+also matches the separate scalar checker. Disk continuation preserves all
+numeric bits, inputs, phases and host state, including the additional LCDC
+storage head. Four polling cases, admission guards and two existing canonical
+metadata cases pass in 31.80 s. A small stock-HF model additionally matches the
+native executor at every fed token across nine actual instructions, including
+unchanged/mixed values, a neighboring register and both store slots. That case
+passes in 209.20 s. These are validation times, not performance measurements.
+
+The original precise HALT/IRQ guest now drives the replay tape explicitly.
+The earlier trial attached the tape but bypassed its record driver, explaining
+its zero-replay counter. With delivery coalescing and literal numeric replay,
+16,425 records / 65,772 T still match SameBoy and scalar/access checks. The
+coalesced case uses 165 physical and 98,460 replayed forwards; its eager peer
+uses 101,832 physical forwards. Both finish after wake synchronization. The
+known timer gap remains rejected. Four cases pass in 35.53 s. Setup and latency
+need a separate matched benchmark; these counters alone establish no FPS.
+
+The earlier private commercial stream checked 88,764 CPU records, then stopped
+at a LY read with compiled A=8 versus SameBoy A=9 at the same T=450,136 endpoint.
+Its two subsequently completed frames were independently equal but black.
+The new timing bank restarts from the retained, independently replayed LCD-off
+preparation. No mismatched byte, reference pixel or reference CPU result enters
+that execution. The prior failed stream remains retained as diagnostic evidence.

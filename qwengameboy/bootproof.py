@@ -82,7 +82,11 @@ def new_reference(machine, data):
     reference = oracle(data, initial, memory, mapper="mbc3", dmg_io=True)
     old = reference.bus
     bus = PhaseBus(
-        data, "mbc3", dmg_io=True, bus_start=machine.compiled.tables.get("bus_start", False)
+        data,
+        "mbc3",
+        dmg_io=True,
+        bus_start=machine.compiled.tables.get("bus_start", False),
+        lcd_power_edges=machine.compiled.tables.get("lcd_power_edges", False),
     )
     bus.ram, bus.eram = old.ram, old.eram
     reference.bus = bus

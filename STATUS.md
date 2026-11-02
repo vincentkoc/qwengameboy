@@ -5489,3 +5489,38 @@ lineage retained, toward two complete frames. Each actual record remains
 separately scalar/access checked; precise C checking uses the disclosed fixed
 groups. The prior token checkpoint, divergent comparison evidence and successful
 one-record audit remain private and retained.
+
+## Compiled LCD power timing and precise replay qualification
+
+The precise commercial stream reaches 88,764 independently checked records
+before a LY-read mismatch at record 88,765 / T=450,136: A=8 versus independent
+A=9, with all other observed CPU fields and clocks equal. The retained stream
+has four completed host frames; the checked later frames are black transitions.
+No new meaningful screenshot or whole-turn claim follows.
+
+A new opt-in emitted rule advances pure LCDC power toggles by one T, matching
+the pinned independent CPU's physical write conflict. It reads LCDC from its
+own numeric storage and computes the condition and schedule in weights. Mixed
+LCDC changes retain the old behavior and remain a disclosed limit. A new bank
+restarts from the original precise LCD-off preparation; old banks/checkpoints
+are unchanged. Bank SHA-256:
+`50c692fba76d577cfe80cebe6a9ac1a8b84b21825f1776232742ef3a88bb3573`.
+
+Original homebrew covers three LY-read alignments, an actual off/on restart,
+exact numeric disk continuation and malformed declarations. Those checks plus
+two existing metadata cases pass 7 cases in 31.80 s. Stock HF matches every fed
+token of nine actual instructions against the native executor, including both
+write slots and non-power cases: 1 case passes in 209.20 s. Separate access and
+preparation rejection checks pass 6 cases in 3.87 s. Ruff/format/diff checks pass.
+
+The precise HALT test now uses the tape's record driver; the earlier direct
+instruction loop had bypassed replay qualification. Its coalesced case checks
+16,425 records / 65,772 T with 165 physical and 98,460 replayed forwards. Eager
+uses 101,832 physical forwards. CPU/clocks and scalar/access checks remain exact;
+the known timer sampling gap is still rejected. Four cases pass in 35.53 s.
+These counters and validation times are not a clean latency/FPS benchmark.
+
+The commercial replay continues on the eager path through the former failure
+point and toward a meaningful checked frame. Merged pretrained/int8 integration
+remains qualified; continuous battle-turn and paired trade gates remain open.
+[Exact power-edge and replay scope](docs/SAMEBOY_REFERENCE.md#compiled-lcd-power-edges).

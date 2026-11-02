@@ -128,6 +128,10 @@ class Machine:
         self.fetch_edge = 0 if start else 4
         self.read_offsets = (0, 4, 8, 12, 16) if start else (0, 8, 12, 16)
         self.write_offsets = (0, 4, 8, 12, 16, 20, 24) if start else (0, 8, 12, 16, 20, 24)
+        if compiled.tables.get("lcd_power_edges"):
+            if not start or lcd_timing != "dmg":
+                raise ValueError("LCD power edges require the DMG start-of-M profile")
+            self.write_offsets += (3, 7, 11, 15, 19, 23)
         if backend is None:
             from .native_backend import NativeExecutor
 

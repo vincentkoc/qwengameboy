@@ -175,7 +175,13 @@ def new_reference(machine, data, source):
         raise ValueError("LCD-off checker requires the unexecuted prepared boundary")
     reference = oracle(data, _initial(source), mapper="mbc3", dmg_io=True)
     old = reference.bus
-    bus = PhaseBus(data, "mbc3", dmg_io=True, bus_start=True)
+    bus = PhaseBus(
+        data,
+        "mbc3",
+        dmg_io=True,
+        bus_start=True,
+        lcd_power_edges=machine.compiled.tables.get("lcd_power_edges", False),
+    )
     bus.ram[:] = machine.host.mirror
     bus.eram[:] = source["eram"]
     bus.bank, bus.ram_bank, bus.ram_enabled = old.bank, old.ram_bank, old.ram_enabled
