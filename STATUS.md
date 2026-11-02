@@ -5559,3 +5559,36 @@ battle frame/whole turn, and compare the same original full-memory raster
 workloads with setup and steady execution measured separately. Independent
 checking belongs outside benchmark timing; existing merged/int8 proof remains
 qualified. [Palette protocol and exact scope](docs/SAMEBOY_REFERENCE.md#compiled-dmg-palette-strobes).
+
+## Precise battle-entry continuation and private export
+
+The same palette bank resumes its immutable five-frame snapshot and checks
+52,346 additional actual records. The cumulative boundary is 148,165 records /
+1,007,824 T. Every CPU/status/timer/IF/IE/raw-clock comparison and separate
+scalar/access comparison remains exact. All seven new completed frames match
+SameBoy, so all twelve completed frames in this stream are checked. The four
+historical fixed HALT/IRQ groups remain unchanged. No reference CPU or pixel
+result feeds execution.
+
+The later frame shows trainers entering from both sides and an empty text box.
+Its 23,040-pixel SHA-256 is
+`510b559cca94fae68419068c7485a383218c8aec4a3a562d79e64ef6d54b97c3`.
+The private `latest-compiled-battle.png` and adjacent JSON now identify this
+checkpoint, original reference preparation and all 27 checked runtime sources.
+The existing meaningful post-evolution `latest-compiled.png` stays retained.
+This remains a prepared battle-entry transition, not a complete battle turn.
+
+The new interval uses 49,343 physical and 449,241 literal numeric replay
+forwards. Validation elapsed 521.537153 s includes checks and snapshot writes
+under existing local contention; it is not an isolated performance result.
+Private report SHA-256:
+`32151b38578dce4e0b8d6c87b7aa7c445f99eba8790b549f61f04d5de961fe96`.
+Snapshot SHA-256:
+`6023a978aa13c7b0eaf165628d82673be43b7f568759c2c11534be2f4f17b6b7`.
+
+The next bounded continuation retains this source snapshot and checks toward
+frame 60, without changing guest data. An isolated original-homebrew benchmark
+is separately comparing the same full-memory programs, with setup and precise
+checking outside steady execution. Merged Qwen/int8 integration remains
+qualified; whole-turn, continuous boot and paired trade qualification remain
+open.

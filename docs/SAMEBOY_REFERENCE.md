@@ -738,3 +738,19 @@ compiled frame, and reference pixels are only compared afterward. This is a
 reference-prepared battle-entry transition, not cold boot, a complete battle
 turn or trade. Validation elapsed includes all checkers and snapshot writes;
 it is not a matched latency benchmark.
+
+## Twelve consecutive precise battle-entry frames
+
+The unchanged power/palette bank continues from its first five-frame checked
+snapshot. A further 52,346 actual retirements reach 148,165 records / 1,007,824 T.
+All CPU/status/timer/IF/IE/raw clocks and scalar/access checks pass. Each of the
+seven newly completed frames matches SameBoy, covering every completed frame
+since the original LCD-off preparation. Four historical fixed HALT/IRQ groups
+remain the only comparison grouping; no clock adjustment is introduced.
+
+The later battle-entry transition has raw pixel SHA-256
+`510b559cca94fae68419068c7485a383218c8aec4a3a562d79e64ef6d54b97c3`.
+Its private compiled PNG/JSON export discloses the prepared start, exact source
+checkpoint and source hashes. It contains entering trainers and an empty text
+box; no whole-turn or autonomous gameplay claim follows. The continued source
+snapshot remains immutable while the next bounded stream runs.
