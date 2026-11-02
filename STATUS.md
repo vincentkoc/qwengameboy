@@ -5810,3 +5810,34 @@ The meaningful post-evolution export remains retained. The stream continues
 toward a whole turn; frame123 has also passed. A new provided-browser attempt
 still returns host unavailable, so the retained merged/int8 HTML visual QA is
 not claimed. Its existing programmatic navigation and inference proofs stand.
+
+Publishing tested serial checkpoint
+`c597ab6a7335aaf91c25868ee84ebda117ebaa02` again fetches the exact commit on the
+trusted original machine, then fails in its GitHub push with exit128 and no
+underlying Git stderr. The local checkpoint is retained; the last verified
+remote SHA remains `3c071fb92dc6412210c42a5fdbbeaaf7bf406d61`. Independent
+engineering continues without authentication or system changes.
+
+## Full-memory divider cable qualification
+
+Both master orientations now pass through the retained full-memory start-of-M,
+split-bus power/packet one-tap bank. Each original1 MiB MBC3 homebrew includes
+all388 DMG/cartridge RAM pages and overwrites SB during transfer, exercising
+the retained data-line latch. The two streams check4,048 original CPU records
+and reach8 cable edges each at T4080. Independent CPU/status/timer/IF/IE/raw
+clocks, SB/SC/count and separate scalar/access checks pass. Another2,560 actual
+retirements restore the bit3 disk sources and preserve every numeric bit,
+position, host, scheduler and complete CPU/input/phase traces.
+
+Both cases pass in40.67 s, with42.464572 s for the complete proof wrapper.
+All36 runtime/test file hashes remain unchanged. These functional costs include
+setup, independent checking and snapshot writes under local contention; they
+are not a performance comparison. Private proof report SHA-256:
+`b63563dce587bfd330f194b1b5238d5ec5e270d8cec2c53e41bcc31a73409df3`.
+[Bank hash, optional reproduction and exact limits](docs/PHASED_LINK.md#full-memory-divider-qualification).
+The shared test refactor also passes eight32 KiB cases in33.00 s with the two
+optional cases skipped when no bank is explicitly provided. Ruff/format/diff
+checks pass. LCD-off serial coverage establishes no new linked PPU image,
+commercial trade or learned behavior. Existing live continuations remain on
+their original loaded profiles; the battle stream's saved boundary reaches
+124 exact frames and1,228,194 records, with its second release action active.

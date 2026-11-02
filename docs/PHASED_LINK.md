@@ -54,6 +54,37 @@ existing expected failures in220.27 s. Ruff/format/diff checks pass. These are
 functional validation costs, with existing local jobs present, not performance
 measurements.
 
+### Full-memory divider qualification
+
+The same original SB-overwrite proof also passes both master orientations
+through the retained1 MiB MBC3 bank with all388 DMG/cartridge RAM pages. It
+checks4,048 original CPU records against independent joint-boundary CPU/raw
+clocks, serial bits/count and scalar/access results. A further2,560 actual
+restored records preserve every numeric bit, position and complete host,
+scheduler and CPU/input/phase traces. Each orientation reaches8 cable edges
+at T4080. No commercial data or learned model is used; the LCD stays off.
+
+CPU bank SHA-256:
+`50c692fba76d577cfe80cebe6a9ac1a8b84b21825f1776232742ef3a88bb3573`.
+Private proof report SHA-256:
+`b63563dce587bfd330f194b1b5238d5ec5e270d8cec2c53e41bcc31a73409df3`.
+All36 captured runtime/test files remain unchanged. Both cases pass in40.67 s;
+the complete wrapper takes42.464572 s, including setup/checking/snapshots. These
+are functional costs under existing local contention, not steady-state timings.
+
+Reproduce with an explicitly supplied, compatible local emitted checkpoint:
+
+```sh
+QWENGAMEBOY_DIVIDER_CHECKPOINT=FULL_MEMORY_BANK \
+  python -m pytest tests/test_divider_link.py::test_optional_full_memory_divider_pair -q -s
+```
+
+Absent that explicit bank the two optional cases skip, without downloading or
+compiling one. Incompatible capacity/pages/bus profiles fail before execution.
+The fixture refactor also passes all eight original32 KiB cases in33.00 s;
+their ordinary run skips the two full-memory cases as declared. The previously
+qualified stock-HF and token programs are unchanged.
+
 ## Existing emitted phase contract
 
 `PhasedPair` connects two isolated `Machine` tensor caches on one T-cycle clock.

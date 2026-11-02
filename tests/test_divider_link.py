@@ -1,6 +1,10 @@
 """Actual paired weights and pinned per-bit clocks; no commercial data."""
 
 import copy
+import hashlib
+import json
+import os
+from pathlib import Path
 
 import pytest
 from test_sameboy_reference import sources  # noqa: F401
@@ -9,6 +13,7 @@ from qwengameboy import checkpoint
 from qwengameboy import core as k
 from qwengameboy.async_link import PhasedLinkedMachines
 from qwengameboy.core_validate import compare
+from qwengameboy.current_sample_state import numeric_hash
 from qwengameboy.current_sample_weights import compact
 from qwengameboy.idle_cache import same_state
 from qwengameboy.native_runtime import native_machine
@@ -17,12 +22,15 @@ from qwengameboy.peripherals import Link, Peripherals
 from qwengameboy.sameboy_compare import cpu_state
 from qwengameboy.sameboy_reference import SameBoyReference
 from qwengameboy.sparse_weights import emit
+from qwengameboy.trace_hash import cpu_trace, phase_trace
 
 
-def cartridge(master, nops=17, rewrite=None):
-    data = bytearray(32768)
+def cartridge(master, nops=17, rewrite=None, rom_size=32768):
+    assert rom_size in (32768, 1048576)
+    data = bytearray(rom_size)
     data[0x100:0x103] = bytes.fromhex("c35001")
     data[0x147], data[0x149] = 0x13, 3
+    data[0x148] = 0 if rom_size == 32768 else 5
     # Settle reset JOYP, then reset DIV and the free-running serial latch.
     code = bytes.fromhex("f3 af e040") + bytes(128) + bytes.fromhex("af e00f e0ff e004 e002")
     start = 0x150 + len(code)
@@ -282,8 +290,12 @@ def test_actual_paired_divider_cpu_clock_bits_and_pending_disk(
     rewrite,
     tmp_path,
 ):
-    images = [cartridge(i == master, rewrite=rewrite) for i in range(2)]
-    probes = [SameBoyReference(data, sources) for data, _ in images]
+    run_actual_pair(sources, bank, master, rewrite, tmp_path)
+
+
+def run_actual_pair(source_root, bank, master, rewrite, tmp_path, rom_size=32768):
+    images = [cartridge(i == master, rewrite=rewrite, rom_size=rom_size) for i in range(2)]
+    probes = [SameBoyReference(data, source_root) for data, _ in images]
     pairs = []
     try:
         starts = [prepare(p, data, pc) for p, (data, pc) in zip(probes, images, strict=True)]
@@ -331,6 +343,7 @@ def test_actual_paired_divider_cpu_clock_bits_and_pending_disk(
                 saved = tmp_path / "third-bit.safetensors"
                 checkpoint.save_snapshot(pair.snapshot(), saved)
                 saved_refs, saved_cursors = copy.deepcopy(refs), list(cursors)
+                saved_counts = [len(m.commits) for m in machines]
             if pair.link.edges == 8:
                 break
         else:
@@ -355,17 +368,56 @@ def test_actual_paired_divider_cpu_clock_bits_and_pending_disk(
             assert actual.input_trace == restored.input_trace
             assert actual.phase_tokens == restored.phase_tokens
         assert probes[master].stats()["internal_bit_edges"] == pair.link.edges == 8
-        print(
-            {
-                "master": master,
-                "records_each": [len(m.commits) for m in machines],
-                "T": machines[0].host.cycle,
-                "cable_edges": 8,
-            }
-        )
+        result = {
+            "master": master,
+            "rewrite": rewrite,
+            "rom_size": rom_size,
+            "rom_sha256": [hashlib.sha256(data).hexdigest() for data, _ in images],
+            "records_each": [len(m.commits) for m in machines],
+            "resumed_records_each": [
+                len(m.commits) - count for m, count in zip(machines, saved_counts, strict=True)
+            ],
+            "T": machines[0].host.cycle,
+            "cable_edges": 8,
+            "cpu_trace_sha256": [cpu_trace(m.commits)[0] for m in machines],
+            "phase_trace_sha256": [phase_trace(m.phase_tokens) for m in machines],
+            "numeric_sha256": [numeric_hash(m.backend) for m in machines],
+        }
+        print(json.dumps(result, sort_keys=True))
+        return result
     finally:
         for pair in pairs:
             for tape in pair.forward_tapes or []:
                 tape.detach()
         for probe in probes:
             probe.close()
+
+
+@pytest.fixture(scope="module")
+def full_memory_bank():
+    path = os.environ.get("QWENGAMEBOY_DIVIDER_CHECKPOINT")
+    if not path:
+        pytest.skip("optional explicit local full-memory emitted checkpoint is absent")
+    weights = checkpoint.load(Path(path))
+    compiled = checkpoint.descriptor(weights)
+    tables = compiled.tables
+    assert tables["rom_size"] == 1048576 and tables["mapper"] == "mbc3"
+    assert set(k.dmg_pages()) <= set(tables["pages"])
+    assert all(
+        tables.get(name)
+        for name in (
+            "timed_reads",
+            "timed_fetches",
+            "timed_writes",
+            "dmg_io",
+            "bus_start",
+            "split_bus",
+        )
+    )
+    assert not tables.get("dmg_palette_edges")  # Still separately rejected by linked scheduling.
+    return compiled, weights
+
+
+@pytest.mark.parametrize("master", [0, 1])
+def test_optional_full_memory_divider_pair(sources, full_memory_bank, master, tmp_path):  # noqa: F811
+    run_actual_pair(sources, full_memory_bank, master, "sb", tmp_path, rom_size=1048576)
