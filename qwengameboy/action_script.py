@@ -35,11 +35,16 @@ def snapshot_boundary(machine, *, controller_history=None):
     )
 
 
-def completed_snapshot_actions(machine, saved, *, controller_history=None):
-    """Inspect metadata only; require a script covering its whole prepared run."""
+def completed_snapshot_actions(machine, saved, *, controller_history=None, allow_unstarted=False):
+    """Inspect a complete executed interval; optionally exclude unstarted actions."""
     boundary = snapshot_boundary(machine, controller_history=controller_history)
     script = ActionScript.restore(boundary, saved)
-    if not script.done or script.start_frames != 0:
+    if (
+        (not script.done and not allow_unstarted)
+        or script.run is not None
+        or not script.completed
+        or script.start_frames != 0
+    ):
         raise ValueError("comparison requires a completed script beginning at the prepared source")
     position, cycle = -1, -1
     for record in script.completed:
@@ -56,7 +61,7 @@ def completed_snapshot_actions(machine, saved, *, controller_history=None):
         or tuple(script.completed[-1]["binding"]) != script.binding[:5]
     ):
         raise ValueError("completed script does not cover the checked instruction interval")
-    return script.actions
+    return script.actions[: script.index]
 
 
 class ActionScript:

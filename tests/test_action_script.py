@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from qwengameboy import checkpoint, core
-from qwengameboy.action_script import ActionScript, parse_actions
+from qwengameboy.action_script import ActionScript, completed_snapshot_actions, parse_actions
 from qwengameboy.bootproof import validate
 from qwengameboy.bootstate import restore_validated, save_validated
 from qwengameboy.core_validate import oracle
@@ -70,6 +70,8 @@ def test_checked_script_resumes_released_action_without_repress_or_new_deadline(
     assert saved["index"] == 1 and saved["completed"][0]["target_frames"] == 1
     assert saved["pending"]["target_frames"] == 2 and saved["pending"]["instructions"] == 1
     assert m.host.buttons == 0 and ref.bus.ram[0xC000] == 0xEE
+    with pytest.raises(ValueError, match="completed script"):
+        completed_snapshot_actions(m.snapshot(), saved, allow_unstarted=True)
     with pytest.raises(ValueError, match="pending script"):
         controller.append_actions(actions[:1])
     assert controller.snapshot() == saved
@@ -103,6 +105,31 @@ def test_checked_script_resumes_released_action_without_repress_or_new_deadline(
     assert m.phase_tokens == expected["phase_tokens"]
     assert same_state(expected["cpu"], m.backend)
     assert result["action_script"]["pending"]["target_frames"] == 2
+
+    bounded, bounded_ref = create()
+    bounded_script = ActionScript(bounded, actions)
+    bounded_result = validate(
+        bounded, data, 5, reference=bounded_ref, controller=bounded_script, stop_at_frame=1
+    )
+    assert bounded_result["stop_reason"] == "completed_frame_target"
+    assert bounded_script.index == 1 and bounded_script.run is None
+    assert bounded.host.buttons == 1  # The next release has not been applied.
+    boundary, script_boundary = bounded.snapshot(), bounded_script.snapshot()
+    again = validate(
+        bounded, data, 5, reference=bounded_ref, controller=bounded_script, stop_at_frame=1
+    )
+    assert again["new_instructions"] == 0
+    assert bounded_script.snapshot() == script_boundary
+    assert bounded.host.snapshot() == boundary["host"]
+    assert bounded.commits == boundary["commits"] and bounded.input_trace == boundary["inputs"]
+    assert bounded.phase_tokens == boundary["phase_tokens"]
+    assert same_state(boundary["cpu"], bounded.backend)
+    validate(bounded, data, 4, reference=bounded_ref, controller=bounded_script)
+    assert bounded_script.snapshot() == end["action_script"]
+    assert bounded.commits == expected["commits"]
+    assert bounded.input_trace == expected["inputs"]
+    assert bounded.host.snapshot() == expected["host"]
+    assert same_state(expected["cpu"], bounded.backend)
 
     complete, ref = create()
     script = ActionScript(complete, actions[:1])
@@ -166,7 +193,17 @@ def test_checked_script_resumes_released_action_without_repress_or_new_deadline(
             "--atomic-records",
         ]
         subprocess.run(
-            common + ["--resume", str(source), "--actions", str(plan), "--instructions", "2"],
+            common
+            + [
+                "--resume",
+                str(source),
+                "--actions",
+                str(plan),
+                "--instructions",
+                "2",
+                "--stop-at-frame",
+                "99",
+            ],
             check=True,
             capture_output=True,
             timeout=60,

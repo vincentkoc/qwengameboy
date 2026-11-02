@@ -5166,3 +5166,43 @@ contended evidence only. Report SHA-256:
 The option stays disabled; a bounded smallest-class CPU-only comparison will
 decide retention. The qualified default MLP cache and existing commercial
 workers remain unchanged. [Exact source, ABI adaptation and costs](docs/PERFORMANCE.md#opt-in-ordered-projection-row-batches).
+
+## Observed battle return and passive script bounds
+
+The original observed-return worker exits successfully at its checked WRAM
+condition: 17,490,989 cumulative records, 5,281,112 new records, T=91,576,656,
+frame 1,305. Actual execution commit is
+`f0c6e90fa9b3e728cea5c3a9555f5daa1f01cfa4`; all 25 recorded runtime files verify.
+The pending released-button action retains its original frame-1,312 deadline
+and all 243 planned actions. No guest RAM/RNG edits are made.
+
+A separate static SameBoy check matches all 23,040 retained compiled/host-PPU
+pixels. Source snapshot/report SHA-256:
+`bad5aa685fbf3fe5297888e61b1099fc0ac89dadb0d4539ab64afdc6a4864f6e` /
+`617655010a765b7cb6efb3280a0cc06e9665944f08abb24e93793ceebf0ff2f6`.
+Pixel/PNG SHA-256:
+`a860c7c340b83877a09e8e277c7e75e5a5874d45927130477055c6c236f0fca8` /
+`a29b46ca59028002dccf34925eef95a1c287e9076d282737de15c6fa713dbaf5`.
+The image shows Charmander at 9/19 HP with an empty text box. Matching FIGHT
+WRAM bytes do not yet establish a visibly rendered menu. Static consistency
+does not establish temporal PPU or whole-game C equivalence; the earlier
+failed whole-game/RNG comparison remains unresolved. The first invocation
+used the parent of the cached source revision and failed before execution;
+the corrected explicit cached revision passes without a download.
+
+The runner now admits an absolute frame bound alongside a retained script.
+A new explicit completed-prefix C checker admits only fully completed actions
+with exact checked interval coverage; it rejects pending actions and preserves
+future inputs. Eight unchanged action/frame cases pass while two new frame
+bound cases first expose and then fix a test-only NumPy array comparison;
+the final two pass in 23.33 s. Both ordinary and certified model-transition
+C replay paths are checked. Ruff/formatting pass. The next commercial step is
+to finish the existing released-button action, without executing its next A.
+[Boundary admission and limitations](docs/FRAME_PROOF.md#observed-script-boundaries).
+
+Separately, the row-batching isolated qualification passes 47 cases with one
+expected skip in 188.98 s on the smallest two-vCPU CPU-only task lease. Only
+286 source/configuration/license files (3,064,130 bytes) are synced; no ROM,
+save, private receipt or learned weights. The eight-frame balanced comparison
+starts after qualification exits and releases workspace ownership. Row
+batching remains disabled; this is not an isolated performance result yet.

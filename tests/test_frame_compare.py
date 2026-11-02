@@ -271,6 +271,46 @@ def test_completed_script_replays_buttons_in_c_and_binds_export_provenance(
         script = ActionScript.restore(m, saved_script)
         runner = {"forward_tape": native_tape(m, atomic=True)}
     script = script.append_actions(actions[1:])
+    # An observed run can stop exactly between actions while retaining its
+    # future plan. Replay only the actual completed prefix, without rewriting
+    # the saved controller or pretending the future action ran.
+    from qwengameboy.bootstate import save_validated
+
+    save_validated(m, ref, data, path, script)
+    observed = checkpoint.load_snapshot(path)
+    original_controller = copy.deepcopy(observed["controller"])
+    play = ReferencePlay.replay(data, source["recipe"])
+    try:
+        before = play.summary()
+        with pytest.raises(ValueError, match="completed script"):
+            compare_frame(data, source, observed, play, completed_script=True)
+        with pytest.raises(ValueError, match="not both"):
+            compare_frame(
+                data, source, observed, play, completed_script=True, completed_prefix=True
+            )
+        bad = copy.deepcopy(observed)
+        bad["controller"]["completed"][0]["instructions"] += 1
+        with pytest.raises(ValueError):
+            compare_frame(data, source, bad, play, completed_prefix=True)
+        assert play.summary() == before
+        if project_script:
+            # The certified migration changes the numeric model/position.
+            # Its old last action binding cannot certify a new boundary until
+            # an action completes in the active representation.
+            with pytest.raises(ValueError, match="checked instruction interval"):
+                compare_frame(data, source, observed, play, completed_prefix=True)
+            assert play.summary() == before
+        else:
+            comparison = compare_frame(
+                data, source, observed, play, (0xC001,), completed_prefix=True
+            )
+            assert comparison["pixel_match"] and comparison["markers_match"], comparison
+            assert comparison["input_replay"]["reference_frames"] == 2
+            assert comparison["input_replay"]["executed_actions"] == 1
+            assert comparison["input_replay"]["unstarted_actions"] == 1
+        assert observed["controller"] == original_controller
+    finally:
+        play.close()
     result = validate(
         m,
         data,

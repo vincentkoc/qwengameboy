@@ -58,33 +58,41 @@ def compare_frame(
     transitions=(),
     *,
     completed_script=False,
+    completed_prefix=False,
     visible_vblanks=False,
     capture_manifest=None,
     checked_path=None,
 ):
     addresses, transitions = tuple(addresses), tuple(transitions)
     check_transitions(transitions)
-    if capture_manifest is not None and (completed_script or "controller" in checked):
+    if completed_script and completed_prefix:
+        raise ValueError("choose a completed script or an executed prefix, not both")
+    if capture_manifest is not None and (
+        completed_script or completed_prefix or "controller" in checked
+    ):
         raise ValueError("captured-frame C comparison requires released buttons, not a script")
     if capture_manifest is not None and checked_path is None:
         raise ValueError("captured-frame comparison requires its saved checked snapshot")
-    if visible_vblanks and (completed_script or "controller" in checked):
+    if visible_vblanks and (completed_script or completed_prefix or "controller" in checked):
         raise ValueError("visible VBlank comparison requires released buttons, not a script")
     actions = None
     from .controlled_state import checked_lineage as checked_controller_lineage
 
     lineage = checked_controller_lineage(checked)
     if "controller" in checked:
-        if not completed_script:
-            raise ValueError("scripted snapshots require explicit --completed-script comparison")
+        if not (completed_script or completed_prefix):
+            raise ValueError(
+                "scripted snapshots require explicit --completed-script or --completed-prefix comparison"
+            )
         actions = completed_snapshot_actions(
             checked["machine"],
             checked["controller"],
             controller_history=lineage["source_controller"]["completed"]
             if lineage is not None
             else None,
+            allow_unstarted=completed_prefix,
         )
-    elif completed_script:
+    elif completed_script or completed_prefix:
         raise ValueError("completed-script comparison requires a checked action script")
     elif checked.get("machine") and (
         checked["machine"]["host"]["state"]["buttons"]
@@ -170,11 +178,15 @@ def compare_frame(
         for action in actions:
             play.execute(action)
         input_replay = {
-            "mode": "completed_action_script",
+            "mode": "completed_action_prefix" if completed_prefix else "completed_action_script",
             "actions": [{"buttons": list(a.buttons), "frames": a.frames} for a in actions],
             "reference_frames": sum(a.frames for a in actions),
             "clock_scope": "same declared buttons/frame counts; C VBlank versus compiled-host LY=0 deadlines, not equal input T-cycles",
         }
+        if completed_prefix:
+            input_replay["planned_actions"] = len(checked["controller"]["actions"])
+            input_replay["executed_actions"] = len(actions)
+            input_replay["unstarted_actions"] = len(checked["controller"]["actions"]) - len(actions)
     reference = play.probe.initial_state()
     actual = bytes(host["last_frame"])
     expected = play.pixels
@@ -269,6 +281,11 @@ def main():
         action="store_true",
         help="replay a complete checked script; C and compiled PPU frame clocks differ",
     )
+    p.add_argument(
+        "--completed-prefix",
+        action="store_true",
+        help="replay only completed checked actions; reject pending actions, retain the original plan",
+    )
     args = p.parse_args()
     for path in (
         args.source,
@@ -300,6 +317,7 @@ def main():
                 args.marker,
                 args.transition,
                 completed_script=args.completed_script,
+                completed_prefix=args.completed_prefix,
                 visible_vblanks=args.visible_vblanks,
                 capture_manifest=args.capture_manifest,
                 checked_path=args.checked,

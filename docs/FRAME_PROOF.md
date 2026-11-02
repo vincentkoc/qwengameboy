@@ -852,3 +852,22 @@ the independent static renderer and the existing original formula. Setup takes
 local host. These are validation costs, not an unchecked performance benchmark.
 The three-case actual-frame/old generated-preparation selection passes in 90.14 s;
 21 existing provenance/rejection cases pass in 2.29 s.
+
+## Observed script boundaries
+
+`bootproof --continue-actions --stop-at-frame N` treats the absolute frame
+target as a read-only run bound. It stops before starting another action,
+retains every original action/deadline, and can resume unchanged. It does not
+replace an action's own deadline. An already reached bound executes nothing
+and applies no new input. The ordinary instruction/phase comparison still
+finishes before a newly reached bound is saved.
+
+`frame_compare --completed-prefix` explicitly replays only completed actions
+from such a snapshot, retaining the full saved plan. It requires no pending
+action, a prepared-source start, monotonic certified bindings, and exact
+instruction/position coverage through the last completed action. A certified
+model migration's old final action cannot stand in for the new numeric
+boundary. Future actions are counted as unstarted, never executed or silently
+removed. This remains an independent C button/frame-count comparison; C and
+host frame deadlines are not equal input T-cycles. It does not imply whole-game
+agreement or qualify partially executed actions.

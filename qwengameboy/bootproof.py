@@ -134,7 +134,6 @@ def validate(
             raise ValueError("forward tape must own this machine with no other reuse policy")
     if controller is not None and (
         controller.machine is not machine
-        or stop_at_frame is not None
         or initial_input_offset is not None
         or c_oracle is not None
     ):
@@ -472,7 +471,6 @@ def main():
         if (
             args.action
             or args.local_player
-            or args.stop_at_frame is not None
             or args.c_oracle
             or args.actions
             and args.continue_actions
