@@ -3776,3 +3776,53 @@ FP32 matmul precision. Reduced-precision callers retain the original integer
 dispatch. Fifty-seven arithmetic/projection and mixed-Qwen continuation cases
 pass in 12.33 s, including the new autocast and fallback regressions. The option
 is still disabled by default until the matched comparison completes.
+
+### Matched resident prefill and qualified platform default
+
+The completed BAAB comparison on `04c18fe` uses the same resident frozen
+0.8B merged bundle and identical 582-token first prompt. Each run starts a
+fresh language cache. All vocabulary logit bits and every packed HF cache
+field match directly; CPU numeric and host states remain unchanged. Each
+candidate prefill executes 72 observed bounded projections; baseline executes
+zero. All 16 implementation hashes match that commit. Private report SHA-256:
+`ac5fb51dcf18550ea8830ce781102b3e7ec853b52ffd1ec1ff85ff43ccaf3e97`.
+Driver SHA-256:
+`44b36f2c70d15b78e0301a9fd7b1585082927b040eac08323530a5bcc9f4de86`.
+
+| Sequence | Kernel | Wall seconds | CPU seconds |
+| --- | --- | ---: | ---: |
+| 1 | Bounded | 12.386346 | 12.303422 |
+| 2 | Original int8 | 168.694024 | 166.796824 |
+| 3 | Original int8 | 196.247804 | 190.986477 |
+| 4 | Bounded | 16.226274 | 15.536190 |
+| Mean | Original int8 | 182.470914 | 178.891651 |
+| Mean | Bounded | 14.306310 | 13.919806 |
+
+Resident prefill CPU decreases 92.21886% in this local comparison. Loading
+is separate: 5.035231 wall / 4.055305 CPU seconds; CPU attachment is
+0.857459 / 0.855972 s. Four-token warmups cost original 1.474347 / 1.406577 s
+and bounded 0.240625 / 0.240106 s. Cache reset, garbage collection, equality
+checks and report hashing stay outside each forward timer. One Torch thread,
+CPU-only Torch 2.15.0, highest FP32 precision and disabled CPU autocast are
+observed. Peak process RSS is 4,196,040,704 bytes across both variants and
+retained comparison caches; it is not an incremental memory estimate.
+Protected commercial workers remain active; one-minute load averages change
+from 7.40 to 12.84. This is a contended local prefill comparison, not isolated
+hardware performance, a game-frame speedup or a portable prediction.
+
+An earlier attempt fails in report hashing on integer cache keys after its
+first forward, without retaining a timing row. It contributes no measurement.
+The corrected reporter preflights mixed key types before the measured runs
+and persists each checked row. Direct recursive bit equality is the primary
+cache check; the digest is additional provenance.
+
+New learned projections now select the bounded path by default on macOS
+arm64 only. Other platforms retain the original integer kernel. Small
+projections, reduced FP32 precision and explicit
+`Int8Linear.use_bounded_fp32 = False` retain original dispatch. Sixty-three
+focused cases pass in 14.04 s, including platform default, small-projection,
+opt-out and mixed-Qwen disk/cache continuation; Ruff/formatting pass. The
+earlier actual-model proof explicitly enabled the same arithmetic; the matched
+test also includes the subsequent autocast guard. This adoption changes
+admission only, without changing learned parameters, generated CPU weights,
+serialized state, or already loaded commercial workers.

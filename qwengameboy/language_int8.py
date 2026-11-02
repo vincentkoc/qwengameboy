@@ -6,6 +6,9 @@ evaluates the same bounded integer dots through exact FP32 GEMM.
 Embeddings, the tied head, norms, attention and recurrent state keep their dtype.
 """
 
+import platform
+import sys
+
 import torch
 from torch import nn
 
@@ -44,7 +47,8 @@ def bounded_int8_product(left, right):
 
 
 class Int8Linear(nn.Module):
-    use_bounded_fp32 = False
+    # Qualified on macOS arm64; other platforms retain their integer kernel.
+    use_bounded_fp32 = sys.platform == "darwin" and platform.machine() == "arm64"
 
     def __init__(self, in_features, out_features, bias=False, *, device=None, dtype=torch.bfloat16):
         super().__init__()

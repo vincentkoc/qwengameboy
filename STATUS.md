@@ -5322,3 +5322,27 @@ changing the caller's context, and reduced float-matmul settings keep original
 integer dispatch. Fifty-seven arithmetic/projection/mixed-Qwen cache, CPU
 isolation and disk cases pass in 12.33 s. Default remains off pending the
 matched comparison. [Exact source and qualification](docs/PERFORMANCE.md#actual-frozen-learned-product-regression-and-precision-boundary).
+
+## Matched learned prefill acceleration
+
+Four checked BAAB runs on frozen `04c18fe` compare the same resident 0.8B
+merged model and 582-token prompt, with a fresh language cache each time.
+Every vocabulary logit bit and HF cache field agrees; CPU numeric and host
+states stay unchanged. All 16 runtime hashes match Git. Mean prefill is
+182.470914→14.306310 wall seconds and 178.891651→13.919806 CPU seconds.
+Loading is separate at 5.035231 wall / 4.055305 CPU seconds. Checks, cache
+reset and warmup are excluded from forward timing. Report SHA-256:
+`ac5fb51dcf18550ea8830ce781102b3e7ec853b52ffd1ec1ff85ff43ccaf3e97`.
+These are contended local CPU costs, without a game-FPS or portable claim.
+The prior failed report-hasher attempt contributes no measurement.
+
+New macOS arm64 learned projections now default to the qualified bounded
+integer-product path; other platforms retain original int8 dispatch. Small
+projections, reduced precision and explicit opt-out retain the original path.
+Sixty-three focused dispatch, arithmetic and mixed-Qwen disk/cache cases pass
+in 14.04 s; Ruff/formatting pass. Generated CPU coefficients and existing
+commercial workers are unchanged.
+[Per-run evidence, setup and scope](docs/PERFORMANCE.md#matched-resident-prefill-and-qualified-platform-default).
+The next independent gate compares frozen end/start-M banks against the
+exact pinned C battle preparation. Whole-game battle timing and completed
+trade remain open; the verified visible menu is not an M4 pass.

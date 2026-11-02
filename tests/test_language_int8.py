@@ -1,3 +1,6 @@
+import platform
+import sys
+
 import pytest
 import torch
 
@@ -121,6 +124,36 @@ def test_reduced_matmul_precision_rejects_direct_helper_and_keeps_integer_dispat
 
     monkeypatch.setattr(language_int8, "bounded_int8_product", unexpected_float_kernel)
     assert torch.equal(module(x).view(torch.uint8), expected.view(torch.uint8))
+
+
+@pytest.mark.parametrize("features,outputs", [(512, 512), (511, 512), (512, 511)])
+@pytest.mark.parametrize("opt_out", [False, True])
+def test_platform_default_dispatch_preserves_small_projections_and_opt_out(
+    features, outputs, opt_out, monkeypatch
+):
+    from qwengameboy import language_int8
+
+    qualified_platform = sys.platform == "darwin" and platform.machine() == "arm64"
+    assert Int8Linear.use_bounded_fp32 == qualified_platform
+    module = Int8Linear.from_linear(torch.nn.Linear(features, outputs).to(torch.bfloat16))
+    if opt_out:
+        module.use_bounded_fp32 = False
+    calls = []
+    bounded, integer = language_int8.bounded_int8_product, torch._int_mm
+
+    def observed_bounded(*args):
+        calls.append("bounded")
+        return bounded(*args)
+
+    def observed_integer(*args):
+        calls.append("integer")
+        return integer(*args)
+
+    monkeypatch.setattr(language_int8, "bounded_int8_product", observed_bounded)
+    monkeypatch.setattr(torch, "_int_mm", observed_integer)
+    module(torch.zeros(1, features, dtype=torch.bfloat16))
+    selected = qualified_platform and not opt_out and min(features, outputs) >= 512
+    assert calls == ["bounded" if selected else "integer"]
 
 
 @pytest.mark.parametrize("kind", ["dtype", "rank", "shape", "zero", "overflow"])
