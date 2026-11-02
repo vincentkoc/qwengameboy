@@ -3329,3 +3329,52 @@ hash matches`c82e2bf`. Private comparison/preparation SHA-256:
 Only283 inspected code/docs/license files were synced. Commercial inputs,
 learned checkpoints and machine receipts stayed local. The exact task lease
 is released after collecting and verifying both JSON reports.
+
+## Identity-layer reuse qualification
+
+An opt-in generic operator cache can omit a layer only when all its work is
+proved bit-inert: settled convolution histories, a bit-fixed recurrent transition,
+zero attention/MLP residual producers, valid projection caches, identical raw
+consumed columns and the identical RMS inverse. The incoming residual must
+already be rounded, finite and free of negative zero. Neither guest opcodes nor
+addresses enter this decision. Derived per-executor cache state is excluded
+from snapshots and numeric journals and invalidated on restore or numeric rewind.
+The option remains disabled by default pending clean measurements.
+
+A positive-hit test compares every numeric bit to NumPy and the original native
+path through restore and external history mutation, passing in 6.41 s. Seventeen
+enabled native/journal/reduction cases pass in 18.30 s. Expanded stock HF,
+actual one-tap stock HF and merged/int8/disk continuation coverage passes 29
+cases with four expected token/vector configuration skips in 333.33 s.
+The matched local ABBA screen uses the same full-memory E10 one-tap phase-packet bank and five original
+homebrew workloads as the allocation screens. All 39,532 CPU/access records,
+canonical/numeric states, host state, phases, positions and next tokens agree
+across separate original/candidate C executables. Four complete images match
+the independent C renderer and coordinate formula. Independent checking runs
+outside steady execution timing; numeric replay is disabled.
+
+| Workload | Original mean CPU s | Reuse mean CPU s |
+|---|---:|---:|
+| boundary17 | 0.183064 | 0.174312 |
+| store5 | 0.045651 | 0.043967 |
+| branch512 | 3.451445 | 3.388149 |
+| halt512 | 1.844692 | 1.784745 |
+| complete striped frame | 61.796882 | 60.839434 |
+
+Frame wall means are 63.850772→63.799872 s. CPU times in actual ABBA order are
+64.898115, 61.515539, 60.163329, 58.695650 s: one paired comparison improves,
+the reverse pair regresses. The approximately 1.5% mean CPU difference is not
+a demonstrated portable gain under the existing commercial-job contention.
+Candidate frame runs each use 1,457,460 proved identity reuses. Mean frame setup
+CPU is 1.640111→1.773045 s. Loading costs 1.164833 wall/1.143039 parent CPU s;
+original/candidate native compilation/loading costs 0.826043/0.834189 wall s.
+Compiler-child CPU is excluded from parent CPU accounting. No game-FPS claim
+or default enablement follows from this screen.
+
+Private report SHA-256:
+`1e21429d1e045a2f1a8a217d70652546b10c6209795a742472e6b9d149e64d75`.
+Candidate C SHA-256:
+`e7ee8115e1b08d3dcce5e5a838864e37499df5b69136998baaae48456aeec95d`.
+The original C is byte-identical to the published `907dbe6` kernel. The driver,
+source and coefficient hashes remain bound in the private report; commercial
+assets and generated model checkpoints remain outside Git.

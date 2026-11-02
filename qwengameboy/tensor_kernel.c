@@ -70,6 +70,9 @@ typedef struct {
 } Prefix;
 typedef struct {double *low,*high;int columns,slots,block;} HeadBounds;
 typedef struct {
+    int32_t *used;float *previous;int count;float inverse;int valid;uint64_t hits;
+} Identity;
+typedef struct {
     int hidden, nk, nv, layers, vocab;
     float eps;
     float *embedding, *norm;
@@ -78,7 +81,36 @@ typedef struct {
     Prefix *head_prefix;
     Journal *journal;
     HeadBounds *head_bounds;
+    Identity *identity;
 } Model;
+
+/* Reuse only a proved identity transition: settled convolution, bit-fixed GDN,
+   zero residual producers, unchanged consumed inputs and the exact RMS inverse.
+   This is a derived operator cache; no guest state or opcode is inspected. */
+static int identity_fixed(const Layer *la) {
+    if(la->maps[4].valid!=2 || !la->maps[7].valid || la->conv_pending_count ||
+       !la->maps[4].track_nonzero || !la->maps[7].track_nonzero ||
+       la->maps[4].nonzero_rows || la->maps[7].nonzero_rows)return 0;
+    const int indices[6]={0,1,2,3,5,6};
+    for(int i=0;i<6;i++)if(!la->maps[indices[i]].valid)return 0;
+    return 1;
+}
+static int identity_reuse(Identity *cache,const Layer *la,const float *x,
+                          int safe,int valid,float inverse) {
+    if(!cache || !cache->valid || !safe || !valid ||
+       memcmp(&cache->inverse,&inverse,4) || !identity_fixed(la))return 0;
+    for(int i=0;i<cache->count;i++)
+        if(memcmp(cache->previous+i,x+cache->used[i],4))return 0;
+    cache->hits++;return 1;
+}
+static void identity_update(Identity *cache,const Layer *la,const float *x,
+                            int entry_safe,int valid,float inverse) {
+    if(!cache)return;
+    cache->valid=entry_safe && valid && identity_fixed(la);
+    if(!cache->valid)return;
+    for(int i=0;i<cache->count;i++)cache->previous[i]=x[cache->used[i]];
+    cache->inverse=inverse;
+}
 
 static int profiling;
 static uint64_t forward_ns, forward_calls, norm_ns, conv_ns, gdn_ns, conv_calls, conv_hits, norm_reductions, norm_hits;
@@ -388,6 +420,9 @@ int qgb_forward_input(Model *m,int token,const float *input,float *residual) {
     float inverse=0;int norm_valid=0,residual_safe=0;
     for(int l=0;l<m->layers;l++) {
         Layer *la=&m->layer[l];
+        Identity *identity=m->identity?m->identity+l:NULL;
+        if(identity_reuse(identity,la,x,residual_safe,norm_valid,inverse))continue;
+        int entry_safe=residual_safe;
         uint64_t stage=profiling?now_ns():0;
         norm_reduced(x,la->norm1,y,h,m->eps,tmp,la->maps,4,&inverse,&norm_valid,&reduction);
         if(profiling)norm_ns+=now_ns()-stage;
@@ -550,6 +585,7 @@ int qgb_forward_input(Model *m,int token,const float *input,float *residual) {
             mat(&la->maps[7],gate,NULL,scratch);
         }
         norm_valid&=residual_reduced(x,&la->maps[7],h,&residual_safe,&reduction);
+        identity_update(identity,la,x,entry_safe,norm_valid,inverse);
     }
     if(residual)memcpy(residual,x,h*sizeof(float));
     norm_reduced(x,m->norm,y,h,m->eps,tmp,&m->head,1,&inverse,&norm_valid,&reduction);

@@ -105,6 +105,17 @@ class HeadBounds(c.Structure):
     ]
 
 
+class Identity(c.Structure):
+    _fields_ = [
+        ("used", I),
+        ("previous", P),
+        ("count", c.c_int),
+        ("inverse", c.c_float),
+        ("valid", c.c_int),
+        ("hits", c.c_uint64),
+    ]
+
+
 @dataclass(frozen=True)
 class NumericWrites:
     owner: object
@@ -123,6 +134,7 @@ class Model(c.Structure):
         ("head_prefix", c.POINTER(Prefix)),
         ("journal", c.POINTER(Journal)),
         ("head_bounds", c.POINTER(HeadBounds)),
+        ("identity", c.POINTER(Identity)),
     ]
 
 
@@ -335,6 +347,7 @@ def head_bounds(m, *, minimum_rows=1024):
 
 class NativeExecutor(Executor):
     use_ordered_rows = True
+    use_identity_layers = False
 
     def __init__(self, weights):
         if (
@@ -360,6 +373,7 @@ class NativeExecutor(Executor):
             return fp(shared_norms.setdefault(weights.tobytes(), weights))
 
         self.convolutions = []
+        self.identities = (Identity * len(self.layers))() if self.use_identity_layers else None
         self.state_dirty = False
         self.support_dirty = False
         names = (
@@ -429,6 +443,23 @@ class NativeExecutor(Executor):
                 decays,
                 support,
             )
+            if self.identities is not None:
+                native = self.c_layers[i]
+                used = np.unique(
+                    np.concatenate(
+                        [
+                            np.ctypeslib.as_array(
+                                native.maps[j].used, shape=(native.maps[j].nused,)
+                            )
+                            for j in (0, 1, 2, 3, 5, 6)
+                            if native.maps[j].nused
+                        ]
+                        or [np.empty(0, np.int32)]
+                    )
+                ).astype(np.int32)
+                previous = np.zeros(len(used), np.float32)
+                self.references.extend([used, previous])
+                self.identities[i] = Identity(used.ctypes.data_as(I), fp(previous), len(used))
         head = matrix(self.head)
         self.head_prefix = prefix_matrix(self.head)
         self.head_bounds = head_bounds(self.head)
@@ -446,6 +477,7 @@ class NativeExecutor(Executor):
             c.pointer(self.head_prefix) if self.head_prefix.count * 4 < head.n * 3 else None,
             None,
             c.pointer(self.head_bounds) if self.head_bounds.columns else None,
+            self.identities,
         )
 
     def capture_forward(self, token, *, capacity=65536):
@@ -556,6 +588,9 @@ class NativeExecutor(Executor):
         # Coefficients, adjacency and profiling counters stay intact. Rebuild
         # only derived values and the support of possibly restored history.
         self.model.head.valid = 0
+        if self.identities is not None:
+            for identity in self.identities:
+                identity.valid = 0
         for layer, state, native, conv in zip(
             self.layers, self.state, self.c_layers, self.convolutions, strict=True
         ):

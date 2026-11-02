@@ -5009,3 +5009,27 @@ static comparison report SHA-256 is
 The fixed synthetic oracle end is T=280,896, independent of the guest clock.
 The earlier 682-pixel whole-game comparison/RNG divergence remains a failure.
 No private assets, reports or machine paths are committed.
+
+## Opt-in identity-layer reuse qualification
+
+A derived per-executor cache now recognizes a fully bit-inert layer from its
+generic tensor conditions: fixed recurrent state, settled histories, zero
+residual producers, exact consumed inputs and RMS inverse. Restore and numeric
+rewind invalidate it; it contains no opcode/address dispatch or guest state.
+The option is disabled by default pending an isolated measurement.
+
+The positive-hit NumPy/original-native/rewind case passes in 6.41 s; 17 enabled
+native/journal/reduction cases pass in 18.30 s. Expanded stock HF, actual one-tap
+stock HF and merged/int8/disk continuation coverage passes 29 cases with four
+expected token/vector configuration skips in 333.33 s. The private local ABBA
+screen passes all 39,532 independently checked CPU/access records, full numeric
+states and four complete independent C/formula images.
+
+Local frame CPU means are 61.796882→60.839434 s and wall means
+63.850772→63.799872 s. Opposite paired comparisons disagree, so this approximately
+1.5% CPU difference under commercial-job contention establishes no portable
+gain. Setup is separate. A bounded smallest-class CPU-only comparison will use
+only inspected code/licenses and regenerated original homebrew, with eight
+balanced frame runs and fixed CPU affinity. The option will be withdrawn if
+that measurement is neutral. No existing cartridge worker is changed.
+[Exact guards, source/report hashes and costs](docs/PERFORMANCE.md#identity-layer-reuse-qualification).
