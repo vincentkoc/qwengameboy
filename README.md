@@ -69,5 +69,6 @@ The full-phase link also supports independently generated peer schedules, with
 394/468-instruction homebrew streams and mid-instruction cable disk replay.
 
 [Private cartridge-entry validation](docs/BOOT_PROOF.md) now checks owner-supplied
-Red/Blue inputs. ROM hashes and receipts remain outside Git; no complete boot
-or commercial compatibility result is claimed yet.
+Red/Blue inputs. The Red title proof above continues from a declared
+post-firmware entry. Hardware boot firmware and general commercial compatibility
+remain unqualified. ROM hashes, assets and receipts stay outside Git.

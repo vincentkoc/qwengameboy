@@ -5841,3 +5841,53 @@ checks pass. LCD-off serial coverage establishes no new linked PPU image,
 commercial trade or learned behavior. Existing live continuations remain on
 their original loaded profiles; the battle stream's saved boundary reaches
 124 exact frames and1,228,194 records, with its second release action active.
+
+The trusted publisher fetches full-memory checkpoint
+`a4f4c9a2c327b0350c2983fa3e0cd1de52995107`, then its GitHub push again returns
+exit128 without underlying stderr. The local commit is retained. The last
+verified remote remains `3c071fb92dc6412210c42a5fdbbeaaf7bf406d61`; no
+authentication or system configuration change is attempted.
+
+## Finite release evidence handoff
+
+The owner's November 2 release scope supersedes open-ended hardware/gameplay
+extension. The tested implementation is sufficient for an honest first technical
+release with explicit limits. Article writing and technical design have a
+separate owner; this worker supplies evidence only. No new gameplay campaigns,
+broad optimizations or paid leases are started.
+
+The in-progress linked palette-conflict scheduler patch is retained privately
+as an unqualified, reapplicable diff against tested checkpoint `a4f4c9a`.
+Its two source files are restored byte-for-byte to that tested checkpoint.
+Production linked schedulers still reject the palette-conflict profile; the
+standalone qualified raster proof is unchanged. This is a checkpoint of unfinished
+work, not a new linked PPU result. Existing battle and paired workers, loaded
+profiles and safe checkpoints remain untouched.
+
+The private release manifest binds the prepared battle frame117, independently
+checked post-firmware title, meaningful merged post-evolution image and original
+merged/homebrew proofs to their own reports, hashes, runtime sources and limits.
+The battle continuation's newer saved frame186 boundary is progress evidence,
+not a completed menu-selected turn. Full turns, compiled trade, hardware firmware
+and real-time play are backlog. ROM availability is not a blocker.
+
+Actual native profiles already contain per-layer projection call/cache/change
+counts and matrix timings plus aggregate normalization/convolution/DeltaNet
+timings. They do not contain per-layer activation vectors or learned causal
+attribution. A source-line handoff identifies the narrow optional trace boundary;
+no new telemetry is implemented. Provided-browser visual QA remains unavailable;
+the existing original-homebrew offline replay has programmatic navigation checks.
+
+The README's closing generic boot limitation now distinguishes the verified
+post-firmware title from unqualified hardware firmware and general compatibility.
+The tested local checkpoints after `3c071fb` remain unpublished because the
+trusted publisher's push returns exit128 without exposing underlying Git stderr.
+This is the remaining checkpoint-delivery blocker, not evidence that another
+gameplay campaign is required for release.
+
+The release checkpoint passes the two targeted palette admission/constructor
+tests in1.81 s. Its source rollback is byte-exact and the retained private diff
+passes forward reapplication checking. All three selected actual merged-homebrew
+reports pass source-commit and retained image/formula admission, and the three
+commercial image receipts still match their exact saved numeric snapshot hashes.
+These checks validate retained evidence; they add no gameplay or performance claim.
