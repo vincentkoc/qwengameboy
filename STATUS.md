@@ -31,11 +31,20 @@ history storage support those continuations; storage measurements establish no
 new inference speedup or game FPS. The chronological evidence below and private
 progress receipt retain exact checkpoints, measurements and limitations.
 
-The latest menu script finishes912 frames with12,209,877 CPU/access-checked
+The earlier menu script finishes912 frames with12,209,877 CPU/access-checked
 records, but its independent C whole-game comparison fails: RNG/move choice
 and682 final pixels differ, and the script has entered a further attack text.
 This is retained as a failed gate, with no promoted battle screenshot.
 [Diagnosis and independent DIV-edge coverage](#menu-script-completion-and-failed-c-gate).
+
+Its replacement uses precise LCD power/palette timing and strict independent
+CPU/raw-clock checking from a disclosed reference-prepared LCD-off source.
+It passes 507,298 records and all sixty completed frame comparisons; ordinary
+button continuation is active. Whole-turn acceptance remains open. A separate
+matched original full-memory benchmark measures about 20x faster literal numeric
+replay on two HALT-heavy raster workloads, with setup/checking outside timing;
+that ratio is not commercial FPS. [Current exact evidence](#precise-sixty-frame-battle-prefix),
+[matched performance](docs/PERFORMANCE.md#precise-palette-workload-eager-versus-numeric-replay).
 
 ## Current implementation
 
