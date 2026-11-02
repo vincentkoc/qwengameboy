@@ -811,3 +811,35 @@ opening image; its private latest-export receipt now identifies this packet
 proof. The separate meaningful post-evolution latest PNG is preserved.
 [Projection and source attribution](PACKET_STATE.md),
 [separate setup/steady measurements](PERFORMANCE.md#matched-private-cartridge-protocol-work).
+
+## Actual merged regression with MLP input reuse
+
+The opt-in generic MLP input cache at source checkpoint `935a67f` also passes
+the real frozen Qwen3.5-0.8B integration, using the unchanged E10 one-tap
+full-memory phase-packet CPU bank. All 72 learned MLP projections use W8/A8;
+the remaining learned layers retain bf16 and the CPU remains exact. The
+combined bundle is byte-identical to the previously qualified one-tap MLP-int8
+bundle. Its SHA-256 is
+`bc40a93a91797cb66e95b792f2bbb82bf1203a1bfc23cbde83ddead4982aa5b5`.
+
+Two actual learned RIGHT actions complete two original homebrew frames and
+return observations to the preserved language context. Numeric replay is
+disabled: the two frame intervals execute 78,297 and 77,631 physical CPU
+forwards. Independent replay checks 17,632 instructions and every read/write
+phase; all 23,040 final pixels match pinned C rendering and the original
+coordinate formula. A safe disk snapshot and fresh combined loader preserve
+language logits, every CPU numeric bit and host state exactly.
+
+All 28 stock-language greedy choices agree on the same token prefixes. The
+maximum absolute logit error is 1.765625, so the learned int8 path remains
+explicitly lossy. Read-only sampling after ordinary native snapshots observes
+24,462,482 cache hits; the observer changes neither the snapshot nor execution.
+All 16 recorded runtime-source hashes match `935a67f`. Private proof SHA-256:
+`e7effa283ea8d71b79f2fb05dc0fe4cf98a31e527c82ed007e3fa7497591eae9`.
+
+This is a local functional regression under existing commercial-job contention.
+Frame process CPU costs are 44.429014 and 42.150459 s; setup is separately
+11.292298 wall/10.075709 CPU s. These costs do not establish an isolated gain or
+commercial game FPS. The custom routed runtime, text observations and disclosed
+host PPU remain the same boundary. No autonomous strategy or new commercial
+battle/trade result follows from this homebrew proof.

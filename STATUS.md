@@ -5071,3 +5071,21 @@ uninterrupted-title exports remain preserved. The prior whole-game battle/RNG
 failure is unchanged. The next gates are isolated MLP-cache measurement and a
 real frozen pretrained merged-model regression, followed by the existing
 commercial continuations.
+
+## Actual frozen merged MLP-cache regression
+
+Source checkpoint `935a67f` passes the actual pinned Qwen3.5-0.8B merged/int8
+closed loop with the MLP input cache enabled. Two learned RIGHT decisions
+complete two original homebrew frames; numeric replay is disabled. All 17,632
+CPU/access checks, 23,040 final C/formula pixels and safe-disk/fresh-loader
+continuation pass. All 28 stock greedy choices agree; learned int8 logits remain
+lossy, with maximum absolute error 1.765625. Read-only snapshot observations
+record 24,462,482 cache hits. All 16 runtime-source hashes match that checkpoint,
+and the combined bundle is unchanged. Private proof SHA-256:
+`e7effa283ea8d71b79f2fb05dc0fe4cf98a31e527c82ed007e3fa7497591eae9`.
+
+Enabled bounded Linux qualification passes 36 cases with one expected skip in
+130.11 s. The eight-frame balanced isolated comparison is running after those
+tests, without overlapping remote work. The cache remains opt-in until that
+result is checked. Existing commercial workers and verified exports remain
+unchanged. [Actual merged proof and limits](docs/MERGED_MODEL.md#actual-merged-regression-with-mlp-input-reuse).
