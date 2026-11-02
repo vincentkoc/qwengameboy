@@ -814,3 +814,39 @@ oracle and the default bouncing input's exact IF 00/10 discrepancy at equal raw
 clocks. Three cases pass in 13.91 s, with Ruff/format/diff checks. These are
 functional test costs. They do not qualify commercial button continuation or a
 complete battle turn.
+
+## DMG JOYP row settling
+
+The opt-in `joypad_timing="dmg"` host profile separates the requested JOYP
+row from the physical row while a switch settles. Requested high bits read
+back immediately; physical rows pass through their AND combination for the
+pinned DMG-B delay of 12 or 24 T-cycles. A second write during that interval
+uses the previous target and retains the later deadline. The table and pending
+write rule adapt the pinned Expat-licensed SameBoy source, with attribution in
+`PROVENANCE.md`; they do not execute guest CPU instructions.
+
+The original 32 KiB guests cover twelve row-transition/overwrite cases at seven
+NOP alignments. Actual native emitted execution is checked at every CPU,
+status, timer, IF/IE and raw-clock boundary, with separate scalar/access checks.
+An independent physical write observer also checks the exact JOYP write clocks
+and values. Saving during a pending switch and executing the restored tail
+preserves full numeric state/position, host state and all CPU/phase/input traces.
+The reference uses its public ideal digital input option; mechanical key bounce
+is outside this profile.
+
+A strict negative keeps the former instantaneous-row behavior visible: an
+immediate fast read yields AF EF80 versus reference EE80 at the same raw clock.
+The comparison rejects it. Snapshot schema22 records the selected row, requested
+row and deadline; invalid pending state is rejected before mutation, and older
+schema21 states retain legacy defaults. Legacy timing remains the runtime
+default. The prepared LCD-off loader accepts this option only under its
+restricted source contract: the source recipe must have settled its controller
+rows before capture. It does not restore arbitrary hidden reference latches.
+No existing loaded worker is changed or newly qualified by these tests.
+
+The final peripheral regression set passes 191 cases with three existing
+end-of-M serial-clock expected failures in 266.47 s. A further five targeted
+cases pass in 56.93 s after adding reset/write admission guards and running
+both legacy and settling profiles through the three-frame button/IRQ/disk
+session. Each profile checks 52,620 original and 52,556 resumed actual records;
+both independent frame streams match. These are functional validation costs.

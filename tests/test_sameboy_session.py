@@ -70,7 +70,13 @@ def action(buttons, frames):
     return Action.parse(json.dumps({"buttons": buttons, "frames": frames}))
 
 
-def test_actual_buttons_pending_irq_guard_and_resume(sources, bank, tmp_path):  # noqa: F811
+@pytest.mark.parametrize("joypad_timing", ["legacy", "dmg"])
+def test_actual_buttons_pending_irq_guard_and_resume(
+    sources,  # noqa: F811
+    bank,
+    tmp_path,
+    joypad_timing,
+):
     data = cartridge()
     probes = [SameBoyReference(data, sources) for _ in range(2)]
     tapes = []
@@ -81,7 +87,7 @@ def test_actual_buttons_pending_irq_guard_and_resume(sources, bank, tmp_path):  
             assert (probe.cpu_state(), probe.stats(), probe.ram_image()) == before
         source = prepare(probes[0], data)
         assert prepare(probes[1], data) == source
-        machine = create(*bank, data, source)
+        machine = create(*bank, data, source, joypad_timing=joypad_timing)
         machine.enable_halt_io()
         ref = new_reference(machine, data, source)
         tapes.append(native_tape(machine, atomic=True))
@@ -103,7 +109,7 @@ def test_actual_buttons_pending_irq_guard_and_resume(sources, bank, tmp_path):  
         probes[1].buttons(1)
         for _ in range(session.checker.run_calls):
             probes[1].step()
-        peer = create(*bank, data, source)
+        peer = create(*bank, data, source, joypad_timing=joypad_timing)
         peer_ref = restore_validated(peer, data, saved)
         tapes.append(native_tape(peer, atomic=True))
         other = SameBoySession(peer, peer_ref, probes[1], origin, forward_tape=tapes[1])

@@ -5732,3 +5732,31 @@ the captured Git stderr, so an authentication or network cause is not establishe
 The local commit is retained. The last independently verified published SHA is
 `3c071fb92dc6412210c42a5fdbbeaaf7bf406d61`. Independent implementation and the
 strict battle continuation proceed; no authentication repair is attempted.
+
+## Opt-in controller row settling
+
+The disclosed host controller now has an opt-in DMG-B row-settling profile.
+It retains requested and physical row latches plus the 12/24-T deadline,
+including a second write during a pending transition. The pinned SameBoy
+Expat adaptation is attributed. CPU coefficients and the already loaded
+commercial worker are unchanged; legacy timing remains the default.
+
+Eighty-four original emitted-weight row-transition/overwrite programs match
+strict independent CPU/status/timer/IF/IE/raw clocks, scalar/access checks and
+physical JOYP write clocks. Pending-switch disk continuation preserves every
+numeric bit, position and all host/input/phase/CPU state. A strict negative
+rejects the legacy fast read's EF80/EE80 AF discrepancy at the same clock.
+Schema22 rejects invalid settling latches and keeps schema21 legacy defaults.
+Constructor guards reject incompatible timing or unqualified RAM starts.
+
+The final peripheral regression set passes 191 cases with three existing
+expected end-of-M serial-clock failures in 266.47 s. A further five targeted
+cases pass in 56.93 s, including both profiles through the three-frame ordinary
+button/IRQ/save session: 52,620 original and 52,556 resumed actual records per
+profile, with every completed frame independently equal. These are functional
+test costs. Ruff/format/diff checks pass. [Exact contract and limits](docs/SAMEBOY_REFERENCE.md#dmg-joyp-row-settling).
+
+The protected whole-turn continuation has independently checked frame78 and
+638,370 records at its latest saved boundary. It still uses its original source
+runtime, with no hot patch or guest state edit. Whole-turn acceptance remains
+open; the verified merged/int8 and isolated homebrew benchmark gates stay closed.

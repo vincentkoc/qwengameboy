@@ -6,6 +6,9 @@ Bus writes follow the selected runtime profile; the complete profile applies
 them at each emitted write phase.
 PPU emits pixels progressively with documented scroll/window/object stalls.
 This is not a complete tile-fetch FIFO or OAM-corruption implementation.
+The opt-in JOYP settling table/state transitions adapt pinned SameBoy
+Core/memory.c and joypad.c, copyright 2015–2026 Lior Halphon, Expat.
+See PROVENANCE.md and the complete notice in tests/oracles/sameboy.LICENSE.
 """
 
 import copy
@@ -48,6 +51,10 @@ class Peripherals:
     serial_timing: str = "fixed"
     serial_master_clock: bool = False
     buttons: int = 0
+    joypad_timing: str = "legacy"
+    joypad_select: int = 0
+    joypad_requested: int = 0
+    joypad_until: int = 0
     events: list = field(default_factory=list)
     frame_hashes: list = field(default_factory=list)
     frame_pixels: bytearray = field(default_factory=lambda: bytearray(160 * 144))
@@ -79,6 +86,11 @@ class Peripherals:
     split_bus: bool = False
 
     def __post_init__(self):
+        if self.joypad_timing not in ("legacy", "dmg") or any(
+            type(value) is not int or value
+            for value in (self.joypad_select, self.joypad_requested, self.joypad_until)
+        ):
+            raise ValueError("joypad timing latches require a validated snapshot")
         if self.stat_timing not in ("legacy", "dmg") or (
             self.stat_timing == "dmg" and self.lcd_timing != "dmg"
         ):
@@ -138,6 +150,7 @@ class Peripherals:
             for address in range(0xFF00, 0xFF80):
                 if self.unused_io(address):
                     self.mirror[address] = 255
+            self.joypad_select = self.joypad_requested = self.mirror[0xFF00] & 0x30
             self.joypad(self.buttons)
             self.update_stat()
 
@@ -165,13 +178,15 @@ class Peripherals:
     def joypad(self, buttons):
         old = self.mirror[0xFF00] & 15
         self.buttons = buttons & 255
-        selected = self.mirror[0xFF00] & 0x30
+        if self.joypad_timing == "legacy":
+            self.joypad_select = self.joypad_requested = self.mirror[0xFF00] & 0x30
+        selected = self.joypad_select
         low = 15
         if not selected & 0x10:
             low &= ~(self.buttons & 15)
         if not selected & 0x20:
             low &= ~((self.buttons >> 4) & 15)
-        self.emit(0xFF00, 0xC0 | selected | (low & 15), "joypad")
+        self.emit(0xFF00, 0xC0 | self.joypad_requested | (low & 15), "joypad")
         if old & ~low & 15:
             self.interrupt(4, "joypad")
 
@@ -285,8 +300,25 @@ class Peripherals:
             if value & 128 and self.serial_timing == "fixed":
                 self.serial_bits, self.serial_dot = 0, 0
         elif address == 0xFF00:
-            self.mirror[address] = (self.mirror[address] & 0xCF) | (value & 0x30)
-            self.joypad(self.buttons)
+            requested = value & 0x30
+            if self.joypad_timing == "legacy":
+                self.mirror[address] = (self.mirror[address] & 0xCF) | requested
+                self.joypad(self.buttons)
+            elif self.joypad_select != requested:
+                # Requested row bits read back immediately. The physical rows
+                # pass through their AND combination until DMG-B settling ends.
+                if self.joypad_until:
+                    self.joypad_select = self.joypad_requested
+                previous = self.joypad_select
+                self.joypad_requested = requested
+                transition = previous >> 4 | requested >> 2
+                delay = {0x4: 24, 0x6: 24, 0x8: 12, 0x9: 12,
+                         0xC: 24, 0xD: 12, 0xE: 24}.get(transition, 0)
+                self.joypad_until = max(self.joypad_until, self.cycle + delay) if (
+                    self.joypad_until or delay
+                ) else 0
+                self.joypad_select = requested & previous if self.joypad_until else requested
+                self.joypad(self.buttons)
         else:
             self.mirror[address] = value
             if address == 0xFF45:
@@ -466,6 +498,10 @@ class Peripherals:
             self.emit(0xFF04, self.divider >> 8, "timer")
             if old and not self.timer_signal():
                 self.increment_timer()
+            if self.joypad_until and self.cycle == self.joypad_until:
+                self.joypad_until = 0
+                self.joypad_select = self.joypad_requested
+                self.joypad(self.buttons)
             # Attribute fetch observes the old DMA word on a coincident copy
             # edge; external OAM observation sees the copy after this T.
             if self.object_fetches:
@@ -917,7 +953,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 21, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 22, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -940,11 +976,32 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        row = state["mirror"][0xFF00] & 0x30
+        profile = state.get("joypad_timing", "legacy")
+        selected, requested, until = (
+            state.get("joypad_select", row),
+            state.get("joypad_requested", row),
+            state.get("joypad_until", 0),
+        )
+        if (
+            profile not in ("legacy", "dmg")
+            or any(type(v) is not int or v not in (0, 0x10, 0x20, 0x30)
+                   for v in (selected, requested))
+            or type(until) is not int
+            or until != 0 and not state["cycle"] < until <= state["cycle"] + 24
+            or profile == "dmg" and (requested != row or not until and selected != requested)
+            or until and (profile != "dmg" or selected & requested != selected)
+            or snapshot["version"] < 22 and (profile != "legacy" or until)
+            or snapshot["version"] >= 22 and not {
+                "joypad_timing", "joypad_select", "joypad_requested", "joypad_until"
+            } <= state.keys()
+        ):
+            raise ValueError("invalid joypad timing profile or settling latch")
         pending_wy = state.get("window_check_at", 0)
         off_phase = state.get("window_off_phase", 0)
         if (
@@ -1226,6 +1283,10 @@ class Peripherals:
     def restore(self, snapshot):
         self.check_snapshot(snapshot)
         self.__dict__ = copy.deepcopy(snapshot["state"])
+        self.__dict__.setdefault("joypad_timing", "legacy")
+        self.__dict__.setdefault("joypad_select", self.mirror[0xFF00] & 0x30)
+        self.__dict__.setdefault("joypad_requested", self.mirror[0xFF00] & 0x30)
+        self.__dict__.setdefault("joypad_until", 0)
         # Legacy states outside pixel transfer acquire a fresh latch at dot 80.
         self.__dict__.setdefault("line_scx_fine", 0)
         self.__dict__.setdefault("window_bg_shift", 0)

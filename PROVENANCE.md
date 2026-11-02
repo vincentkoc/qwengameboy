@@ -165,3 +165,12 @@ disables CPU stepping for that context, and records callback pixels/metadata.
 This is independent validation driven by generated bus writes, separate from
 both the scalar CPU oracle and the production host PPU. Upstream sources and
 their retained Expat notice remain unchanged.
+
+The production host's opt-in DMG-B JOYP row-settling profile adapts the row
+transition delay table and pending-write rules from that pinned SameBoy
+`Core/memory.c` and `Core/joypad.c`. Copyright 2015–2026 Lior Halphon, Expat;
+the complete retained notice above covers this adaptation. It implements only
+the disclosed controller peripheral, with traced MMIO responses. CPU opcodes,
+registers and game logic remain executed by emitted weights. Independent CPU
+and row-read/write-clock tests use the unchanged pinned reference, configured
+through its public no-bounce option for the declared ideal digital inputs.

@@ -33,6 +33,7 @@ class Machine:
         lcd_startup="legacy",
         lcd_timing="legacy",
         stat_timing="legacy",
+        joypad_timing="legacy",
     ):
         prepared_off = isinstance(host_start, dict) and host_start.get("lcd_off") is True
         if prepared_off and (
@@ -62,6 +63,11 @@ class Machine:
         unqualified_preparation = (
             host_start is not None or ram_image is not None
         ) and not prepared_off
+        if joypad_timing not in ("legacy", "dmg") or joypad_timing == "dmg" and (
+            timing != "reads" or not compiled.tables.get("timed_writes")
+            or not compiled.tables.get("dmg_io") or unqualified_preparation
+        ):
+            raise ValueError("DMG joypad timing requires emitted writes and a reset entry")
         if bool(compiled.tables.get("feedback_command")) != self.vector_feedback:
             raise ValueError("vector feedback requires its explicit experimental machine")
         split_bus = compiled.tables.get("split_bus", False)
@@ -142,6 +148,7 @@ class Machine:
             backend = NativeExecutor
         self.backend = backend(weights)
         self.host = Peripherals(
+            joypad_timing=joypad_timing,
             dmg_io=bool(compiled.tables.get("dmg_io")),
             serial_timing=serial_timing,
             dma_timing=dma_timing,
