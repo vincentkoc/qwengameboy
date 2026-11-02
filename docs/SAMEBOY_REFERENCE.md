@@ -777,3 +777,40 @@ writes and readback with exact CPU numeric state/position, host, input, phase
 and retirement traces. All 24 cases pass in 17.06 s; Ruff/format/diff checks pass.
 These are functional validation costs, not latency measurements. Production
 CPU coefficients, peripheral rules and protected running streams are unchanged.
+
+## Checked ordinary button sessions
+
+`SameBoySession` drives actual emitted instructions through the selected native
+tape, then checks each record with the separate scalar/access reference and
+strict independent CPU/raw-clock comparator. It checks each newly completed
+frame against the same independent stream. Buttons are ordinary controller
+events; no reference registers, RAM or pixels feed execution.
+
+An action retains its absolute frame deadline and instruction count across a
+complete numeric machine save/load. Restoring that deadline never repeats the
+press or wake input. A button edge must receive a checked instruction before
+checkpointing. Inputs, action snapshots and action completion wait for the
+entire fixed HALT/IRQ group; no input can slip into the C oracle's combined
+dispatch. External machine mutation or a failed comparison prevents continued
+use of the session. The private button ledger records CPU records, T-cycles,
+independent run calls and the exact input offset at each new action.
+
+The input policy is explicit. The host supplies ideal digital buttons; upstream
+SameBoy defaults to simulated mechanical key bounce. `ideal_buttons(probe)`
+selects the pinned public `GB_set_emulate_joypad_bouncing(..., false)` API before
+new input edges, with earlier bounce timers already settled. The adapter's
+first member is its `GB_gameboy_t`, so the original context address can be
+passed to that public setter without a new adapter or state import. Its CPU,
+RAM and clocks are unchanged by this setting. Default oracle users retain
+upstream bounce behavior. JOYP row-switch settling remains modeled upstream;
+this option does not disable it or establish every electrical timing edge.
+
+An original guest polls RIGHT after VBlank interrupts. The first actual stream
+checks 52,620 records; the second restores after record64 and checks the remaining
+52,556. Both finish the same press/release deadlines, read 14 then 15, compare
+all three completed frames independently and preserve identical full numeric,
+host, input, phase and CPU state. Negative cases reject a deliberately advanced
+oracle and the default bouncing input's exact IF 00/10 discrepancy at equal raw
+clocks. Three cases pass in 13.91 s, with Ruff/format/diff checks. These are
+functional test costs. They do not qualify commercial button continuation or a
+complete battle turn.

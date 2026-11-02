@@ -5657,3 +5657,26 @@ The commercial continuation has checked frame29 with no CPU/clock or pixel
 divergence. A newer private battle export uses an immutable fully checked
 periodic boundary, preserving the meaningful post-evolution export. Execution
 continues toward its current natural budget; whole-turn qualification is open.
+
+## Resumable independent button session
+
+The new checked session keeps ordinary action deadlines, input offsets and the
+fixed HALT/IRQ comparison boundary together. A restored pending action supplies
+no repeated press or wake. Both scalar/access and independent CPU/raw-clock
+checks remain mandatory; each new full frame is independently compared. Failed
+validation prevents further execution through that session.
+
+The original button-polling test checks 52,620 actual records in its first stream
+and 52,556 more after a record64 disk restore in its second. Both compare three
+full frames and finish press/release with identical numeric, host and all trace
+state. Three cases pass in 13.91 s, including strict negative clock and default
+mechanical-bounce cases. Ruff/format/diff checks pass. The positive input proof
+explicitly selects SameBoy's public no-bounce option to match the host's ideal
+digital button contract; no CPU state, clock or IRQ is normalized.
+[Input policy, save boundary and exact scope](docs/SAMEBOY_REFERENCE.md#checked-ordinary-button-sessions).
+
+The protected commercial stream has checked frame51 without a CPU/clock or pixel
+divergence. A separate private reference-only recipe reaches the battle menu
+after both sides act and lose HP. It remains planning evidence, not a compiled
+whole-turn claim. Continue the current compiled run to its natural boundary,
+then apply the checked ordinary inputs; existing merged/int8 proof is qualified.
