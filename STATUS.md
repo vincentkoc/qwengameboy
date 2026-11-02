@@ -5680,3 +5680,38 @@ divergence. A separate private reference-only recipe reaches the battle menu
 after both sides act and lose HP. It remains planning evidence, not a compiled
 whole-turn claim. Continue the current compiled run to its natural boundary,
 then apply the checked ordinary inputs; existing merged/int8 proof is qualified.
+
+## Precise sixty-frame battle prefix
+
+The retained frame12 source completes another 359,133 actual checked records.
+The cumulative boundary is 507,298 records / 4,378,580 T. All CPU/status/timer/
+IF/IE/raw clocks and separate scalar/access checks agree. Each of the 48 new
+completed frames matches all 23,040 SameBoy pixels, bringing the precise stream
+to sixty checked frames. The four historical fixed HALT/IRQ groups are unchanged;
+there are no new combined groups in this interval. All 27 runtime sources still
+match the source recorded when execution began.
+
+The new interval uses 2,562,566 physical and 858,797 literal numeric replay
+forwards. Its 3,101.087327 s validation elapsed includes per-record checks and
+periodic full snapshot writes under existing local contention. This is not a
+steady performance benchmark or game-FPS measurement.
+
+Private report SHA-256:
+`e0fe43aace39bff2e762c5ec9833fbac3ac7ec2f571594e1172e38e1caf2b468`.
+Immutable numeric snapshot SHA-256:
+`6564e3dc08a3f32af59b8428913ff7dc2e5e021d6897de3e0f0ce539ed9d67d9`.
+CPU trace SHA-256:
+`1b270c25e0a4751a6a790899ff2ade19c081b30bd7aa260241917db59e3a4ec9`.
+Phase trace SHA-256:
+`eb160c7b49dc40998ed4c745b7b11379aa4aca2f6a4ae07d3152108fb420ef27`.
+
+The private battle PNG/JSON now bind this immutable source and depict two
+trainers passing through the entrance animation above an empty text box. The
+existing meaningful post-evolution export remains retained. This is still a
+prepared battle prefix, not a completed turn or uninterrupted boot.
+
+The next driver resumes these exact numeric bits, enables lossless chunked trace
+storage and checks the ordinary button recipe toward a full turn. Its independent
+reference reproduces the original preparation first; only future controller
+edges select the declared ideal digital input policy. No guest state is edited.
+Every new record and completed frame must pass the same strict comparisons.
