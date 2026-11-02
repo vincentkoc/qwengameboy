@@ -3202,3 +3202,39 @@ USD0.7242 at its configured USD3/hour estimate. The sample starts after lease
 warmup, so this is a post-warmup increment, not total lease billing or a provider
 invoice. All synced files were inspected source/docs/licensed homebrew-oracle
 inputs; no commercial cartridge, save, image, receipt or learned weights synced.
+## Rejected forward-arena sizing screen
+
+A temporary candidate reduces the full-memory forward arena from221,312 to
+88,704 bytes by sizing GDN scratch to one128-wide head and MLP scratch to the
+largest downstream input width. It removes unused logits storage and leaves
+all float operations, accumulation order and recurrent state unchanged. The
+separate129,024-byte reduction allocation is unchanged. This is allocation
+capacity, not measured peak residency or an inference improvement.
+
+Two native C executables, with the same DMG/1 MiB MBC3 packet one-tap bank and
+five original programs, complete an ABBA comparison. All39,532 CPU/access
+records, full numeric bits, CPU/input/phase/host histories, positions and next
+tokens match. Each of four complete160×144 images matches independent C and
+the coordinate formula. Checks and setup are outside steady timing; numeric
+replay is disabled. Existing local commercial jobs continue, so these are
+contended screening measurements, not isolated latency or game FPS.
+
+| Workload | Original mean CPU s | Candidate mean CPU s |
+|---|---:|---:|
+| boundary17 | 0.189337 | 0.198829 |
+| store5 | 0.047113 | 0.047658 |
+| branch512 | 3.811962 | 3.885455 |
+| halt512 | 2.102788 | 2.049672 |
+| striped-frame | 68.528804 | 67.113870 |
+
+Full-frame CPU runs in order are69.453702,69.465690,64.762050 and67.603907 s;
+wall runs are71.012667,72.546399,66.924235 and76.624126 s. Construction/ROM/seed
+wall time ranges1.842499–2.284869 s. Weight loading takes1.187048 s; native
+compile/load takes1.246798 and0.843861 s, separately. Parent compile CPU omits
+the compiler child and is not a total setup CPU claim.
+
+Three workloads regress, and the frame pairs do not establish a consistent
+gain. The candidate is withdrawn; no production allocation change is adopted.
+The private report SHA-256 is
+`93358b4272557cf40dc9429e5ac5766d29c1410f970fa8ca2c3d4a62eb7fc52e`,
+with both source hashes and the retained candidate patch. No new lease is used.

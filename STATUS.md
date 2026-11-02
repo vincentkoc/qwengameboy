@@ -4920,3 +4920,18 @@ independent PPU report SHA-256:
 `d299c4c366394b9228a7ae3f0cc4da81ff27ed2ca200832fe2a3d519ea2d0b2e`.
 No commercial bytes or private receipts are committed. The observation-bound
 battle and original paired trade continue from their existing prefixes.
+## Forward-arena screen rejected
+
+The original published kernel is retained after a matched full-memory native
+ABBA allocation experiment. All39,532 independent CPU/access checks, canonical
+and numeric states and four complete original images pass. Smaller temporary
+capacity does not establish a consistent speedup: three small workloads regress,
+while frame pairs are mixed under existing local contention. No production
+arena change or game-FPS claim is adopted, and no new compute lease is used.
+[Exact measurements](docs/PERFORMANCE.md#rejected-forward-arena-sizing-screen).
+
+The checked observation-bound battle and original paired trade continue without
+interruption. Their gates remain pending; the verified uninterrupted compiled
+title and merged/int8 proofs remain preserved. A separate per-model reduction
+workspace experiment will test allocation/tree-initialization reuse without
+changing reduction order, emitted CPU semantics or serialized numeric state.
