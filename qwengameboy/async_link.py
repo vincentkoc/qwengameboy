@@ -30,6 +30,8 @@ class PhasedLinkedMachines:
         if left is right or left.host.cycle != right.host.cycle:
             raise ValueError("isolated link peers must share a starting clock")
         for m in (left, right):
+            if m.compiled.tables.get("dmg_palette_edges"):
+                raise ValueError("DMG palette conflict is not qualified for linked scheduling")
             if m.timing != "reads" or not m.compiled.tables.get("timed_writes"):
                 raise ValueError("asynchronous phased link requires full emitted bus profiles")
             if m.pending_events is not None or m.decoder or m.read_elapsed:

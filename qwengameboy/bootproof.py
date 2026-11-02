@@ -87,6 +87,7 @@ def new_reference(machine, data):
         dmg_io=True,
         bus_start=machine.compiled.tables.get("bus_start", False),
         lcd_power_edges=machine.compiled.tables.get("lcd_power_edges", False),
+        dmg_palette_edges=machine.compiled.tables.get("dmg_palette_edges", False),
     )
     bus.ram, bus.eram = old.ram, old.eram
     reference.bus = bus

@@ -699,3 +699,42 @@ Its two subsequently completed frames were independently equal but black.
 The new timing bank restarts from the retained, independently replayed LCD-off
 preparation. No mismatched byte, reference pixel or reference CPU result enters
 that execution. The prior failed stream remains retained as diagnostic evidence.
+
+## Compiled DMG palette strobes
+
+An optional `dmg_palette_edges=True` compiler rule emits the first BGP/OBP0/OBP1
+strobe two T before the generic write edge, for either store slot. The standalone
+host applies `old | requested`, advances peripherals by one T, then applies the
+requested byte. This models the pinned DMG palette conflict without an opcode
+decoder or reference feedback. The extra T belongs to the same instruction;
+its remaining tail shrinks accordingly and total CPU clocks do not change.
+The separate scalar/access checker derives the physical first-strobe timing
+from its independently decoded store. Raw peripheral writes and existing banks
+retain their old behavior. Linked schedulers reject this new profile until its
+sub-T common-clock protocol is separately qualified.
+
+An original raster guest checks two complete frames at palette split positions
+x=30 and x=38 on line 3. Each case checks 34,181 actual records, all independent
+CPU/clocks, exact physical reference write clocks, all 23,040 pixels against
+SameBoy and a coordinate formula, and exact numeric/host/phase/input disk
+continuation. The cases replay 203,266 and 203,254 numerically closed forwards.
+Four non-HF cases pass in 15.80 s; stock HF additionally matches every fed token
+of the palette schedules and both store slots. That case plus two admission
+guards pass in 72.82 s. Twelve separate phase/preparation/link rejection cases
+pass in 18.01 s. Ruff/format/diff checks pass.
+
+The private commercial power-only bank's first nonuniform frame had exactly
+one bad pixel, at (22,3): shade 3 versus 0. Full VRAM, WRAM, OAM, HRAM and
+cartridge RAM were already identical to independent replay. The palette bank
+restarts from the same retained LCD-off preparation and checks all 95,819 CPU
+records / 516,260 T. All five completed frames now match independently; frame 5
+has four shades and raw pixel SHA-256:
+`ea0e91fa0e021fadc4ebdf64dbda5c4775908a1ebf4b765fc4bb53a1f54aa311`.
+
+Execution uses 290,776 physical forwards and 390,402 literal numeric replays;
+every CPU record remains separately scalar/access and precise-reference
+checked, with four fixed HALT/IRQ groups. The disclosed host PPU supplies the
+compiled frame, and reference pixels are only compared afterward. This is a
+reference-prepared battle-entry transition, not cold boot, a complete battle
+turn or trade. Validation elapsed includes all checkers and snapshot writes;
+it is not a matched latency benchmark.

@@ -9,10 +9,13 @@ from .reference import Bus
 
 
 class PhaseBus(Bus):
-    def __init__(self, *args, bus_start=False, lcd_power_edges=False, **kwargs):
+    def __init__(
+        self, *args, bus_start=False, lcd_power_edges=False, dmg_palette_edges=False, **kwargs
+    ):
         super().__init__(*args, **kwargs)
         self.bus_start = bus_start
         self.lcd_power_edges = lcd_power_edges
+        self.dmg_palette_edges = dmg_palette_edges
         self.clock = 0
         self.pending_idle = 0
         self.inputs = []
@@ -103,6 +106,8 @@ class PhaseBus(Bus):
         offset = -int(
             self.lcd_power_edges and address == 0xFF40 and self.ram[0xFF40] ^ value == 128
         )
+        if self.dmg_palette_edges and address in (0xFF47, 0xFF48, 0xFF49):
+            offset = -2
         self.advance_access(write=True, offset=offset)
         super().write(address, value)
         self.phase_accesses.append((self.clock - self.start, "write", address & 65535, value & 255))

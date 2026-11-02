@@ -132,6 +132,10 @@ class Machine:
             if not start or lcd_timing != "dmg":
                 raise ValueError("LCD power edges require the DMG start-of-M profile")
             self.write_offsets += (3, 7, 11, 15, 19, 23)
+        if compiled.tables.get("dmg_palette_edges"):
+            if not start or lcd_timing != "dmg":
+                raise ValueError("DMG palette edges require the DMG start-of-M profile")
+            self.write_offsets += (2, 6, 10, 14, 18, 22)
         if backend is None:
             from .native_backend import NativeExecutor
 
@@ -524,6 +528,17 @@ class Machine:
                 if address == 0xFF46:
                     self.validate_dma_source(value, self.mapper_fields)
                 offset = len(self.host.events)
+                if self.compiled.tables.get("dmg_palette_edges") and 0xFF47 <= address <= 0xFF49:
+                    # The emitted edge starts the DMG palette conflict. Its
+                    # intermediate OR byte lasts one T; the final byte follows.
+                    # No CPU access occurs during this peripheral interval.
+                    self.host.write(address, self.host.mirror[address] | value)
+                    self.host.tick(1)
+                    self.read_elapsed += 1
+                    if not self.host.cpu_accessible(address, self.host.bus_flags(), True):
+                        self.inject(self.host.events[offset:])
+                        self.phase_writes.append((flag, address, value))
+                        continue
                 self.host.write(address, value)
                 self.inject(self.host.events[offset:])
                 self.phase_writes.append((flag, address, value))

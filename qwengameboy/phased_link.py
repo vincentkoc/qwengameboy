@@ -13,6 +13,8 @@ class PhasedPair:
         if left is right or left.host.cycle != right.host.cycle:
             raise ValueError("two isolated CPUs must share a starting cycle")
         for m in (left, right):
+            if m.compiled.tables.get("dmg_palette_edges"):
+                raise ValueError("DMG palette conflict is not qualified for linked scheduling")
             if m.timing != "reads" or not m.compiled.tables.get("timed_writes"):
                 raise ValueError("phased pair requires emitted fetch/read/write profiles")
         if left.fetch_edge != right.fetch_edge:

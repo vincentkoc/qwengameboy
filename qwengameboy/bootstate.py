@@ -100,6 +100,7 @@ def restore_validated(machine, data, path, *, include_controller=False):
         dmg_io=True,
         bus_start=machine.compiled.tables.get("bus_start", False),
         lcd_power_edges=machine.compiled.tables.get("lcd_power_edges", False),
+        dmg_palette_edges=machine.compiled.tables.get("dmg_palette_edges", False),
     )
     for name in BUS_FIELDS:
         setattr(bus, name, document["bus"][name])

@@ -181,6 +181,7 @@ def new_reference(machine, data, source):
         dmg_io=True,
         bus_start=True,
         lcd_power_edges=machine.compiled.tables.get("lcd_power_edges", False),
+        dmg_palette_edges=machine.compiled.tables.get("dmg_palette_edges", False),
     )
     bus.ram[:] = machine.host.mirror
     bus.eram[:] = source["eram"]

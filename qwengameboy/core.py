@@ -142,6 +142,7 @@ def compile_core(
     feedback=False,
     phase_feedback=False,
     lcd_power_edges=False,
+    dmg_palette_edges=False,
 ):
     if mapper not in ("none", "mbc3"):
         raise ValueError("unsupported mapper")
@@ -165,6 +166,12 @@ def compile_core(
         and (not bus_start or not dmg_io or (0xFF00, "ram") not in pages)
     ):
         raise ValueError("LCD power edges require start-of-M, DMG I/O and its RAM page")
+    if (
+        type(dmg_palette_edges) is not bool
+        or dmg_palette_edges
+        and (not bus_start or not dmg_io or (0xFF00, "ram") not in pages)
+    ):
+        raise ValueError("DMG palette edges require start-of-M, DMG I/O and its RAM page")
     from . import rom as packed_rom
 
     tables = {}
@@ -1148,6 +1155,22 @@ def compile_core(
 
             first_when = power_when(first_when, w1, wa1, wv1, "power.first")
             second_when = power_when(second_when, w2, wa2, wv2, "power.second")
+        if dmg_palette_edges:
+
+            def palette_when(when, enabled, address, name):
+                palette = g.and_(
+                    [
+                        enabled,
+                        sum(eq(address, a, name + f".addr{a}") for a in (0xFF47, 0xFF48, 0xFF49)),
+                    ],
+                    name + ".active",
+                )
+                return select_default(
+                    [(palette, increment(when, 254, name + ".early"))], when, name + ".when"
+                )
+
+            first_when = palette_when(first_when, w1, wa1, "palette.first")
+            second_when = palette_when(second_when, w2, wa2, "palette.second")
         cases += [
             ([fam[READ2_TIME]], const(WRITE_TIME, family_bits) + first_when),
             ([fam[WRITE_TIME]], const(WRITE2_TIME, family_bits) + second_when),
@@ -1296,6 +1319,7 @@ def compile_core(
             **({"feedback_command": FEEDBACK} if feedback else {}),
             **({"phase_feedback": True} if phase_feedback else {}),
             **({"lcd_power_edges": True} if lcd_power_edges else {}),
+            **({"dmg_palette_edges": True} if dmg_palette_edges else {}),
         },
         feedback=feedback_projections,
     )

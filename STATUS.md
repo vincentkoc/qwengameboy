@@ -5524,3 +5524,38 @@ The commercial replay continues on the eager path through the former failure
 point and toward a meaningful checked frame. Merged pretrained/int8 integration
 remains qualified; continuous battle-turn and paired trade gates remain open.
 [Exact power-edge and replay scope](docs/SAMEBOY_REFERENCE.md#compiled-lcd-power-edges).
+
+## Exact first nonuniform precise battle-entry frame
+
+The palette strobe profile fixes the one-pixel rendering fault without changing
+CPU results or clocks. Full VRAM/WRAM/OAM/HRAM/ERAM already matched independent
+replay; the fault was a palette-change edge at pixel (22,3). New full-memory
+bank SHA-256:
+`3c109141aab440a9d9a435f723bda0daa4b10d699c7be6670b5ebe8c617089ed`.
+
+The commercial replay checks 95,819 actual CPU records / 516,260 T, with four
+fixed HALT/IRQ groups. Every CPU/status/timer/IF/IE/clock and scalar/access
+comparison passes. All five completed frames now match SameBoy. The first
+nonuniform frame contains four shades; all 23,040 pixels match, SHA-256:
+`ea0e91fa0e021fadc4ebdf64dbda5c4775908a1ebf4b765fc4bb53a1f54aa311`.
+It is a battle-entry transition with an empty text box and an entering trainer;
+no whole-turn, evolution or uninterrupted-boot claim follows from this run.
+
+The standalone profile uses 290,776 physical and 390,402 literal numeric replay
+forwards. There is no runtime reference CPU/pixel feedback. Validation elapsed
+241.0935 s includes all checkers and checkpoint writes; it is not a speedup
+measurement against the earlier differently configured run.
+
+Original raster guests each check 34,181 records and two complete frames,
+physical palette write clocks, a pixel formula and exact numeric disk
+continuation. Four non-HF cases pass in 15.80 s. Stock HF and two guard cases
+pass in 72.82 s, including both emitted store slots. Twelve separate rejection
+cases pass in 18.01 s. Ruff/format/diff checks pass. The new palette profile
+rejects linked scheduling until separately qualified; existing paired work
+continues on its retained profile.
+
+Next: export the checked transition privately, continue toward a clearer
+battle frame/whole turn, and compare the same original full-memory raster
+workloads with setup and steady execution measured separately. Independent
+checking belongs outside benchmark timing; existing merged/int8 proof remains
+qualified. [Palette protocol and exact scope](docs/SAMEBOY_REFERENCE.md#compiled-dmg-palette-strobes).
