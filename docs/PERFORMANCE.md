@@ -3238,3 +3238,48 @@ gain. The candidate is withdrawn; no production allocation change is adopted.
 The private report SHA-256 is
 `93358b4272557cf40dc9429e5ac5766d29c1410f970fa8ca2c3d4a62eb7fc52e`,
 with both source hashes and the retained candidate patch. No new lease is used.
+## Owned reduction workspace spike
+
+The opt-in internal `NativeExecutor.use_reduction_workspace` keeps four derived
+reduction buffers per executor. Only the integer leaf map is reusable: every
+forward dirties every used tree node, recomputes initial squares and resets the
+normalization metadata. Float reductions and their addition order are unchanged.
+Binding owns the arrays; restore rebuilds them, while literal numeric replay
+uses the existing cache invalidation. No workspace result enters a snapshot or
+write journal. There is no global/shared workspace or new CPU operation.
+
+The full-memory bank retains129,024 derived bytes per executor instead of four
+temporary allocations and a rebuilt7,168-entry leaf map on every physical call.
+The previously rejected forward-arena change remains withdrawn. Workspace reuse
+is disabled by default pending an isolated comparison; its retained allocation
+path supports a matched diagnostic baseline.
+
+Six initial reduction/poison cases pass in8.89 s. A broader enabled selection
+passes31 tests in191.95 s, with one expected vector-only case skipped for the
+token fixture. It covers stock HF, native/NumPy, journals, merged routing,
+selective int8 and fresh continuation. Sixteen enabled two-peer serial/parallel
+cable and disk-replay cases pass in169.91 s. Poisoning old float results and
+dirty flags before every tested call cannot change execution; rebind rebuilds
+the leaf map. Ruff, format and diff checks pass.
+
+The first local ABBA screen compares the published original C executable with
+the candidate and the same full-memory packet one-tap coefficients/programs.
+All39,532 CPU/access records, numeric bits, histories, positions and next tokens
+match. Four complete images equal independent C and the coordinate formula.
+Setup and checking are excluded from steady timing; no numeric replay is used.
+
+| Workload | Original mean CPU s | Workspace mean CPU s |
+|---|---:|---:|
+| boundary17 | 0.171484 | 0.146083 |
+| store5 | 0.040183 | 0.042408 |
+| branch512 | 3.111073 | 3.010567 |
+| halt512 | 1.533108 | 1.322337 |
+| striped-frame | 56.278370 | 50.366124 |
+
+The four frame CPU runs are55.563686,48.236074,52.496174 and56.993053 s;
+wall runs are56.648532,48.721685,53.022724 and57.989845 s. Construction/ROM/seed
+wall time ranges1.431652–1.959110 s. Existing commercial workers remain active;
+this is a promising contended screen, not isolated throughput or game FPS.
+The private comparison SHA-256 is
+`c024f1098b499bdfa035e7f98139dcf05cdab986a10aaba2ac02dc66fde80eeb`.
+It binds both C sources, the Python ABI, driver and exact coefficient file.

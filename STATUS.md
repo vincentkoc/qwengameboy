@@ -4935,3 +4935,19 @@ interruption. Their gates remain pending; the verified uninterrupted compiled
 title and merged/int8 proofs remain preserved. A separate per-model reduction
 workspace experiment will test allocation/tree-initialization reuse without
 changing reduction order, emitted CPU semantics or serialized numeric state.
+## Qualified reduction workspace; isolated measurement next
+
+A separately owned reduction workspace now passes stock-HF/native/NumPy,
+journal, merged/int8, poison and continuation coverage:31 tests pass in191.95 s
+with one expected token/vector fixture skip. Six initial reduction cases pass
+in8.89 s;16 serial/parallel cable/disk cases pass in169.91 s. All39,532 records
+and four complete independently rendered original frames match in a same-weight
+ABBA comparison against the published C executable.
+
+The contended frame CPU runs are55.563686→48.236074 and56.993053→52.496174 s,
+with construction and checking separate. One small workload regresses, so no
+isolated latency or game-FPS conclusion follows. The option remains disabled
+by default while a bounded CPU-only tiny lease measures the same programs.
+No commercial assets or learned checkpoints enter that lease. The larger arena
+is unchanged, and all existing battle/trade workers retain their original code.
+[Workspace contract and measured evidence](docs/PERFORMANCE.md#owned-reduction-workspace-spike).

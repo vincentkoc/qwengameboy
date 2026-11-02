@@ -70,6 +70,9 @@ typedef struct {
 } Prefix;
 typedef struct {double *low,*high;int columns,slots,block;} HeadBounds;
 typedef struct {
+    float *squares,*values;int32_t *leaves;uint8_t *dirty;int initialized;
+} ReductionWorkspace;
+typedef struct {
     int hidden, nk, nv, layers, vocab;
     float eps;
     float *embedding, *norm;
@@ -78,6 +81,7 @@ typedef struct {
     Prefix *head_prefix;
     Journal *journal;
     HeadBounds *head_bounds;
+    ReductionWorkspace *reduction_workspace;
 } Model;
 
 static int profiling;
@@ -283,11 +287,14 @@ static int residual(float *x,const Matrix *m,int n,int *safe) {
    Changed residual bits invalidate ancestors of the refreshed squared value.
    The original helpers above remain arithmetic counterfactuals for tests. */
 typedef struct {float *squares,*values;int *leaves;uint8_t *dirty;int ready;const float *normalized_weights;int normalized_full;} Reduction;
-static void reduction_build(Reduction *r,int at,int offset,int n) {
+static void reduction_reset(Reduction *r,int at,int offset,int n,int build_leaves) {
     r->dirty[at]=1;
-    if(n<=128){for(int i=offset;i<offset+n;i++)r->leaves[i]=at;return;}
+    if(n<=128){if(build_leaves)for(int i=offset;i<offset+n;i++)r->leaves[i]=at;return;}
     int half=n/2;half-=half%8;
-    reduction_build(r,at*2,offset,half);reduction_build(r,at*2+1,offset+half,n-half);
+    reduction_reset(r,at*2,offset,half,build_leaves);reduction_reset(r,at*2+1,offset+half,n-half,build_leaves);
+}
+static void reduction_build(Reduction *r,int at,int offset,int n) {
+    reduction_reset(r,at,offset,n,1);
 }
 static float reduction_value(Reduction *r,int at,int offset,int n) {
     if(!r->dirty[at])return r->values[at];
@@ -377,10 +384,20 @@ int qgb_forward_input(Model *m,int token,const float *input,float *residual) {
     float *arena=calloc((size_t)(h*2+nv*128+nv+max*3),sizeof(float));
     if(!arena)return -2;
     Reduction reduction={0};
+    ReductionWorkspace *workspace=m->reduction_workspace;
+    if(workspace) {
+        reduction.squares=workspace->squares;reduction.values=workspace->values;
+        reduction.leaves=workspace->leaves;reduction.dirty=workspace->dirty;
+        /* Only the integer leaf map survives a call. Every reduction node is
+           dirty again, and initial squares are recomputed from this input. */
+        reduction_reset(&reduction,1,0,h,!workspace->initialized);
+        workspace->initialized=1;
+    } else {
     reduction.squares=calloc(h,sizeof(float));reduction.values=calloc(h*2,sizeof(float));
     reduction.leaves=calloc(h,sizeof(int));reduction.dirty=calloc(h*2,1);
     if(!reduction.squares || !reduction.values || !reduction.leaves || !reduction.dirty){free(reduction.squares);free(reduction.values);free(reduction.leaves);free(reduction.dirty);free(arena);return -2;}
     reduction_build(&reduction,1,0,h);
+    }
     double *scratch=NULL; /* Sparse row accumulation needs no dense double vector. */
     float *x=arena,*y=x+h,*out=y+h,*beta=out+nv*128,*tmp=beta+nv;
     float *gate=tmp+max,*result=gate+max;
@@ -566,7 +583,7 @@ int qgb_forward_input(Model *m,int token,const float *input,float *residual) {
     }
     if(best>=0 && result[best]<=runner)best=-1;
     }
-    free(reduction.squares);free(reduction.values);free(reduction.leaves);free(reduction.dirty);
+    if(!workspace){free(reduction.squares);free(reduction.values);free(reduction.leaves);free(reduction.dirty);}
     free(arena);
     if(profiling){forward_calls++;forward_ns+=now_ns()-start;}
     return best;

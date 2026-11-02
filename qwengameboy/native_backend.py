@@ -113,6 +113,16 @@ class NumericWrites:
     values: np.ndarray
 
 
+class ReductionWorkspace(c.Structure):
+    _fields_ = [
+        ("squares", P),
+        ("values", P),
+        ("leaves", I),
+        ("dirty", c.POINTER(c.c_uint8)),
+        ("initialized", c.c_int),
+    ]
+
+
 class Model(c.Structure):
     _fields_ = [(n, c.c_int) for n in ("hidden", "nk", "nv", "layers", "vocab")] + [
         ("eps", c.c_float),
@@ -123,6 +133,7 @@ class Model(c.Structure):
         ("head_prefix", c.POINTER(Prefix)),
         ("journal", c.POINTER(Journal)),
         ("head_bounds", c.POINTER(HeadBounds)),
+        ("reduction_workspace", c.POINTER(ReductionWorkspace)),
     ]
 
 
@@ -335,6 +346,7 @@ def head_bounds(m, *, minimum_rows=1024):
 
 class NativeExecutor(Executor):
     use_ordered_rows = True
+    use_reduction_workspace = False
 
     def __init__(self, weights):
         if (
@@ -432,6 +444,21 @@ class NativeExecutor(Executor):
         head = matrix(self.head)
         self.head_prefix = prefix_matrix(self.head)
         self.head_bounds = head_bounds(self.head)
+        self.reduction_workspace = ReductionWorkspace()
+        if self.use_reduction_workspace:
+            hidden = self.embedding.shape[1]
+            squares = np.empty(hidden, np.float32)
+            values = np.empty(hidden * 2, np.float32)
+            leaves = np.empty(hidden, np.int32)
+            dirty = np.empty(hidden * 2, np.uint8)
+            self.references.extend([squares, values, leaves, dirty])
+            self.reduction_workspace = ReductionWorkspace(
+                fp(squares),
+                fp(values),
+                leaves.ctypes.data_as(I),
+                dirty.ctypes.data_as(c.POINTER(c.c_uint8)),
+                0,
+            )
         self.model = Model(
             self.embedding.shape[1],
             self.nk,
@@ -446,6 +473,7 @@ class NativeExecutor(Executor):
             c.pointer(self.head_prefix) if self.head_prefix.count * 4 < head.n * 3 else None,
             None,
             c.pointer(self.head_bounds) if self.head_bounds.columns else None,
+            c.pointer(self.reduction_workspace) if self.use_reduction_workspace else None,
         )
 
     def capture_forward(self, token, *, capacity=65536):
