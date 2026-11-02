@@ -5206,3 +5206,42 @@ expected skip in 188.98 s on the smallest two-vCPU CPU-only task lease. Only
 save, private receipt or learned weights. The eight-frame balanced comparison
 starts after qualification exits and releases workspace ownership. Row
 batching remains disabled; this is not an isolated performance result yet.
+
+## Checked visible battle menu and isolated projection result
+
+The passive frame-bound continuation finishes its original released-button
+action at frame 1,312, T=92,068,228: 56,072 new records, 17,547,061 cumulative,
+execution commit `c3f3f631dfb29b397fdd43052df374da0474191f`. All 243 actions
+remain in the plan; 161 are complete, none pending, next A unstarted. The
+compiled/host-PPU image now visibly shows FIGHT/PKMN/ITEM/RUN and Charmander
+at 9/19 HP. Independent static SameBoy rendering matches all 23,040 pixels.
+Snapshot/report SHA-256:
+`d38451c7205708639caa8e4b89ca154d30ac79ff498dcbb58591493992cdc1f5` /
+`effcfdb7ff4ed8c69e72e84cb4375240fe301cb9c3a0af7aac6244ee06b9c3d4`.
+Static report/PNG SHA-256:
+`f8692d3a62ff0ebbda992f1e57e4e9203720b87268e33cb0b55685443d29245d` /
+`566df7583c62b4ea86b8e9c93bc767c27d11eeed32d56e7991ea3bf8a7255612`.
+The private image's adjacent receipt names the original reference preparation,
+exact execution and retained controller plan. No reference pixels replace the
+compiled output. Previous evolution/title exports remain preserved.
+
+Whole-game C replay of the exact 161 completed actions still fails: 5,790
+pixels and markers differ. Player HP is emitted/scalar 9 versus C 19; defense
+is 6 versus 5, and C remains in attack text. Enemy HP and Scratch PP agree.
+This is not an M4 pass, temporal PPU proof or an exactly-one-turn claim.
+The original read-timing/RNG discrepancy remains open. C report SHA-256:
+`ecfc1dd0f41537356a7837f24ae3dcf00f973552f0a870cc2b3d1147882583a9`.
+
+The isolated row-batching comparison completes 40 runs, 79,064 checked records
+and eight independent images; all 45 source hashes match frozen `47ef92c`.
+Mean full-frame CPU improves 62.007713→59.505981 s (4.03455%); all four frame
+pairs improve. Boundary/store/branch improve; HALT averages 0.60955% slower.
+Setup adds about 0.906 s CPU and metadata arrays add 32,077,344 bytes. The
+option stays disabled by default while actual frozen merged-model and paired
+continuation checks proceed. No combined speedup or game FPS is inferred.
+
+Artifact-only SSH collection fails after the successful benchmark; a separate
+read-only run on the same task lease recovers both exact-hash JSON reports.
+The lease is released and independently confirmed unready. Final usage API
+returns Service Unavailable, recorded as a reporting gap with no invented
+cost. [Exact timings, hashes, setup and tradeoff](docs/PERFORMANCE.md#isolated-row-batching-comparison).
