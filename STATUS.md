@@ -5380,3 +5380,24 @@ No C result is injected into compiled execution. Screen report SHA-256:
 `5103021cc0d158f127a8887aa57179d1e8549fc4f644b4df6c33365470c813ef`.
 The next gate is a precise-reference preparation through ordinary controller
 inputs. Existing compiled exports and long-running jobs remain preserved.
+
+## Precise reference preparation foundation
+
+The test-only SameBoy adapter now exposes read-only pending-EI/HALT, mapper,
+raw PPU/DMA and serial metadata, plus a bounded copy of all 0..32 KiB cartridge
+RAM. It does not step either CPU, alter mappings or set model state. Raw PPU
+internal clocks are explicitly not host dot coordinates. This prepares strict
+admission work without pretending a full peripheral restore exists.
+
+An original guest writes first/last bytes in all four MBC3 RAM banks and then
+disables RAM. The new observer retains exact storage, clocks and CPU state;
+invalid capacity preserves an output canary. Empty/oversized storage and closed
+references are checked. A test-only FF open-bus assumption is corrected against
+the pinned source; reference behavior is unchanged. No commercial assets or
+reference pixels enter Git or the compiled exports.
+[API boundary and test scope](docs/SAMEBOY_REFERENCE.md#read-only-preparation-observations).
+
+The final focused reference/serial/timer suite passes 19 cases in 30.95 s;
+the two existing HALT-sampling/TIMA-IF expected failures remain explicit.
+Ruff/formatting pass. Generated coefficients and production host timing rules
+are unchanged; the precise-reference preparation/import gate remains open.

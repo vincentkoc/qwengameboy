@@ -505,3 +505,34 @@ marker is a genuine blocked mode-3 OAM read, not a raw-memory observation. A
 second disk continuation preserves every numeric bit and complete histories.
 The complete run has 26,961 checked records / 146,724 T; the actual prefix is
 reused after correcting the marker assertion, not replaced with C preparation.
+
+## Read-only preparation observations
+
+`SameBoyReference.boundary_state()` exposes pending EI, HALT-bug/just-halted,
+mapper, raw PPU, DMA, serial-count and cartridge-RAM-size metadata. It performs
+no bus operation, clock advance, CPU step or state write. The internal
+`ppu_cycles_for_line` is an upstream implementation clock, not a host LCD dot
+or a complete restorable PPU state. These observations support rejecting
+ambiguous preparations; they do not authorize guessing absent latches.
+
+`cartridge_ram()` copies all raw cartridge RAM, including disabled/unselected
+banks, without mapper writes or a battery-file operation. The observer admits
+0..32 KiB and rejects larger storage before allocation. It includes no RTC
+state and cannot set reference or compiled storage. The C entry point also
+checks the exact capacity before writing its output buffer.
+
+An original guest writes distinct first/last bytes in all four MBC3 banks,
+then disables RAM. Observed and unobserved references retain equal clocks and
+CPU state; the copied storage matches every expected byte and does not alias
+the reference. Wrong-capacity calls preserve a canary buffer. Zero-RAM,
+unsupported-size and closed-reference cases are checked. The initial test
+incorrectly assumes disabled RAM reads FF; pinned SameBoy returns its data
+bus. The test now distinguishes that bus read from raw storage without changing
+the independent oracle. Ordinary RAM preparation remains separate from runtime
+CPU execution; no commercial preparation or M4 pass follows from this API.
+
+The final reference/serial/timer selection passes 19 cases in 30.95 s with
+the two existing HALT-sampling/TIMA-IF expected failures unchanged. Boundary
+observation also checks pending EI, returned-copy isolation and closed-state
+rejection. Ruff and formatting pass; generated coefficients and host timing
+rules are unchanged.

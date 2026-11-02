@@ -70,6 +70,67 @@ def test_original_guest_frame_and_button_bounds(sources):
             method()
 
 
+def test_raw_cartridge_ram_observer_keeps_all_guest_written_banks_when_disabled(sources):
+    import ctypes
+
+    data = bytearray(original_cartridge())
+    code = bytearray(b"\xf3\x3e\x0a\xea\x00\x00")
+    expected = bytearray(32768)
+    for bank in range(4):
+        code += bytes([0x3E, bank, 0xEA, 0, 0x40])
+        code += bytes([0x3E, 16 + bank, 0xEA, 0, 0xA0])
+        code += bytes([0x3E, 255 - bank, 0xEA, 255, 0xBF])
+        expected[bank * 8192], expected[(bank + 1) * 8192 - 1] = 16 + bank, 255 - bank
+    code += b"\xaf\xea\x00\x00\x76"
+    data[0x100:0x103] = b"\xc3\x50\x01"
+    data[0x150 : 0x150 + len(code)] = code
+    pair = [SameBoyReference(bytes(data), sources) for _ in range(2)]
+    try:
+        for _ in range(100):
+            for probe in pair:
+                probe.step()
+            before = pair[0].stats(), pair[0].run_calls, pair[0].cpu_state()
+            pair[0].cartridge_ram()
+            assert (pair[0].stats(), pair[0].run_calls, pair[0].cpu_state()) == before
+            assert pair[0].cpu_state() == pair[1].cpu_state()
+            if before[2]["halted"]:
+                break
+        else:
+            pytest.fail("original SRAM guest did not halt")
+        assert pair[0].boundary_state()["ram_enabled"] == 0
+        # Disabled MBC3 RAM returns the oracle's open bus, not its raw bank.
+        assert pair[0].memory()[0xA000] != expected[3 * 8192]
+        assert pair[0].cartridge_ram() == pair[1].cartridge_ram() == expected
+        copy = bytearray(pair[0].cartridge_ram())
+        copy[0] = 0
+        assert pair[0].cartridge_ram() == expected
+        canary = (ctypes.c_uint8 * 1)(42)
+        assert pair[0].lib.qgb_sameboy_ram(pair[0].context, 1, canary) == -1
+        assert canary[0] == 42 and pair[0].cartridge_ram() == expected
+    finally:
+        for probe in pair:
+            probe.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        pair[0].cartridge_ram()
+
+
+@pytest.mark.parametrize("cart,ram_size", [(0, 0), (0x1B, 4)])
+def test_cartridge_ram_observer_empty_and_unsupported_size(sources, cart, ram_size):
+    data = bytearray(original_cartridge())
+    data[0x147], data[0x149] = cart, ram_size
+    data[0x14D] = -sum(data[0x134:0x14D]) - 25 & 255
+    probe = SameBoyReference(bytes(data), sources)
+    try:
+        if ram_size:
+            with pytest.raises(ValueError, match="32 KiB"):
+                probe.cartridge_ram()
+        else:
+            assert probe.cartridge_ram() == b""
+        assert probe.run_calls == 0
+    finally:
+        probe.close()
+
+
 def test_rapid_toggle_irq_independently_observes_hardware_bc(sources):
     # Same timed body as the Mooneye-derived emitted fixture. The ISR only
     # records BC through ordinary guest stores after the timer IRQ arrives.

@@ -150,6 +150,26 @@ void qgb_sameboy_cpu(void *context,uint16_t *out){
     out[14]=p->gb.interrupt_enable&31;
     out[15]=p->gb.io_registers[GB_IO_TIMA];out[16]=p->gb.tima_reload_state;
 }
+/* Raw preparation admission observations only, not a portable hardware state
+   or a setter. In particular cycles_for_line is an upstream internal clock. */
+void qgb_sameboy_boundary(void *context,uint32_t *out){
+    struct qgb_sameboy *p=context;GB_gameboy_t *g=&p->gb;
+    out[0]=g->ime_toggle;out[1]=g->halt_bug;out[2]=g->just_halted;
+    out[3]=g->mbc_rom_bank;out[4]=g->mbc_ram_bank;out[5]=g->mbc_ram_enable;
+    out[6]=g->current_line;out[7]=g->cycles_for_line;
+    out[8]=g->io_registers[GB_IO_STAT]&3;out[9]=g->io_registers[GB_IO_LY];
+    out[10]=g->frame_skip_state==GB_FRAMESKIP_LCD_TURNED_ON;
+    out[11]=g->dma_current_dest;out[12]=g->dma_restarting;
+    out[13]=g->serial_count;out[14]=g->mbc_ram_size;
+}
+/* Raw cartridge storage observation, including disabled/unselected banks.
+   No mapper writes, battery import, RTC data or CPU bus reads occur. */
+int qgb_sameboy_ram(void *context,uint32_t size,uint8_t *out){
+    struct qgb_sameboy *p=context;
+    if(size!=p->gb.mbc_ram_size || size>32768)return -1;
+    if(size)memcpy(out,p->gb.mbc_ram,size);
+    return 0;
+}
 void qgb_sameboy_memory(void *context,uint8_t *out){
     struct qgb_sameboy *p=context;
     for(unsigned i=0;i<65536;i++)out[i]=GB_read_memory(&p->gb,i);

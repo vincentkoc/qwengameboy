@@ -116,6 +116,10 @@ def library(root):
                 getattr(lib, "qgb_sameboy_" + name).argtypes = [c.c_void_p] * 2
             lib.qgb_sameboy_cpu.argtypes = [c.c_void_p] * 2
             lib.qgb_sameboy_cpu.restype = None
+            lib.qgb_sameboy_boundary.argtypes = [c.c_void_p, c.POINTER(c.c_uint32)]
+            lib.qgb_sameboy_boundary.restype = None
+            lib.qgb_sameboy_ram.argtypes = [c.c_void_p, c.c_uint32, c.c_void_p]
+            lib.qgb_sameboy_ram.restype = c.c_int
             lib.qgb_sameboy_frame_events.argtypes = [c.c_void_p] * 2
             lib.qgb_sameboy_frame_events.restype = None
             lib.qgb_sameboy_dma.argtypes = [c.c_void_p] * 3
@@ -354,6 +358,54 @@ class SameBoyReference:
                 strict=True,
             )
         )
+
+    def boundary_state(self):
+        """Read-only raw oracle metadata; not an importable peripheral snapshot.
+
+        Preparation must reject pending EI/HALT/DMA/startup state rather than
+        infer missing latches. Internal PPU clocks are not host dot coordinates.
+        """
+        self.check_open()
+        state = (c.c_uint32 * 15)()
+        self.lib.qgb_sameboy_boundary(self.context, state)
+        return dict(
+            zip(
+                (
+                    "ime_pending",
+                    "halt_bug",
+                    "just_halted",
+                    "rom_bank",
+                    "ram_bank",
+                    "ram_enabled",
+                    "ppu_line",
+                    "ppu_cycles_for_line",
+                    "ppu_mode",
+                    "ppu_ly",
+                    "ppu_startup_pending",
+                    "dma_destination",
+                    "dma_restarting",
+                    "serial_count",
+                    "cartridge_ram_size",
+                ),
+                map(int, state),
+                strict=True,
+            )
+        )
+
+    def cartridge_ram(self):
+        """Copy raw 0..32 KiB cartridge RAM without changing mapper or clocks.
+
+        This is reference-only preparation data, excluding any RTC state.
+        It never writes a battery file or mutates the reference's storage.
+        """
+        self.check_open()
+        size = self.boundary_state()["cartridge_ram_size"]
+        if not 0 <= size <= 32768:
+            raise ValueError("reference RAM observation is limited to 32 KiB")
+        data = (c.c_uint8 * size)()
+        if self.lib.qgb_sameboy_ram(self.context, size, data):
+            raise RuntimeError("reference cartridge RAM size changed")
+        return bytes(data)
 
     def halted_serial_trace(self, m_cycles):
         """Test-only SB/SC/IF/divider/clock/count samples at four-T boundaries.

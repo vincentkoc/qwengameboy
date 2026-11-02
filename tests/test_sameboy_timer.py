@@ -31,13 +31,20 @@ def test_cpu_observer_does_not_step_mutate_or_alias_the_reference(sources):  # n
     pair = [SameBoyReference(data, sources) for _ in range(2)]
     try:
         saw_halt = saw_vector = False
+        saw_pending_ime = False
         for _ in range(200):
             for p in pair:
                 p.step()
             before = pair[0].stats(), pair[0].run_calls
             state = pair[0].cpu_state()
+            boundary = pair[0].boundary_state()
             assert (pair[0].stats(), pair[0].run_calls) == before
             assert state == pair[1].cpu_state()
+            assert boundary == pair[1].boundary_state()
+            saw_pending_ime |= bool(boundary["ime_pending"])
+            assert boundary["ppu_ly"] == pair[0].memory()[0xFF44]
+            boundary["ime_pending"] = -1
+            assert pair[0].boundary_state() == pair[1].boundary_state()
             state["af"] = -1
             actual = pair[0].cpu_state()
             assert actual == pair[1].cpu_state() and actual["af"] >= 0
@@ -47,7 +54,7 @@ def test_cpu_observer_does_not_step_mutate_or_alias_the_reference(sources):  # n
                 break
         else:
             raise AssertionError("original independent timer guest budget exceeded")
-        assert saw_halt and saw_vector
+        assert saw_halt and saw_vector and saw_pending_ime
         assert pair[0].memory() == pair[1].memory()
         assert pair[0].memory()[0xC001:0xC003] == b"\x42\x99"
     finally:
@@ -55,6 +62,8 @@ def test_cpu_observer_does_not_step_mutate_or_alias_the_reference(sources):  # n
             p.close()
     with pytest.raises(RuntimeError, match="closed"):
         pair[0].cpu_state()
+    with pytest.raises(RuntimeError, match="closed"):
+        pair[0].boundary_state()
 
 
 @pytest.mark.parametrize("halt", [False, True], ids=("NOP-wait", "HALT-wait"))
