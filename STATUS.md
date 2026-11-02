@@ -5032,4 +5032,42 @@ gain. Setup is separate. A bounded smallest-class CPU-only comparison will use
 only inspected code/licenses and regenerated original homebrew, with eight
 balanced frame runs and fixed CPU affinity. The option will be withdrawn if
 that measurement is neutral. No existing cartridge worker is changed.
-[Exact guards, source/report hashes and costs](docs/PERFORMANCE.md#identity-layer-reuse-qualification).
+[Exact guards, source/report hashes and costs](docs/PERFORMANCE.md#withdrawn-identity-layer-reuse).
+
+The completed isolated comparison rejects this whole-layer option: 79,064
+independently checked records and eight original full images pass, but mean
+frame CPU rises 67.565043→70.115078 s and wall rises 67.575606→70.125839 s.
+All 45 source/oracle/dependency hashes match `aafca70`. The source, driver and
+two JSON reports are verified, and the whole-layer path is withdrawn. Enabled
+bounded Linux qualification passes 36 cases with one expected skip in 130.28 s.
+The independent MLP-only prototype is a separate narrower experiment; it keeps
+all recurrent transitions and residual additions and remains off by default.
+The exact isolated lease is released after report collection/verification and
+independently confirmed unready. No commercial assets were synced.
+
+## Narrower MLP input cache qualified locally
+
+The replacement cache recognizes unchanged MLP normalization/input projections
+from exact consumed-column and RMS-inverse bits. It preserves the existing
+recurrent/output/residual paths and skips no whole layer. Executor-owned derived
+state is excluded from snapshots/journals and invalidated on restore or rewind.
+No opcode, guest address or architectural state enters the reuse decision.
+It remains disabled by default pending isolated measurement.
+
+The positive-hit NumPy/baseline/rewind test passes in 4.97 s. Enabled native,
+journal, reduction, expanded/one-tap stock HF, merged/int8 and disk continuation
+coverage passes 46 cases with four expected protocol skips in 331.78 s. A
+final-source full-memory ABBA screen passes all 39,532 independent CPU/access
+checks, full numeric state and four complete C/formula images. Both frame pairs
+improve locally: mean CPU 44.840655→41.485833 s, wall 45.111598→41.601593 s.
+Mean frame setup CPU is separately 1.326425→1.353103 s. The contended local
+approximately 7.5% steady reduction establishes no game FPS or isolated result.
+Private report SHA-256:
+`2bdfdecfa21827164278e44b75f3e1904b921468f8b027d7bb380956a9add070`.
+[Guards, exact source hashes and workload evidence](docs/PERFORMANCE.md#mlp-input-projection-reuse).
+
+Original battle/trade continuations and verified merged/int8, post-evolution and
+uninterrupted-title exports remain preserved. The prior whole-game battle/RNG
+failure is unchanged. The next gates are isolated MLP-cache measurement and a
+real frozen pretrained merged-model regression, followed by the existing
+commercial continuations.

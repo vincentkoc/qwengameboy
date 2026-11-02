@@ -3330,7 +3330,7 @@ Only283 inspected code/docs/license files were synced. Commercial inputs,
 learned checkpoints and machine receipts stayed local. The exact task lease
 is released after collecting and verifying both JSON reports.
 
-## Identity-layer reuse qualification
+## Withdrawn identity-layer reuse
 
 An opt-in generic operator cache can omit a layer only when all its work is
 proved bit-inert: settled convolution histories, a bit-fixed recurrent transition,
@@ -3339,7 +3339,8 @@ consumed columns and the identical RMS inverse. The incoming residual must
 already be rounded, finite and free of negative zero. Neither guest opcodes nor
 addresses enter this decision. Derived per-executor cache state is excluded
 from snapshots and numeric journals and invalidated on restore or numeric rewind.
-The option remains disabled by default pending clean measurements.
+The option stayed disabled by default and is withdrawn after the isolated
+regression below. Its implementation remains available at checkpoint `aafca70`.
 
 A positive-hit test compares every numeric bit to NumPy and the original native
 path through restore and external history mutation, passing in 6.41 s. Seventeen
@@ -3378,3 +3379,98 @@ Candidate C SHA-256:
 The original C is byte-identical to the published `907dbe6` kernel. The driver,
 source and coefficient hashes remain bound in the private report; commercial
 assets and generated model checkpoints remain outside Git.
+
+### Isolated regression
+
+The dedicated 2-vCPU/8 GiB CPU-only box completes 40 runs in balanced
+ABBA/BAAB order. Execution has affinity to one CPU and Torch uses one thread.
+All 79,064 CPU/access checks, canonical/numeric states, phases, host state and
+eight original complete C/formula images agree. Each workload has four runs
+per executable; checking and setup stay outside steady timing.
+
+| Workload | Original mean CPU s | Whole-layer reuse CPU s |
+|---|---:|---:|
+| boundary17 | 0.192456 | 0.199682 |
+| store5 | 0.048512 | 0.049442 |
+| branch512 | 3.740319 | 3.936777 |
+| halt512 | 1.954975 | 1.950230 |
+| complete striped frame | 67.565043 | 70.115078 |
+
+Frame wall means are 67.575606→70.125839 s. This is a regression, not an
+acceleration. The whole-layer option is removed; the separately profiled MLP
+input cache does not omit recurrent transitions or residual updates.
+
+Compile/emit/compact/save wall costs are 10.815700/31.260035/0.025401/2.660742 s;
+loading costs 1.401196 s. Original/candidate native compilation and loading
+costs 0.866671/0.835585 wall s, excluding compiler-child CPU from parent CPU
+accounting. Peak RSS is 2,997,052 KiB. Python 3.13.15, Torch 2.15.0+cpu, one
+thread and zero GPUs are observed. Before timing, 36 enabled Linux
+native/journal/reduction, positive-hit, bounded actual stock and merged/int8
+cases pass with one expected skip in 130.28 s. The known expanded-stock Linux
+OOM fixture is not retried on this 8 GiB box; the Darwin pass remains separate.
+
+All 45 source/oracle/dependency hashes match actual source checkpoint `aafca70`.
+Both collected JSON reports and the private executed driver are hash-verified;
+the exact E10 coefficient bank is regenerated without commercial inputs.
+Comparison/preparation SHA-256:
+`5bb95c9f83c1e5fcb6faf4f09c2b8a52e1ad8e6c076c2b9a1b424df4146e93de` /
+`3b437a883b84f7ba2d2768b9fde6f5ef0ec959cc8ac9521e2d595c68be71d879`.
+The exact task-owned lease is released and independently confirmed unready.
+Post-warmup class runtime increases 1,168 s; the rounded reported class estimate
+increases $0.98. This excludes preceding warmup and is not a total invoice.
+
+## MLP input projection reuse
+
+The replacement opt-in cache reuses only the MLP normalization and two input
+projections. It requires an already valid RMS inverse with identical bits,
+identical raw consumed columns, valid gate/up projection caches and a rounded,
+finite residual without negative zero. Every hidden coordinate still contributes
+to any needed RMS reduction. The recurrent path, output projection logic and
+residual additions retain their existing execution. No whole layer is skipped.
+The cache is owned by one executor, excluded from durable/numeric state and
+invalidated on restore or numeric rewind. It contains no guest-state inspection.
+
+A read-only 128-record paired profile motivates the narrower scope: 110,562 and
+110,549 prospective MLP hits in 126,896 entries per peer, versus approximately
+13,468 attention-projection opportunities. The observer changes no arithmetic;
+these counts alone establish no gain. Its private report SHA-256 is
+`bd2352a6bc673ef144ac1a34796e40bf6f2438d9e51bebe9084192256f0d751f`.
+
+The final implementation's positive-hit NumPy/original-native/rewind test passes
+in 4.97 s. Enabled native/journal/reduction, expanded stock HF, actual one-tap
+stock HF and merged/int8/disk continuation coverage passes 46 cases with four
+expected protocol-configuration skips in 331.78 s.
+
+The final-source ABBA screen uses the same E10 full-memory one-tap phase-packet
+bank and five original programs. Two separate C executables match all 39,532
+independent CPU/access checks, canonical/numeric state, host state, phase/input
+traces, positions and next tokens. Four complete images match the original
+coordinate formula and independent C renderer. Checking stays outside steady
+timing, and numeric replay is disabled. The original executable is the published
+`aafca70` C kernel with its whole-layer option disabled.
+
+| Workload | Original mean CPU s | MLP reuse CPU s |
+|---|---:|---:|
+| boundary17 | 0.124519 | 0.122841 |
+| store5 | 0.032119 | 0.031458 |
+| branch512 | 2.471526 | 2.371589 |
+| halt512 | 1.285816 | 1.150601 |
+| complete striped frame | 44.840655 | 41.485833 |
+
+Actual frame CPU times in ABBA order are 45.545908, 42.081882, 40.889784 and
+44.135402 s. Both pairs improve locally. Frame wall means are
+45.111598→41.601593 s; setup CPU means are separately 1.326425→1.353103 s.
+Loading takes 0.832559 wall/0.830598 CPU s; native original/candidate compilation
+and loading take 0.955690/1.225865 wall s. Parent CPU excludes compiler-child
+work. The approximately 7.5% mean steady CPU reduction is a contended local
+result, without isolated latency or game-FPS claims. The option remains off by
+default pending clean measurement.
+
+Final-source private comparison SHA-256:
+`2bdfdecfa21827164278e44b75f3e1904b921468f8b027d7bb380956a9add070`.
+Actual candidate C/Python SHA-256:
+`c1b6573bb239a1c436f792b81dcfd49a6e6032645a321b22af947891df047c51` /
+`3fa4873bf24f3492e340c85b4884b9c356c806b7eb986f1eec3adf62f24f9960`.
+An earlier private prototype independently passes the same records/images with
+49.754028→46.155308 mean frame CPU s; it is a separate source/timing sample,
+not pooled into the final-source measurement.

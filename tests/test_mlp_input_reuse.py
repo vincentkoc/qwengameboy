@@ -1,4 +1,4 @@
-"""Derived identity reuse must preserve every recurrent bit across rewinds."""
+"""MLP input reuse must preserve every recurrent bit across rewinds."""
 
 import numpy as np
 
@@ -10,14 +10,14 @@ from qwengameboy.validate import HOME_BREW
 
 
 class Baseline(NativeExecutor):
-    use_identity_layers = False
+    use_mlp_reuse = False
 
 
 class Reused(NativeExecutor):
-    use_identity_layers = True
+    use_mlp_reuse = True
 
 
-def test_identity_reuse_matches_numpy_and_baseline_through_restore_and_numeric_rewind():
+def test_mlp_input_reuse_matches_numpy_and_baseline_through_restore_and_numeric_rewind():
     weights = emit(compile_spike())
     numpy, plain, reused = Executor(weights), Baseline(weights), Reused(weights)
     prompt = seed_tokens(HOME_BREW) + [STEP]
@@ -33,13 +33,13 @@ def test_identity_reuse_matches_numpy_and_baseline_through_restore_and_numeric_r
 
     for i in range(len(prompt) + 128):
         advance(prompt[i] if i < len(prompt) else plain.next_token)
-    assert sum(row.hits for row in reused.identities) > 0
+    assert sum(row.hits for row in reused.mlp_inputs) > 0
     saved = plain.snapshot()
     for _ in range(16):
         advance(plain.next_token)
     for executor in (numpy, plain, reused):
         executor.restore(saved)
-    assert not any(row.valid for row in reused.identities)
+    assert not any(row.valid for row in reused.mlp_inputs)
     for _ in range(32):
         advance(plain.next_token)
 
