@@ -13,7 +13,9 @@ from qwengameboy.player import Action, ActionRun
 from qwengameboy.sparse_weights import emit
 
 
-@pytest.fixture(scope="module", params=[False, True, "phase"], ids=["token", "vector", "phase-vector"])
+@pytest.fixture(
+    scope="module", params=[False, True, "phase"], ids=["token", "vector", "phase-vector"]
+)
 def combined(tmp_path_factory, request):
     torch.set_num_threads(1)
     torch.manual_seed(713)
@@ -276,3 +278,80 @@ def test_int8_language_bundle_keeps_cpu_exact_and_resumes_both_banks(combined, t
     assert_numeric_equal(fresh.executor.snapshot(), expected_cpu)
     with pytest.raises(ValueError, match="fresh unquantized"):
         fresh.quantize_language_int8()
+
+
+def test_bounded_learned_products_preserve_cached_logits_cpu_and_disk(tmp_path, monkeypatch):
+    from qwengameboy import language_int8
+
+    torch.set_num_threads(1)
+    torch.manual_seed(713)
+    config = Qwen3_5TextConfig(
+        hidden_size=512,
+        intermediate_size=1025,
+        num_hidden_layers=2,
+        layer_types=["linear_attention", "full_attention"],
+        linear_num_key_heads=1,
+        linear_num_value_heads=1,
+        linear_key_head_dim=128,
+        linear_value_head_dim=128,
+        num_attention_heads=4,
+        num_key_value_heads=1,
+        head_dim=128,
+        vocab_size=256,
+        tie_word_embeddings=True,
+    )
+    model = MergedQwenSM83(
+        Qwen3_5ForCausalLM(config).to(torch.bfloat16).eval(), emit(core.compile_core())
+    )
+    model.quantize_language_int8(scope="mlp")
+    baseline = copy.deepcopy(model.language)
+
+    def enable(language, value):
+        for module in language.modules():
+            if isinstance(module, language_int8.Int8Linear):
+                module.use_bounded_fp32 = value
+
+    enable(baseline, False)
+    enable(model.language, True)
+    calls = []
+    original = language_int8.bounded_int8_product
+
+    def observed(left, right):
+        result = original(left, right)
+        calls.append((left.shape, right.shape))
+        return result
+
+    monkeypatch.setattr(language_int8, "bounded_int8_product", observed)
+    machine = model.attach(bytes([0x3E, 0x2A, 0x18, 0xFE]))
+    cpu_before = model.executor.snapshot()
+    with torch.inference_mode():
+        expected = baseline(torch.tensor([[7, 13, 29]]), use_cache=True, logits_to_keep=1)
+    assert torch.equal(
+        model([7, 13, 29]).view(torch.uint8), expected.logits[0, -1].view(torch.uint8)
+    )
+    assert calls and any(right[0] == 1025 for _, right in calls)
+    assert_numeric_equal(cpu_before, model.executor.snapshot())
+    reference = oracle(machine.program)
+    machine.instruction()
+    compare(list(machine.commits[-1]), reference)
+    path = tmp_path / "bounded.safetensors"
+    model.save(path)
+    saved = model.snapshot()
+    with torch.inference_mode():
+        expected = baseline(
+            torch.tensor([[37]]),
+            past_key_values=expected.past_key_values,
+            use_cache=True,
+            logits_to_keep=1,
+        )
+    actual = model([37])
+    assert torch.equal(actual.view(torch.uint8), expected.logits[0, -1].view(torch.uint8))
+    machine.instruction()
+    expected_cpu = model.executor.snapshot()
+    fresh = MergedQwenSM83.load(str(path))
+    enable(fresh.language, True)
+    fresh.attach(machine.program)
+    fresh.restore(saved)
+    assert torch.equal(fresh([37]).view(torch.uint8), actual.view(torch.uint8))
+    fresh.machine.instruction()
+    assert_numeric_equal(fresh.executor.snapshot(), expected_cpu)

@@ -3716,3 +3716,37 @@ cost 156.424111/149.236284 wall seconds (155.816095/146.733410 CPU), while
 its actual CPU frames cost 42.098510/45.477593 wall seconds. These are
 contended functional costs, not an isolated row-batching comparison. The
 learned-language path remains separate from the exact emitted SM83 circuit.
+
+## Exact bounded learned-integer products
+
+A separate opt-in learned-language optimization targets the measured prefill
+bottleneck. It does not change emitted SM83 coefficients, execution, recurrence,
+quantization, learned parameters or checkpoint layout. W8/A8 operands remain
+int8; scales, rounding and output dtype retain their original order. Only
+large CPU learned projections (both dimensions at least 512) can select it.
+The ordinary integer kernel remains the default pending actual-model proof.
+
+At most 1,024 full-range int8 products have absolute sum at most
+`1024 * 128**2 == 2**24`. IEEE FP32 products and partial sums are therefore
+exact integers in any addition order. Each FP32 GEMM chunk is converted to
+int32; chunks accumulate under the existing 131,071-feature overflow guard.
+Temporary block conversions add no persistent FP32 weight copy. This requires
+the qualified CPU IEEE arithmetic path; reduced-precision/GPU GEMM is outside
+the scope.
+
+A local ABBA screen uses two actual frozen quantized Qwen MLP matrices from
+the byte-identical combined bundle. All products match the original kernel;
+selected rows also match int64 dot products. Casts and allocation are timed.
+For 582 rows, gate CPU means are 1.660595→0.005111 s and down projection means
+2.933976→0.007147 s. Rows 1/8/32/128 also improve in that screen. These are
+contended macOS arm64 operator measurements, not end-to-end speedups or
+portable claims. Private report SHA-256:
+`8769f2ff9fb7288cf03e9cc42e5e53d36b6e99b560ad28b49aa5b78c1755d467`.
+
+Forty-five focused cases pass in 40.11 s. They cover full-range int64 equality
+at chunk/overflow boundaries, cancellation, noncontiguous inputs, invalid
+shapes/dtypes, bf16/fp32 projection bit parity with bias, unchanged parameters,
+and an actual mixed-attention Qwen model's cached logits, generated CPU
+state and safe disk continuation. The positive projection tests reject any
+accidental use of the original integer kernel. The pinned 0.8B proof is next;
+no learned-model latency reduction is claimed from these operator results.

@@ -5277,3 +5277,25 @@ profile that learned path while preserving exact integer-product semantics,
 frozen weights, action choices and the separate generated CPU boundary.
 The visible battle menu/static pass and failed whole-C timing gate remain
 recorded above; no M4 or completed trade claim is added.
+
+## Opt-in exact learned-product spike
+
+The large learned-language int8 product is a concrete prefill bottleneck on
+the local arm64 CPU. An ABBA operator screen on two actual frozen quantized
+MLP matrices matches all original products and selected int64 rows. At 582
+rows, gate CPU means are 1.660595→0.005111 s; down means are
+2.933976→0.007147 s. These include casts/allocations and are operator-only
+contended measurements. Report SHA-256:
+`8769f2ff9fb7288cf03e9cc42e5e53d36b6e99b560ad28b49aa5b78c1755d467`.
+
+A disabled-by-default learned-only option uses exact IEEE FP32 chunks of
+1,024 int8 products, converts each to int32, then accumulates within the
+original feature overflow guard. Weights, quantization, scales, output
+rounding, snapshots and generated CPU blocks are unchanged. No persistent
+expanded learned weights are introduced. Forty-five focused cases pass in
+40.11 s, including int64 overflow/strided proofs, bit-exact projection outputs,
+actual mixed-attention Qwen cache parity, CPU isolation and safe disk
+continuation. Ruff/format checks pass after removing a test-only unused
+binding. Next is the same pinned 0.8B merged proof with the option enabled;
+there is no model speedup claim or default adoption yet.
+[Arithmetic proof and operator scope](docs/PERFORMANCE.md#exact-bounded-learned-integer-products).

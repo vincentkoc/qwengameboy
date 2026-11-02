@@ -1,7 +1,8 @@
 """Optional W8A8 learned projections, never applied to emitted CPU blocks.
 
-Symmetric per-channel weights and per-token activations use actual int8 matrix
-multiplication with int32 accumulation. This is lossy language inference.
+Symmetric per-channel weights and per-token activations retain int8 operands
+and int32 products. This is lossy language inference. An optional CPU path
+evaluates the same bounded integer dots through exact FP32 GEMM.
 Embeddings, the tied head, norms, attention and recurrent state keep their dtype.
 """
 
@@ -9,7 +10,37 @@ import torch
 from torch import nn
 
 
+def bounded_int8_product(left, right):
+    """Exact integer dots using IEEE FP32 chunks, then int32 accumulation."""
+    if (
+        left.dtype != torch.int8
+        or right.dtype != torch.int8
+        or left.device.type != "cpu"
+        or right.device.type != "cpu"
+        or left.ndim != 2
+        or right.ndim != 2
+        or left.shape[1] != right.shape[0]
+        or not 0 < left.shape[1] <= 131071
+    ):
+        raise ValueError("bounded products require compatible CPU int8 matrices within int32 range")
+    result = None
+    for start in range(0, left.shape[1], 1024):
+        # 1024 * 128**2 == 2**24: every integer product and partial
+        # sum is exactly representable in FP32, in any addition order.
+        partial = torch.mm(
+            left[:, start : start + 1024].float(),
+            right[start : start + 1024].float(),
+        ).to(torch.int32)
+        if result is None:
+            result = partial
+        else:
+            result.add_(partial)
+    return result
+
+
 class Int8Linear(nn.Module):
+    use_bounded_fp32 = False
+
     def __init__(self, in_features, out_features, bias=False, *, device=None, dtype=torch.bfloat16):
         super().__init__()
         self.in_features, self.out_features = in_features, out_features
@@ -52,7 +83,14 @@ class Int8Linear(nn.Module):
         scales = flat.abs().amax(dim=1, keepdim=True) / 127
         scales = torch.where(scales == 0, torch.ones_like(scales), scales)
         quantized = (flat / scales).round().clamp(-127, 127).to(torch.int8).contiguous()
-        product = torch._int_mm(quantized, self.qweight)
+        if (
+            self.use_bounded_fp32
+            and x.device.type == "cpu"
+            and min(self.in_features, self.out_features) >= 512
+        ):
+            product = bounded_int8_product(quantized, self.qweight)
+        else:
+            product = torch._int_mm(quantized, self.qweight)
         output = product.float() * scales * self.scales
         if self.bias is not None:
             output = output + self.bias.float()
@@ -65,8 +103,11 @@ def quantize(language, *, scope="all"):
         raise ValueError("int8 scope must be all or mlp")
     manifest = []
     for name, module in list(language.named_modules()):
-        if (isinstance(module, nn.Linear) and name.startswith("model.layers.")
-                and (scope == "all" or ".mlp." in name)):
+        if (
+            isinstance(module, nn.Linear)
+            and name.startswith("model.layers.")
+            and (scope == "all" or ".mlp." in name)
+        ):
             parent, _, leaf = name.rpartition(".")
             language.get_submodule(parent).add_module(leaf, Int8Linear.from_linear(module))
             manifest.append(name)
