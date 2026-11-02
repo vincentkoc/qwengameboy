@@ -4974,3 +4974,38 @@ Separately, a read-only128-record checked paired clone counts9,573 conservative
 identity-reuse opportunities in126,896 layer entries per peer. No layer bypass
 or performance conclusion is adopted. Battle and paired trade continue from
 their original prefixes; the verified merged/int8 and title exports remain intact.
+
+## Separate static-video consistency checker
+
+A fresh CPU-disabled pinned SameBoy can now check retained video-memory pixel
+consistency with a synthetic LCD reset and fixed four-frame oracle clock. It
+imports only VRAM/OAM/eight video registers, never WRAM, CPU/PPU latches or source
+pixels. The actual compiled frame must match all 23,040 independent pixels.
+CPU/phase/frame ancestry and execution-source provenance remain admitted before
+comparison. Private exports contain the retained machine's pixels and disclose
+the weaker static scope and synthetic clocks in their adjacent receipts.
+
+The actual full-memory 1 MiB MBC3 homebrew proof passes 2,985 checked instructions
+over one complete 70,224-T-cycle LCD interval. Setup is 30.915558 s; checked
+execution is 54.355257 s under local contention, without a performance claim.
+Seven original static/admission cases pass. The actual-frame plus two existing
+generated-preparation cases pass in 90.14 s; 21 existing provenance/rejection cases
+pass in 2.29 s. The original generated-bus long-off/on admission is preserved.
+
+This supplies no temporal PPU, DMA, animation, startup or whole-game proof, and
+does not pass the failed menu-selected battle reference gate. Original battle
+and trade continuations remain active and unchanged. The verified merged/int8,
+post-evolution and uninterrupted compiled-title exports stay preserved.
+[Scope and procedure](docs/FRAME_PROOF.md#static-video-memory-consistency).
+
+The completed prepared battle frame 912 also passes this separate static check:
+12,209,877 CPU/access-checked records at T=63,978,624, actual execution commit
+`e061f499709ffde5e13558f405268f5e0462fb40`, with all 23 runtime source hashes
+verified against that commit. The meaningful private image shows Charmander
+printing another attack, not a returned menu. Exported PNG SHA-256 is
+`264b9ce7cbc6d5d0b9499f3246c68a81d0e2a60e2666bda04a0a123dba95e323`;
+static comparison report SHA-256 is
+`684c2a506af47080a6798f6f3154ba5f78df904c0fc4a312f91588f19ee17025`.
+The fixed synthetic oracle end is T=280,896, independent of the guest clock.
+The earlier 682-pixel whole-game comparison/RNG divergence remains a failure.
+No private assets, reports or machine paths are committed.

@@ -817,3 +817,38 @@ host. These are validation costs, without unchecked inference/FPS claims. The
 observation-bound battle continuation and original paired-trade route remain
 active; this title image establishes neither a completed menu-selected turn nor
 a trade.
+
+## Static video-memory consistency
+
+`python -m qwengameboy.static_frame_check` supplies a separate check for a
+retained CPU-checked frame. A fresh CPU-disabled pinned SameBoy receives only
+VRAM, OAM and eight video registers from the saved boundary. It receives no
+WRAM, CPU state, prepared PPU latches or source pixels. A synthetic LCD reset
+and fixed four-frame oracle clock establish a static rendering. The comparison
+selects the last enabled normal callback at that fixed clock, without searching
+images, and requires all 23,040 pixels to equal the retained machine's own frame.
+
+This proves static video-memory pixel consistency only. It does not establish
+that the game's video state stayed constant during the captured frame, or prove
+generated bus replay, temporal PPU/DMA behavior, startup, animation or whole-game
+reference equivalence. The generated-write checker and its long LCD-off/on
+admission gate remain unchanged. In particular, this check cannot replace the
+failed whole-game battle replay or qualify a completed menu-selected turn.
+
+The private CLI reuses CPU/phase/frame and model-lineage admission, verifies
+recorded runtime source hashes against the actual execution commit, and checks
+that scalar and compiled host video memory agree. Its report records source
+checkpoint/report hashes, comparison-source hashes, synthetic clocks and the
+restricted scope. Any exported PNG contains only retained compiled-machine
+pixels; independent oracle pixels are never substituted.
+
+Original tests check distinct and collapsed palettes, object priority, WRAM
+independence, rejected wrong pixels, invalid inputs, CPU/link/observer admission,
+single use and disabled CPU execution. A real full-memory 1 MiB MBC3 emitted
+homebrew run also passes: 2,985 independently checked instructions, 68,232 physical
+forwards, T=70,724 and a complete 70,224-T-cycle LCD interval. All pixels match
+the independent static renderer and the existing original formula. Setup takes
+30.915558 s; execution including checking takes 54.355257 s on the contended
+local host. These are validation costs, not an unchecked performance benchmark.
+The three-case actual-frame/old generated-preparation selection passes in 90.14 s;
+21 existing provenance/rejection cases pass in 2.29 s.

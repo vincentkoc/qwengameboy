@@ -183,21 +183,25 @@ int qgb_sameboy_ppu_begin(void *context,unsigned capacity){
     if(!p->ppu_frames)return -2;
     p->ppu_capacity=capacity;return 0;
 }
-/* Declared guest video/WRAM bytes only, before any clock. A caller must
-   establish a later generated long LCD-off/on epoch before comparing images.
-   No CPU, timer phase, prepared PPU latch or source image is imported. */
-int qgb_sameboy_ppu_seed(void *context,const uint8_t *memory){
+/* Guest bytes only; never CPU/PPU latches, timer phase or source pixels. */
+static int seed_video(void *context,const uint8_t *memory,int include_wram){
     struct qgb_sameboy *p=context;
     if(!p->ppu_frames || p->peer || p->clocks || p->frames || p->ppu_seeded ||
        p->gb.ram_size!=8192 || p->gb.vram_size!=8192)return -1;
     GB_write_memory(&p->gb,0xFF40,memory[0xFF40]&0x7F);
-    memcpy(p->gb.ram,memory+0xC000,8192);
+    if(include_wram)memcpy(p->gb.ram,memory+0xC000,8192);
     memcpy(p->gb.vram,memory+0x8000,8192);
     memcpy(p->gb.oam,memory+0xFE00,160);
     static const uint8_t registers[]={0x42,0x43,0x47,0x48,0x49,0x4A,0x4B};
     for(unsigned i=0;i<sizeof(registers);i++)
         GB_write_memory(&p->gb,0xFF00+registers[i],memory[0xFF00+registers[i]]);
     p->ppu_seeded=true;return 0;
+}
+/* Declared video/WRAM trace preparation still requires a later generated
+   long LCD-off/on epoch before image comparison. Static rendering below is a
+   separate oracle operation with synthetic clocks, not bus-trace replay. */
+int qgb_sameboy_ppu_seed(void *context,const uint8_t *memory){
+    return seed_video(context,memory,1);
 }
 int qgb_sameboy_ppu_advance(void *context,unsigned cycles){
     struct qgb_sameboy *p=context;
@@ -235,6 +239,27 @@ int qgb_sameboy_ppu_frame(void *context,unsigned index,uint64_t *metadata,uint8_
     struct qgb_ppu_frame *f=&p->ppu_frames[index];
     metadata[0]=f->cycle;metadata[1]=f->type;metadata[2]=f->lcd_enabled;metadata[3]=f->startup_pending;
     memcpy(pixels,f->pixels,160*144);return 0;
+}
+/* Independent static video-memory rendering. No GB_run, guest CPU state,
+   WRAM, prepared pipeline latches or image enters this operation. The LCD
+   reset and four-frame clock are synthetic oracle inputs, never game inputs.
+   This cannot establish generated-write timing or whole-game equivalence. */
+int qgb_sameboy_static_video(void *context,const uint8_t *memory,
+                             uint8_t *pixels,uint64_t *metadata){
+    if(!memory || !pixels || !metadata || !(memory[0xFF40]&0x80))return -1;
+    if(qgb_sameboy_ppu_begin(context,8) || seed_video(context,memory,0))return -1;
+    if(qgb_sameboy_ppu_advance(context,70224) ||
+       qgb_sameboy_ppu_write(context,0xFF40,memory[0xFF40]) ||
+       qgb_sameboy_ppu_advance(context,3*70224))return -2;
+    struct qgb_sameboy *p=context;unsigned normal=0;struct qgb_ppu_frame *last=NULL;
+    for(unsigned i=0;i<p->ppu_count;i++) {
+        struct qgb_ppu_frame *f=&p->ppu_frames[i];
+        if(f->type==GB_VBLANK_TYPE_NORMAL_FRAME && f->lcd_enabled){normal++;last=f;}
+    }
+    if(!last || normal<2 || last->startup_pending)return -3;
+    memcpy(pixels,last->pixels,160*144);
+    metadata[0]=p->clocks/2;metadata[1]=last->cycle;metadata[2]=normal;
+    metadata[3]=p->ppu_count;return 0;
 }
 int qgb_sameboy_ppu_position(void *context,uint16_t *out){
     struct qgb_sameboy *p=context;if(!p->ppu_frames)return -1;
