@@ -209,6 +209,37 @@ pixel/marker checks and `frame_export` for a bound private export. The complete
 plan must cover the prepared run. C VBlank and host LY=0 input deadlines remain
 different; see [prepared comparisons](PREPARED_START.md#completed-checked-scripts).
 
+## Checked memory observation stops
+
+`bootproof --stop-memory /private/path/stop.json` can bound an existing button
+plan using exact ordinary WRAM observations. For an original homebrew marker:
+
+```json
+{"version":1,"bytes":[[49152,42]],"stable_frames":1}
+```
+
+The runner compares the specified bytes in both the host mirror and independent
+scalar bus after every fully checked instruction. A disagreement rejects.
+Observations must remain equal while LCD is enabled, through the next complete
+frame's start and the requested number of subsequent full frame boundaries.
+The initial partial frame is excluded. Any different byte or disabled LCD resets
+this stability interval. Conditions admit1–64 distinct C000–DFFF addresses,
+byte values and1–120 stable frames; malformed conditions reject before execution.
+
+A match reports `checked_memory_observation`, the exact condition, checked record,
+clock and completed-frame boundary. It leaves an unfinished action's original
+deadline, held button and completed-history bindings intact. Save and continue
+with the normal `--continue-actions` route. Stability observation starts afresh
+on each validation session; it is run-control metadata, not CPU state. The
+private condition file's bytes are hash-bound and checked unchanged on exit.
+
+This provides a stopping point for a separately supplied private menu predicate.
+It does not establish pixel equality, C input-clock equivalence, a completed
+script or gameplay success. Commercial observations and conditions stay private;
+language-player observations keep their existing screen-only contract. Actual
+emitted packet/HALT, independent scalar checking, disk continuation and a fresh
+CLI process cover the stop and pending-deadline behavior.
+
 ## Independent bus-phase controller qualification
 
 The full-frame controller proof now uses the shared independent PhaseBus

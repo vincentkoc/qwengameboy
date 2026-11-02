@@ -4850,3 +4850,27 @@ This qualifies start-of-M sampling for these cases and does not repair or
 retroactively qualify the legacy commercial interval. Next: explicit menu-stop
 control and independent frame checking for onward battle execution. The existing
 uninterrupted boot and paired trade continue unchanged.
+
+## Checked observation run bounds
+
+The private runner now accepts an explicit `--stop-memory` WRAM predicate. It
+checks both emitted-mirror and scalar bytes after every independently checked
+instruction, excludes the initial partial frame and requires continuous matching
+through the requested complete frames. A transient value, disabled LCD or scalar
+disagreement cannot satisfy it. This is read-only run control; all CPU math,
+buttons and pending action deadlines remain owned by the existing execution.
+
+Twelve admission/stability cases and the actual one-tap packet/HALT fixture pass.
+The latter checks every record, stops before a future A press and preserves an
+unfinished eight-frame deadline through disk restore. Its extended fresh-CLI
+case passes in18.40 s; the initial13-case selection passes in13.31 s. Fifteen
+existing script/append/boot/frame-admission regressions pass in41.24 s, with four
+unrelated full-image cases deselected. Ruff/format/diff checks pass. An initial
+CLI assertion compared JSON lists with in-memory tuples; canonical serialization
+corrects that fixture without changing production behavior.
+
+The condition file is hash-bound and checked unchanged on exit; observation
+stability starts afresh on continuation. A match does not complete a script or
+qualify any game pixels or C timing. Onward battle work will use an explicit
+private menu predicate from the preserved latest state; no earlier prefix is
+restarted. [Contract and example](docs/PLAYER.md#checked-memory-observation-stops).

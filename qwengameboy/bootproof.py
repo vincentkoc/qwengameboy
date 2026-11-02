@@ -109,7 +109,14 @@ def validate(
     initial_input_offset=None,
     controller=None,
     frame_capture=None,
+    memory_stop=None,
 ):
+    if memory_stop is not None:
+        from .memory_stop import MemoryStop
+
+        if type(memory_stop) is not MemoryStop:
+            raise ValueError("memory stop requires its explicit checked observation contract")
+        memory_stop.bind(machine)
     if machine.vector_feedback and (idle_cache or loop_cache):
         raise ValueError(
             "vector feedback requires literal forward tape, not legacy idle/loop reuse"
@@ -192,6 +199,7 @@ def validate(
             c_oracle.check(fields)
         if frame_capture is not None:
             frame_capture.checked(machine, reference)
+        observation_matched = memory_stop is not None and memory_stop.checked(machine, reference)
         if save_path and save_every and (n + 1) % save_every == 0:
             io_start = time.perf_counter()
             save_validated(machine, reference, data, save_path, controller=controller)
@@ -199,6 +207,9 @@ def validate(
             last_saved = len(machine.commits)
         if progress and (n + 1) % 64 == 0:
             progress(n + 1, time.perf_counter() - start)
+        if observation_matched:
+            stop_reason = "checked_memory_observation"
+            break
         if fields[k.STATUS] & 8:
             stop_reason = "guest_stop"
             break
@@ -281,6 +292,8 @@ def validate(
         report["last_saved_commits"] = len(machine.commits)
     if controller is not None:
         report["action_script"] = controller.snapshot()
+    if memory_stop is not None:
+        report["memory_stop"] = memory_stop.report()
     if frame_capture is not None:
         report["frame_capture"] = frame_capture.finish(report, save_path)
     return report
@@ -326,6 +339,11 @@ def main():
         "--profile", action="store_true", help="instrument native tensor projections"
     )
     parser.add_argument("--save-state", type=Path, help="private checked-boundary snapshot")
+    parser.add_argument(
+        "--stop-memory",
+        type=Path,
+        help="private JSON WRAM expectations stable across complete frames; run bound only",
+    )
     parser.add_argument("--resume", type=Path, help="resume model and independent reference")
     parser.add_argument(
         "--configure-lcd-off",
@@ -434,6 +452,18 @@ def main():
         parser.error("positive instruction budget required")
     if args.stop_at_frame is not None and args.stop_at_frame < 1:
         parser.error("positive completed-frame target required")
+    memory_stop = None
+    stop_bytes = None
+    if args.stop_memory:
+        from .memory_stop import MemoryStop
+
+        try:
+            stop_bytes = private_path(args.stop_memory).read_bytes()
+            if len(stop_bytes) > 16384:
+                raise ValueError("memory stop specification exceeds its byte bound")
+            memory_stop = MemoryStop(json.loads(stop_bytes))
+        except (OSError, ValueError, TypeError) as error:
+            parser.error(str(error))
     action = None
     actions = None
     if args.append_actions and (not args.resume or not args.actions or args.continue_actions):
@@ -511,6 +541,7 @@ def main():
                 "action_script.py",
                 "controlled_state.py",
                 "player.py",
+                "memory_stop.py",
             )
         },
     }
@@ -654,6 +685,7 @@ def main():
             forward_tape=tape,
             controller=controller,
             frame_capture=frame_capture,
+            memory_stop=memory_stop,
             **options,
         )
     except (AssertionError, RuntimeError, ValueError) as error:
@@ -682,6 +714,10 @@ def main():
         report["tensor_profile"] = machine.backend.profile_stop()
     if player_report is not None:
         report["local_player"] = player_report
+    if args.stop_memory:
+        if args.stop_memory.read_bytes() != stop_bytes:
+            raise ValueError("memory stop specification changed during execution")
+        report["memory_stop"]["source_sha256"] = hashlib.sha256(stop_bytes).hexdigest()
     report.update(
         {
             "succeeded": True,
