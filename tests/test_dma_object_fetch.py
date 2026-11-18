@@ -111,6 +111,9 @@ def test_pending_fetch_snapshot_rejects_corruption_and_legacy_active_profile():
     del bad["state"]["object_fetches"]
     with pytest.raises(ValueError, match="object fetch"):
         p.restore(bad)
+    # A schema-17 state predates the delayed WY comparison this LCDC write
+    # schedules; without it the object-fetch guard is the one that must fire.
+    del bad["state"]["window_check_at"]
     bad["version"] = 17
     with pytest.raises(ValueError, match="legacy active object fetch"):
         p.restore(bad)
