@@ -5891,3 +5891,42 @@ passes forward reapplication checking. All three selected actual merged-homebrew
 reports pass source-commit and retained image/formula admission, and the three
 commercial image receipts still match their exact saved numeric snapshot hashes.
 These checks validate retained evidence; they add no gameplay or performance claim.
+
+## Strict battle failure traced to sound-register read-back
+
+The strict SameBoy battle continuation did not stop at the 117 frames reported
+earlier. Its retained state reaches frame 393 with 3,521,954 records, every
+record and completed frame independently equal. It then fails at record
+3,579,941, after frame 398:
+`independent CPU/clock mismatch: {'af': (52224, 65280)}` at equal raw clocks.
+A read-only diagnostic rerun from the retained frame-393 state reproduces this
+exactly. The record is `ld a,[hl]` at bank 8 5FDE with HL = FF11: the music
+engine reads NR11. The host had left the written byte CC in place; a DMG and
+SameBoy return FF because the low six bits cannot be read back. Emitted CPU
+arithmetic is not at fault, and the opt-in JOYP row-settling profile is
+unrelated to this failure.
+
+The new opt-in host profile `audio_registers="dmg"` returns the DMG read-back
+for FF10–FF26 as logged `io-feedback` inputs. CPU coefficients are unchanged,
+legacy remains the default, and peripheral snapshots move to schema 24.
+[Contract, table and limits](docs/DMG_IO.md#sound-register-read-back).
+
+`tests/test_audio_readback.py` passes 7 cases in 7.23 s: host table, power-off
+clearing and logged corrections; schema 24 admission and legacy defaults;
+constructor guards; an original guest that writes and reads every register
+through actual emitted weights under strict SameBoy and scalar/access checks,
+both created with the profile and adopted between records; and the same guest
+under the legacy profile as a strict negative. Ruff passes on the changed
+files; `peripherals.py` and `machine.py` were already outside `ruff format`.
+
+A scratch copy of the strict battle driver, changed only to write outside the
+handoff directory and to call `SameBoySession.adopt_audio_readback()`, resumes
+the retained frame-393 state with this code. It passes the former failure
+point. Its further progress is recorded with the pull request, not here. The
+retained handoff files are not modified.
+
+Still open: sound synthesis, NR52 channel status and wave-RAM access rules are
+not modelled, and a guest that depends on them fails closed under strict
+checking. The earlier whole-game C comparison of the observed-return battle
+(RNG/move choice, 682 pixels) is a separate, undiagnosed difference. Whole-turn
+acceptance remains open until the strict continuation completes its script.

@@ -97,7 +97,7 @@ def test_pending_window_snapshot_guards_and_legacy_admission(tmp_path):
     p = Peripherals(lcd_timing="dmg")
     p.write(0xFF40, 0xB1)
     saved = p.snapshot()
-    assert saved["version"] == 21 and p.window_check_at == 3 and p.window_off_phase == 0
+    assert saved["version"] == 24 and p.window_check_at == 3 and p.window_off_phase == 0
     path = tmp_path / "pending-window.safetensors"
     checkpoint.save_snapshot(saved, path)
     p.tick(4)

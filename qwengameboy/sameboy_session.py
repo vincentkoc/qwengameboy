@@ -103,6 +103,19 @@ class SameBoySession:
         )
         self.binding = self.current_binding()
 
+    def adopt_audio_readback(self):
+        """Adopt DMG sound-register read-back for a legacy state, between records.
+
+        The corrections are ordinary logged host inputs. The scalar checker
+        replays them with the next record, and SameBoy still judges every one.
+        """
+        self.require_boundary()
+        self.input_offset = len(self.machine.input_trace)
+        self.machine.enable_audio_readback()
+        if self.action is not None:
+            self.action.binding = self.action.current_binding()
+        self.binding = self.current_binding()
+
     def pending_action(self):
         """Save alongside the complete machine, never as an execution checkpoint alone."""
         self.require_boundary()

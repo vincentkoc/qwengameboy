@@ -850,3 +850,22 @@ cases pass in 56.93 s after adding reset/write admission guards and running
 both legacy and settling profiles through the three-frame button/IRQ/disk
 session. Each profile checks 52,620 original and 52,556 resumed actual records;
 both independent frame streams match. These are functional validation costs.
+
+## Sound-register read-back
+
+The strict battle continuation above stopped at record 3,579,941, after frame
+398: `ld a,[hl]` at bank 8 5FDE with HL = FF11 gave A = CC from the compiled
+machine and FF from SameBoy at the same raw clock. The CPU result was correct
+for the memory it was given; the host had left the written byte in NR11. The
+opt-in [`audio_registers="dmg"` profile](DMG_IO.md#sound-register-read-back)
+supplies the hardware read-back.
+
+`tests/test_audio_readback.py` runs an original 32 KiB guest that powers sound
+off and on, writes three values to each register and reads every one back.
+Actual emitted execution matches SameBoy at every CPU, status, timer, IF/IE
+and raw-clock boundary, with separate scalar/access checks, both when the
+machine is created with the profile and when a legacy state adopts it between
+records. The same guest under the legacy profile is a strict negative. Host
+table, power-off clearing, logged corrections, schema 24 admission and
+constructor guards are covered without a reference. NRx4 trigger writes are
+left out because channel status is not modelled.

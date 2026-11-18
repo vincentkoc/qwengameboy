@@ -139,7 +139,7 @@ def _initial(source):
     return initial
 
 
-def create(compiled, weights, data, source, *, joypad_timing="legacy"):
+def create(compiled, weights, data, source, *, joypad_timing="legacy", audio_registers="legacy"):
     """Load disclosed initial RAM once; all subsequent CPU work uses weights."""
     validate(source, data)
     if compiled.tables.get("mapper") != "mbc3" or compiled.tables.get("rom_size") != len(data):
@@ -163,6 +163,7 @@ def create(compiled, weights, data, source, *, joypad_timing="legacy"):
         dma_timing="dmg-cycle",
         serial_timing="divider",
         joypad_timing=joypad_timing,
+        audio_registers=audio_registers,
     )
 
 

@@ -11,8 +11,9 @@ range remain unmapped on this DMG target. No boot ROM is supplied.
 `Machine` initializes joypad lines and STAT/coincidence through visible peripheral
 input tokens. The host mirror uses the same unmapped-address behavior for DMA;
 CPU reads still use recurrent memory and emitted mask gates. Raw IF/IE trace
-heads retain written bytes; only the documented bus read is masked. Audio
-register semantics and sound synthesis remain unimplemented.
+heads retain written bytes; only the documented bus read is masked. Sound
+synthesis remains unimplemented; sound-register read-back is the opt-in host
+profile [below](#sound-register-read-back).
 
 ```sh
 uv run python -m qwengameboy compile --timed-writes --dmg-io \
@@ -43,3 +44,47 @@ no-backing-page case passes a separate stock HF/native comparison (48.47 s). Ref
 peripheral/raster and disk checkpoint regressions passed (34 tests, 6.07 s).
 Fresh-process full-memory CLI loading/execution with I/O masks passed (22.32 s).
 Peripheral snapshot schema 3 retains the I/O profile and rejects older states.
+
+## Sound-register read-back
+
+A DMG returns ones for the bits of a sound register that cannot be read back.
+By default the host leaves the byte the CPU wrote in place, so a guest that
+reads a sound register sees its own write. Pokémon Red's music engine does
+this: it reads NR11 and keeps the duty bits. With the written byte CC the
+hardware answer is FF.
+
+The opt-in host profile `audio_registers="dmg"` (`Machine`, `off_start.create`)
+models that read-back for FF10–FF26:
+
+| Register | Unreadable bits | Register | Unreadable bits |
+| --- | --- | --- | --- |
+| NR10 FF10 | 80 | NR30 FF1A | 7F |
+| NR11 FF11 | 3F | NR31 FF1B | FF |
+| NR12 FF12 | 00 | NR32 FF1C | 9F |
+| NR13 FF13 | FF | NR33 FF1D | FF |
+| NR14 FF14 | BF | NR34 FF1E | BF |
+| NR21 FF16 | 3F | NR41 FF20 | FF |
+| NR22 FF17 | 00 | NR42 FF21 | 00 |
+| NR23 FF18 | FF | NR43 FF22 | 00 |
+| NR24 FF19 | BF | NR44 FF23 | BF |
+| NR50 FF24 | 00 | NR51 FF25 | 00 |
+
+NR52 (FF26) keeps only its power bit and reads 70 or F0. While sound is off
+every other register reads as cleared and writes to it are ignored; switching
+sound off clears them. The values are the documented DMG behaviour (Pan Docs,
+"Audio Registers"); no Pan Docs text is copied.
+
+The CPU still stores its own byte. The host then returns the read-back as a
+logged `io-feedback` input, the route LY already uses, so CPU coefficients are
+unchanged and every correction is in the input trace. Peripheral snapshot
+schema 24 records the profile and rejects a state whose registers are not in
+read-back form; older states load as `legacy`. A legacy state can adopt the
+profile between records with `Machine.enable_audio_readback()` or, under the
+strict checker, `SameBoySession.adopt_audio_readback()`. Adoption treats the
+retained bytes as the last values written, so it cannot recover writes made
+while sound was off.
+
+Not modelled: sound synthesis, the NR52 channel-status bits (they read 0, so a
+guest that reads NR52 while a channel plays will differ from hardware),
+wave-RAM access rules, and length or sweep side effects. Under strict SameBoy
+checking any such difference fails closed.

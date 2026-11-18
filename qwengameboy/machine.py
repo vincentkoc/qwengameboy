@@ -34,6 +34,7 @@ class Machine:
         lcd_timing="legacy",
         stat_timing="legacy",
         joypad_timing="legacy",
+        audio_registers="legacy",
     ):
         prepared_off = isinstance(host_start, dict) and host_start.get("lcd_off") is True
         if prepared_off and (
@@ -68,6 +69,10 @@ class Machine:
             or not compiled.tables.get("dmg_io") or unqualified_preparation
         ):
             raise ValueError("DMG joypad timing requires emitted writes and a reset entry")
+        if audio_registers not in ("legacy", "dmg") or (
+            audio_registers == "dmg" and not compiled.tables.get("dmg_io")
+        ):
+            raise ValueError("DMG audio register read-back requires the emitted DMG I/O page")
         if bool(compiled.tables.get("feedback_command")) != self.vector_feedback:
             raise ValueError("vector feedback requires its explicit experimental machine")
         split_bus = compiled.tables.get("split_bus", False)
@@ -149,6 +154,7 @@ class Machine:
         self.backend = backend(weights)
         self.host = Peripherals(
             joypad_timing=joypad_timing,
+            audio_registers=audio_registers,
             dmg_io=bool(compiled.tables.get("dmg_io")),
             serial_timing=serial_timing,
             dma_timing=dma_timing,
@@ -257,6 +263,25 @@ class Machine:
     def feed(self, tokens):
         for t in tokens:
             self.backend.forward(t)
+
+    def enable_audio_readback(self):
+        """Adopt DMG sound-register read-back at an instruction boundary.
+
+        Retained bytes are taken as the last values written. Each correction
+        enters the CPU as a logged host input, like any other peripheral
+        response. Writes made while sound was off cannot be recovered from a
+        legacy state, so adopt this before the guest depends on them.
+        """
+        if self.decoder or self.pending_events is not None or self.read_elapsed:
+            raise RuntimeError("audio read-back is adopted only at an instruction boundary")
+        if not self.host.dmg_io:
+            raise ValueError("DMG audio register read-back requires the emitted DMG I/O page")
+        if self.host.audio_registers == "dmg":
+            return
+        start = len(self.host.events)
+        self.host.audio_registers = "dmg"
+        self.host.settle_audio()
+        self.inject(self.host.events[start:])
 
     def enable_halt_io(self):
         """Coalesce host-only DIV/STAT/LY/bus changes during generated HALT."""

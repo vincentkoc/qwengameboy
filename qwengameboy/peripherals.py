@@ -24,6 +24,34 @@ class Event:
     source: str
 
 
+# DMG sound registers: bits that cannot be read back return 1 (Pan Docs,
+# "Audio Registers"). Only this read-back is modelled. Sound synthesis, the
+# NR52 channel-status bits and wave-RAM access rules are not.
+AUDIO_READBACK = {
+    0xFF10: 0x80,
+    0xFF11: 0x3F,
+    0xFF12: 0x00,
+    0xFF13: 0xFF,
+    0xFF14: 0xBF,
+    0xFF16: 0x3F,
+    0xFF17: 0x00,
+    0xFF18: 0xFF,
+    0xFF19: 0xBF,
+    0xFF1A: 0x7F,
+    0xFF1B: 0xFF,
+    0xFF1C: 0x9F,
+    0xFF1D: 0xFF,
+    0xFF1E: 0xBF,
+    0xFF20: 0xFF,
+    0xFF21: 0x00,
+    0xFF22: 0x00,
+    0xFF23: 0xBF,
+    0xFF24: 0x00,
+    0xFF25: 0x00,
+    0xFF26: 0x70,
+}
+
+
 @dataclass
 class Peripherals:
     mirror: bytearray = field(default_factory=lambda: bytearray(65536))
@@ -56,6 +84,7 @@ class Peripherals:
     joypad_select: int = 0
     joypad_requested: int = 0
     joypad_until: int = 0
+    audio_registers: str = "legacy"
     events: list = field(default_factory=list)
     frame_hashes: list = field(default_factory=list)
     frame_pixels: bytearray = field(default_factory=lambda: bytearray(160 * 144))
@@ -87,6 +116,10 @@ class Peripherals:
     split_bus: bool = False
 
     def __post_init__(self):
+        if self.audio_registers not in ("legacy", "dmg") or (
+            self.audio_registers == "dmg" and not self.dmg_io
+        ):
+            raise ValueError("DMG audio register read-back requires the DMG I/O profile")
         if self.joypad_timing not in ("legacy", "dmg") or any(
             type(value) is not int or value
             for value in (self.joypad_select, self.joypad_requested, self.joypad_until)
@@ -153,9 +186,24 @@ class Peripherals:
             for address in range(0xFF00, 0xFF80):
                 if self.unused_io(address):
                     self.mirror[address] = 255
+            if self.audio_registers == "dmg":
+                self.settle_audio()
             self.joypad_select = self.joypad_requested = self.mirror[0xFF00] & 0x30
             self.joypad(self.buttons)
             self.update_stat()
+
+    def audio_value(self, address, value):
+        """What a DMG returns when this sound register holds ``value``."""
+        if address == 0xFF26:
+            return value & 0x80 | 0x70
+        if not self.mirror[0xFF26] & 0x80:
+            return AUDIO_READBACK[address]  # sound off: cleared, writes ignored
+        return value | AUDIO_READBACK[address]
+
+    def settle_audio(self):
+        """Replace retained written bytes by their read-back; idempotent."""
+        for address in (0xFF26, *AUDIO_READBACK):
+            self.emit(address, self.audio_value(address, self.mirror[address]), "io-feedback")
 
     def emit(self, address, value, source):
         value &= 255
@@ -324,6 +372,16 @@ class Peripherals:
                 ) else 0
                 self.joypad_select = requested & previous if self.joypad_until else requested
                 self.joypad(self.buttons)
+        elif self.audio_registers == "dmg" and address in AUDIO_READBACK:
+            # The CPU stored its own byte; the common correction below returns
+            # the hardware read-back to it as a logged host input.
+            if address == 0xFF26 and not value & 0x80:
+                self.mirror[address] = 0x70
+                for other, cleared in AUDIO_READBACK.items():
+                    if other != 0xFF26:
+                        self.emit(other, cleared, "io-feedback")
+            else:
+                self.mirror[address] = self.audio_value(address, value)
         else:
             self.mirror[address] = value
             if address == 0xFF45:
@@ -963,7 +1021,7 @@ class Peripherals:
         return bytes(result)
 
     def snapshot(self):
-        return {"version": 23, "state": copy.deepcopy(self.__dict__)}
+        return {"version": 24, "state": copy.deepcopy(self.__dict__)}
 
     def speculative_snapshot(self):
         """Local tick rollback; immutable history entries are append-only.
@@ -986,11 +1044,29 @@ class Peripherals:
 
     @staticmethod
     def check_snapshot(snapshot):
-        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23):
+        if snapshot["version"] not in (6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24):
             raise ValueError("incompatible peripheral snapshot")
         if snapshot["version"] == 6 and snapshot["state"]["mirror"][0xFF02] & 128:
             raise ValueError("legacy active serial snapshot requires its original clock driver")
         state = snapshot["state"]
+        audio = state.get("audio_registers", "legacy")
+        sound_on = state["mirror"][0xFF26] & 0x80
+        if (
+            audio not in ("legacy", "dmg")
+            or snapshot["version"] < 24 and audio != "legacy"
+            or snapshot["version"] >= 24 and "audio_registers" not in state
+            or audio == "dmg" and (
+                not state.get("dmg_io")
+                or state["mirror"][0xFF26] & 0x7F != 0x70
+                or any(
+                    state["mirror"][address] & unreadable != unreadable
+                    or not sound_on and state["mirror"][address] != unreadable
+                    for address, unreadable in AUDIO_READBACK.items()
+                    if address != 0xFF26
+                )
+            )
+        ):
+            raise ValueError("invalid audio register profile or read-back state")
         row = state["mirror"][0xFF00] & 0x30
         profile = state.get("joypad_timing", "legacy")
         selected, requested, until = (
@@ -1299,6 +1375,7 @@ class Peripherals:
         self.check_snapshot(snapshot)
         self.__dict__ = copy.deepcopy(snapshot["state"])
         self.__dict__.setdefault("joypad_timing", "legacy")
+        self.__dict__.setdefault("audio_registers", "legacy")
         self.__dict__.setdefault("joypad_select", self.mirror[0xFF00] & 0x30)
         self.__dict__.setdefault("joypad_requested", self.mirror[0xFF00] & 0x30)
         self.__dict__.setdefault("joypad_until", 0)

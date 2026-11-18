@@ -180,3 +180,8 @@ pinned SameBoy `Core/timing.c`, `Core/memory.c` and `Core/gb.c` clock/count and
 data-line latch rules, under the same retained Expat notice. Only single-bit
 transport and peripheral state cross endpoints. Generated CPU writes and
 divider edges drive it; no reference CPU result supplies execution state.
+
+The opt-in sound-register read-back profile uses the documented DMG read masks
+for FF10–FF26 (Pan Docs "Audio Registers", research revision above). These are
+hardware facts; no Pan Docs text or SameBoy audio code is copied, and no sound
+is synthesized. The unchanged pinned SameBoy reference checks the result.
