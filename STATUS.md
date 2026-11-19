@@ -39,8 +39,11 @@ This is retained as a failed gate, with no promoted battle screenshot.
 
 Its replacement uses precise LCD power/palette timing and strict independent
 CPU/raw-clock checking from a disclosed reference-prepared LCD-off source.
-It passes 507,298 records and all sixty completed frame comparisons; ordinary
-button continuation is active. Whole-turn acceptance remains open. A separate
+It passes 507,298 records and all sixty completed frame comparisons. Its
+ordinary button continuation has since completed the 28-action script at frame
+1,272 under the opt-in `audio_registers="dmg"` profile: 13,520,814 records and
+all 1,272 completed frames independently equal.
+[Result and limits](#strict-battle-continuation-completes-its-script). A separate
 matched original full-memory benchmark measures about 20x faster literal numeric
 replay on two HALT-heavy raster workloads, with setup/checking outside timing;
 that ratio is not commercial FPS. [Current exact evidence](#precise-sixty-frame-battle-prefix),
@@ -5929,4 +5932,54 @@ Still open: sound synthesis, NR52 channel status and wave-RAM access rules are
 not modelled, and a guest that depends on them fails closed under strict
 checking. The earlier whole-game C comparison of the observed-return battle
 (RNG/move choice, 682 pixels) is a separate, undiagnosed difference. Whole-turn
-acceptance remains open until the strict continuation completes its script.
+acceptance remained open until the strict continuation completed its script;
+the next section records that.
+
+## Strict battle continuation completes its script
+
+The scratch copy of the strict battle driver described above ran to the end of
+its 28-action plan on 18 November 2026. It resumed the retained frame-393 state
+(3,521,954 records), adopted `audio_registers="dmg"` between records, and
+stopped with status `checked_bounded_continuation` and `action_script_complete`
+true:
+
+| | |
+|---|---|
+| Completed frames | 1,272 |
+| T-cycles | 89,490,064 |
+| Records checked by the scalar reference | 13,520,814 |
+| Records checked independently against SameBoy | 13,520,814 |
+| Frames compared in this continuation | 879 (frames 394 to 1,272), 123 distinct images |
+| Frames with compiled SHA-256 equal to SameBoy's and all pixels equal | 879 of 879 |
+| Frames checked in the retained state before it | 393 |
+| Completed actions | 28 of 28 |
+| Physical forwards | 38,285,220, of which 37,862,843 exact numeric replay |
+| Validation wall time | 21,769 s on one shared Apple M5 laptop |
+
+No mismatch, error or failure record was written. The final frame is
+`c149ab6afc90428dec76563993a1dd12731debdad910afee07ceffbe11b08374`, the compiled
+snapshot `130f2be4b21b2b1f5864d6927622580e5e4eab75bf76795b227eb374f2c01e7f`, the
+CPU trace `44516354830b61e09350f43e520399b295a82ea4dbec0a8d7514cb62da71d769`.
+
+The run's record lists 33 runtime source files by SHA-256. All 33 equal the
+files at 59b5666 and at 5eae1c4. Four differ from 0a57738, the four files that
+59b5666 changed. The record's `source_commit` field still names 0a57738 because
+it is carried over from the retained state.
+
+Limits:
+
+- One run. It was not repeated.
+- The wall time is from a checked, instrumented run on a machine doing other
+  work. It is not a speed or frame-rate figure.
+- The driver is a scratch copy that writes outside the handoff directory. It is
+  not in this repository, and neither are its result files. The retained
+  handoff files were not modified.
+- The source is the disclosed reference-prepared LCD-off state, not an
+  uninterrupted boot. PPU, DMA, timer, joypad and serial remain host code.
+- Frames 1 to 393 were checked under the legacy sound profile in the retained
+  state. The profile was adopted at the resume point, before the first read
+  that the legacy profile answers wrongly.
+- This covers one scripted battle turn with fixed inputs. Sound synthesis, NR52
+  channel status and wave-RAM access rules are still not modelled.
+- The earlier observed-return battle and its failed whole-game C comparison
+  (RNG/move choice, 682 pixels) are unchanged and still undiagnosed.
