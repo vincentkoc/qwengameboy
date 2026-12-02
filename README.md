@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/qwengameboy-cover.png" alt="Concept illustration of a handheld with a Qwen badge and original dark QWEN boot-style display" width="100%"/>
+<img src="docs/images/qwengameboy-cover.webp" alt="Concept illustration of a handheld with a Qwen badge, green QWENBOY title and two original pixel robots" width="100%"/>
 
 # QwenGameBoy
 

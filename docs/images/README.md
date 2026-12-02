@@ -2,11 +2,12 @@
 
 These images support the project introduction. They are not new execution results.
 
-- `qwengameboy-cover.png`: adapted from Vincent's existing AI-generated article
-  illustration. The original dark boot-style display reads QWEN / SM83 in a generic monospace
-  typeface. The existing Qwen badge is retained at the owner's request. No
-  Pokémon title treatment, font or game graphics are used in this cover. This
-  is concept art, not authentic firmware, a program capture or a hardware photo.
+- `qwengameboy-cover.webp`: Vincent-approved AI-generated concept illustration,
+  compressed to 1600 × 900 WebP. The green display reads QWENBOY and shows two
+  original pixel robots in place of Ash and Pokémon. The GAME FREAK credit is
+  absent. The Qwen badge is retained at the owner's request. The retro title
+  styling is a visual joke, not a claim of affiliation or legal clearance.
+  This is concept art, not authentic firmware, gameplay or a hardware photo.
   The Qwen mark is third-party branding, not covered by the MIT source licence.
 - `battle-frame.png`: one contextual Pokémon Red verification screenshot,
   enlarged with nearest-neighbour sampling. The image comes from an independent

@@ -77,9 +77,11 @@ sharing any original or quantized Qwen-derived export:
    have redistribution permission. A model licence does not clear game assets.
 
 The Qwen mark remains a third-party mark, not an Apache-2.0 or MIT asset grant.
-The cover's original dark display is concept art, not an authentic firmware boot
-screen or a measured program output. A Pokémon-style title reskin would not
-establish clearance for the original title art or type treatment.
+The cover's green QWENBOY display and original robot characters are concept
+art, not an authentic firmware boot screen or a measured program output. Ash,
+Pokémon characters and the GAME FREAK credit are absent from the cover. Its
+retro title styling does not establish clearance for any third-party title art
+or type treatment, or imply endorsement.
 
 The owner chose to leave Git history unchanged. That is not clearance for the
 historical media it contains; review it separately before public distribution.

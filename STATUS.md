@@ -6071,3 +6071,18 @@ GitHub-generated Markdown was checked at 390 px and 1200 px: three images load,
 no horizontal overflow or page errors, and the guided-action GIF animates.
 Package build, licence-byte checks, lockfile check and local document-link
 checks pass. No execution code changed or runtime proofs were rerun.
+
+
+### QWENBOY concept cover — 2 December 2026
+
+At Vincent's request, the README now uses the approved green QWENBOY concept
+illustration with two original robot characters and the Qwen badge. The cover
+contains no Ash, Pokémon characters or GAME FREAK credit. It is not a gameplay
+capture; the separate contextual verification still is unchanged.
+
+The 2048 × 1152 source PNG (5,131,672 bytes) was resized to 1600 × 900 and
+encoded as a 581,956-byte WebP (88.7% smaller). The previous cover PNG is
+removed from the current tree, not from Git history. Image decoding, dimensions
+and local document-link checks pass. No execution code changed or runtime
+proofs were rerun. MIT and third-party notices remain scoped as documented;
+this visual change is not legal clearance.
