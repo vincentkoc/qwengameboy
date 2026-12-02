@@ -8,6 +8,12 @@ These images support the project introduction. They are not new execution result
   of our original homebrew frame so this repository does not distribute Pokémon
   artwork. The surrounding console, Qwen mark and coloured pixel field are retained.
   The composite is illustration, not an execution screenshot.
+- `qwen-and-cpu.gif`: looping animated version of the same recorded guided
+  RIGHT replay. Playback is retimed, not real-time. Layer highlights are
+  illustrative. The source animation is unchanged from the article draft.
+- `homebrew-proof.png`: presentation of the full original homebrew frame and
+  a nearest-neighbour crop of its 8 × 8 sprite, with explanatory labels. The
+  underlying frame pixels are unchanged.
 - `qwen-and-cpu.png`: existing still from the article's guided RIGHT replay.
   It combines recorded output with an explanatory register/memory grid.
   The grid is not measured activation telemetry or live inference.

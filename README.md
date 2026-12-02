@@ -33,19 +33,20 @@ Its planned path is `/qwengameboy/`; it is not published yet.
 
 ## A look inside
 
-<img src="docs/images/qwen-and-cpu.png" alt="Replay illustration: Qwen answers RIGHT, beside a diagram of the compiled CPU's registers and memory" width="100%"/>
+<img src="docs/images/qwen-and-cpu.gif" alt="Animated replay: Qwen answers RIGHT, beside a diagram of the compiled CPU's registers and memory" width="100%"/>
 
-*From the article's replay: a guided RIGHT action and an illustration of the
-compiled CPU's state. The grid explains the mechanism; it is not a live
-activation readout. The recorded example checked 2,991 instructions against a
-reference CPU.*
+*Animated replay of a recorded, guided RIGHT action. The grid redraws the
+compiled CPU's state; layer highlights are illustrative, and playback is not
+real-time. The recorded example checked 2,991 instructions against a reference
+CPU. [Static version](docs/images/qwen-and-cpu.png).*
 
-<img src="docs/images/homebrew-frame.png" alt="Recorded original homebrew frame: an eight-pixel striped sprite near the upper-left corner of a white screen" width="480"/>
+<img src="docs/images/homebrew-proof.png" alt="Full recorded homebrew frame beside an enlarged detail of its 8 by 8 striped sprite; the remaining pixels are white by design" width="100%"/>
 
-*Actual output from the original homebrew demonstration, enlarged with
-nearest-neighbour scaling. This deliberately small program makes correctness
-easy to check: all 23,040 pixels can be compared with an independent renderer.
-It is not a Pokémon screenshot.*
+*Actual output from the original homebrew demonstration. The tiny striped
+sprite is the test: the rest of the screen is intentionally white. The full
+frame is shown on the left and a magnified detail on the right. All 23,040
+pixels can be checked against an independent renderer.
+[Original frame](docs/images/homebrew-frame.png).*
 
 ## How it works
 

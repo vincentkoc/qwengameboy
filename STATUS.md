@@ -5998,3 +5998,14 @@ rerun or extended by it. GitHub Markdown rendering was checked at 390 px and
 local document/image links resolve. Independent documentation review found no
 material factual issues. Native GitHub page rendering remains unverified until
 publication.
+
+### README visual corrections
+
+The README now uses the original 13.5-second looping guided-action GIF, with a
+static fallback link and explicit retimed-playback caption. The original
+homebrew frame is presented with a border and a magnified sprite detail; its
+mostly white output is intentional and its source pixels are unchanged. The
+cover's screen overlay now follows the original display edges without the
+previous right-edge step. Local GitHub Markdown renders at 390 and 1200 px
+load all three figures without overflow; sampled GIF frames differ, confirming
+animation in Chromium. These are presentation checks, not new runtime proofs.
