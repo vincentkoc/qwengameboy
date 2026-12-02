@@ -40,13 +40,15 @@ compiled CPU's state; layer highlights are illustrative, and playback is not
 real-time. The recorded example checked 2,991 instructions against a reference
 CPU. [Static version](docs/images/qwen-and-cpu.png).*
 
-<img src="docs/images/homebrew-proof.png" alt="Full recorded homebrew frame beside an enlarged detail of its 8 by 8 striped sprite; the remaining pixels are white by design" width="100%"/>
+<p align="center">
+<img src="docs/images/battle-gameplay.gif" alt="Pokémon Red battle replay: Charmander and Squirtle trade attacks, then the battle menu returns" width="640"/>
+</p>
 
-*Actual output from the original homebrew demonstration. The tiny striped
-sprite is the test: the rest of the screen is intentionally white. The full
-frame is shown on the left and a magnified detail on the right. All 23,040
-pixels can be checked against an independent renderer.
-[Original frame](docs/images/homebrew-frame.png).*
+*Pokémon Red: one scripted battle turn executed by the compiled CPU, from an
+emulator-prepared starting state. All 1,272 frames matched SameBoy; this GIF
+uses matching emulator-replay images verified against the compiled run's frame
+hashes. Playback is retimed. Qwen did not choose the buttons, and the host
+renders the graphics. [Final frame](docs/images/battle-frame.png).*
 
 ## How it works
 
@@ -119,7 +121,8 @@ Audio synthesis, general cartridge compatibility and hardware boot remain
 unqualified. An older battle run still has an unresolved RNG/pixel mismatch.
 
 [STATUS.md](STATUS.md) keeps the detailed results, failed attempts and remaining
-limits. No commercial ROMs, game assets, saves or model checkpoints are included.
+limits. The images above show Pokémon Red; no ROMs, extracted game assets, saves or
+model checkpoints are included.
 
 ## Docs
 

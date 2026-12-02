@@ -4,10 +4,24 @@ These images support the project introduction. They are not new execution result
 
 - `qwengameboy-cover.png`: adapted from Vincent's existing QwenGameBoy article
   cover. The illustration is AI-generated concept art, not a hardware photograph.
-  The original cartridge display has been fully replaced with a tinted rendering
-  of our original homebrew frame so this repository does not distribute Pokémon
-  artwork. The surrounding console, Qwen mark and coloured pixel field are retained.
-  The composite is illustration, not an execution screenshot.
+  Its display uses the final frame of the checked battle replay described below,
+  tinted and fitted to the illustrated screen. The surrounding console, Qwen
+  mark and coloured pixel field are retained. The composite is illustration,
+  not a hardware photograph or an unmodified execution screenshot.
+- `battle-gameplay.gif`: Pokémon Red's first rival battle, using the 270-frame,
+  13.5-second presentation timeline from the article's checked battle animation.
+  The 160 × 144 pictures are enlarged four times with nearest-neighbour sampling.
+  The compiled run retained frame hashes, not all frame images; these pictures
+  come from an independent SameBoy replay and each matches the corresponding
+  compiled-run SHA-256. All 1,272 hashes were rechecked before this export.
+  The replay follows one scripted turn from an emulator-prepared start: 28
+  fixed actions and 13,520,814 checked records. Qwen was not the controller.
+  Timing is retimed, not real-time; the host handles graphics and peripherals.
+  See [the completed strict battle result](../../STATUS.md#strict-battle-continuation-completes-its-script).
+- `battle-frame.png`: the final frame from that same replay, enlarged four times.
+  Its raw 160 × 144 shade-byte SHA-256 is
+  `c149ab6afc90428dec76563993a1dd12731debdad910afee07ceffbe11b08374`.
+  This is a gameplay screenshot, not an extracted sprite or a game ROM.
 - `qwen-and-cpu.gif`: looping animated version of the same recorded guided
   RIGHT replay. Playback is retimed, not real-time. Layer highlights are
   illustrative. The source animation is unchanged from the article draft.

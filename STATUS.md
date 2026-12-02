@@ -6009,3 +6009,14 @@ cover's screen overlay now follows the original display edges without the
 previous right-edge step. Local GitHub Markdown renders at 390 and 1200 px
 load all three figures without overflow; sampled GIF frames differ, confirming
 animation in Chromium. These are presentation checks, not new runtime proofs.
+
+### In-game README example — 2 December 2026
+
+At Vincent's request, the README replaces the test-sprite panel with Pokémon
+Red's first rival battle and uses the final battle frame in the illustrated
+cover. The gameplay-only GIF follows the existing article animation's retimed
+270-frame sequence. It uses independent SameBoy replay images whose shade-byte
+hashes match the compiled run; all 1,272 hashes were rechecked for this export.
+The final frame hash is the one recorded in the strict battle result above.
+Captions disclose the reference-prepared start, scripted inputs, host graphics,
+image provenance and retimed playback. This adds no new runtime result.
