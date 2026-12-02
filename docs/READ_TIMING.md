@@ -1,159 +1,111 @@
-# Compiled data-read phases
+# Emitted bus phases
 
-The optional `timed_reads=True, bus_control=True` circuit emits its own data-read
-schedule. `Machine(..., timing="reads")` advances the disclosed peripherals to
-those phases. There is no host opcode decoder, host CPU memory callback or
-host-computed load result.
+By default the circuit computes an instruction at its boundary and the host
+applies its writes at the final machine cycle. The optional bus-phase profiles
+make the model itself emit *when* each fetch, read and write happens, so
+peripherals can be advanced to exactly that point first. The host follows the
+generated schedule; it never decodes an opcode, calls back into CPU memory or
+computes a load result. Registers, ALU, branches, addresses, bank decisions and
+written values still come from emitted weights.
 
-At `PREPARE=5`, the circuit captures opcode/operand bytes and the boundary IRQ
-lines. It generates `READ_TIME=34` and `READ2_TIME=35` family tokens. Values are
-zero for no read, or the read's ending T-cycle offset (8, 12 or 16). The host
-consumes both generated tokens, advances the peripheral clock, logs/injects its
-ordered events and updated BUS permissions, then sends `SAMPLE=6` / `SAMPLE2=7`.
-Those commands latch data and validity from recurrent memory inside the model.
-`STEP=0` computes the instruction from these captured inputs. Registers, ALU,
-branches, addresses, bank decisions and writes still come from emitted weights.
-
-Examples: `LD A,(HL)` samples at 8; `LDH A,(a8)` at 12; `LD A,(a16)` at 16;
-`POP` reads at 8/12; unconditional `RET` at 8/12; taken conditional `RET` at
-12/16; CB memory operations read at 12. The original 29-token commit record is
-unchanged. Each instruction additionally generates two phase tokens and receives
-one to three explicit phase commands. Phase commands are in `input_trace`, and
-phase outputs in `phase_tokens`; both are retained in snapshots.
-
-Interrupt selection uses the captured boundary lines. An interrupt raised while
-an instruction reads does not retroactively replace that instruction. The live IF
-head retains the newly raised bit for the next boundary. Normal writes retain
-the existing final-machine-cycle scheduling.
+Select the circuit and runtime together:
 
 ```sh
-uv run python -m qwengameboy compile --timed-reads \
-  --rom-size 0x100000 --mapper mbc3 --output checkpoints/timed-cpu.safetensors
+uv run python -m qwengameboy compile --timed-writes --dmg-io \
+  --rom-size 0x100000 --mapper mbc3 --output checkpoints/dmg-cpu.safetensors
 uv run python -m qwengameboy run --timing reads \
-  --checkpoint checkpoints/timed-cpu.safetensors --rom /path/to/owner-cartridge.gb \
+  --checkpoint checkpoints/dmg-cpu.safetensors --rom /path/to/owner-cartridge.gb \
   --instructions 100
 ```
 
-The circuit and timing mode must be selected together. Legacy checkpoints keep
-their original behavior. CLI compilation also now correctly connects the
-`--legacy-bus` option to the compiler; its default enables the bus gates.
+Legacy checkpoints keep their original behaviour. `--legacy-bus` disables the
+DMA/PPU bus-permission gates, which are otherwise on by default.
 
-## Evidence and remaining limits
+## Profiles
 
-Targeted actual-weight tests check a DIV transition between fetch and load,
-VRAM becoming inaccessible before its data read, and IRQ arrival during a load.
-Disk snapshot replay includes the read phase clock and generated phase history.
-Stock unmodified HF and the native executor produce identical phase/commit
-outputs when recurrent memory is explicitly changed between preparation and
-sampling; the scalar reference checks the resulting CPU state.
+Each level includes the previous one.
 
-This is a staged timing improvement, not a complete machine-cycle CPU. With data-read phases alone, opcode
-and operand fetches are captured at the instruction boundary; the optional
-fetch protocol below removes that limitation. Write
-permission is selected when the result record is computed, rather than at each
-later write's bus cycle. Peripheral event sampling uses the end of a machine
-cycle, not an independently qualified silicon T-phase. Read-timed link scheduling,
-STOP oscillator behavior, I/O read masks and interrupt edge races remain further
-gates. No idle skipping is implemented. Whole-machine snapshot schema 4 rejects
-older whole-machine snapshots rather than guessing missing timing state.
+| Compiler flag | Adds |
+|---|---|
+| `timed_reads=True` (`--timed-reads`) | Data-read phases |
+| `timed_fetches=True` (`--timed-fetches`) | Opcode and operand fetch phases |
+| `timed_writes=True` (`--timed-writes`) | Write phases and early IRQ acknowledge |
+| `bus_start=True` (`--bus-start`) | Sample at the start rather than the end of each M-cycle |
 
-## Optional opcode and operand fetch phases
+## Data reads
 
-`timed_fetches=True` (CLI `compile --timed-fetches`) additionally requires/enables
-read phases. It retains the same `timing="reads"` host mode. At `BOUNDARY=8`,
-weights capture IRQ lines and generate `FETCH_STATE=36` (1: execute an instruction,
-0: interrupt or idle). For execution, the host advances to T=4 and sends
-`FETCH_OPCODE=9`. The model samples the opcode from recurrent memory with the
-current bus permissions and generates `FETCH_LENGTH=37` (1–3, zero for undefined
-opcodes). The host follows that generated length, sending `FETCH_OPERAND=10` at
-T=8 and `FETCH_HIGH=11` at T=12 when needed. It never decodes the opcode.
-PREPARE/SAMPLE then handle any data reads as above. STOP advances past its padding
-without a second fetch cycle; its oscillator and edge behavior remain unqualified.
+At `PREPARE=5` the circuit captures opcode/operand bytes and boundary IRQ
+lines, then generates `READ_TIME=34` and `READ2_TIME=35`: zero for no read, or
+the read's T-cycle offset (8, 12 or 16 in the end-of-M profile). The host
+advances peripherals to that offset, logs/injects ordered events and updated
+BUS permissions, then sends `SAMPLE=6` / `SAMPLE2=7`. The model latches data and
+validity from recurrent memory. `STEP=0` then computes the instruction.
 
-Targeted tests sample DIV changes independently at opcode, low-operand and
-high-operand fetches; finish DMA before a previously blocked ROM fetch; block a
-VRAM fetch after mode 3 begins; and retain boundary IRQ selection while an IRQ
-arrives during a fetch. The six cases passed in 6.27 s. All 512 base/CB decode
-cases and the stock HF late-memory-change test passed in 93.41 s together.
-Mid-record replay additionally retains both fetch and data latches and their
-already-advanced clock. These tests qualify their explicit cases, not all
-silicon bus edge races. With fetch/read phases alone, write permissions are selected when the result
-record is computed and can become stale before its later write cycle; the write
-profile below removes this limitation.
+Examples (end-of-M): `LD A,(HL)` reads at 8, `LDH A,(a8)` at 12, `LD A,(a16)` at
+16, `POP` and `RET` at 8/12, a taken conditional `RET` at 12/16, CB memory
+operations at 12.
 
-## Optional emitted writes and early IRQ acknowledgement
+Interrupt selection uses the captured boundary lines: an IRQ raised during a
+load does not retroactively replace that instruction; the live IF head keeps
+the bit for the next boundary.
 
-`timed_writes=True` / CLI `compile --timed-writes` enables the complete staged
-fetch/read/write protocol with `timing="reads"`. It requires fetch and read
-phases. PREPARE's two read-time outputs continue with WRITE_TIME/WRITE2_TIME
-(families 38/39), then PHASE_ACK/NO_ACK (46/47). IRQ acknowledgement updates the
-recurrent IF head and host mirror before its stack-write cycles. A newly raised
-interrupt during service is retained rather than cleared again at final commit.
+## Fetches
 
-For a scheduled write, WRITE_PHASE/WRITE2_PHASE commands (12/13) generate three
-address-low/address-high/value tokens: families 40/41/42 or 43/44/45. Forwarding
-the generated value writes recurrent memory with the current BUS permission.
-IF/IE update in this phase, and mapper changes use captured per-write permission.
-The host observes those generated tokens and updates its peripheral mirror.
-No address/value comes from a host opcode interpreter. The final 29-token CPU
-record repeats the write intent for comparison but does not perform it again.
-The host checks exact equality between phase attempts and the final record.
-CLI token totals now include both CPU records and generated bus-phase tokens,
-with separate counters for each component.
+At `BOUNDARY=8` the model captures IRQ lines and generates `FETCH_STATE=36`
+(1: execute an instruction; 0: interrupt or idle). The host advances to the
+opcode fetch and sends `FETCH_OPCODE=9`; the model samples the opcode under the
+current bus permissions and generates `FETCH_LENGTH=37` (1–3; 0 for undefined).
+The host follows that length with `FETCH_OPERAND=10` and `FETCH_HIGH=11`.
+STOP skips its padding byte without a second fetch.
 
-Targeted actual-tensor evidence:
-- VRAM permission changing between opcode fetch and write, both blocked and
-  newly allowed cases; IRQ reassertion after early ACK; stack disk replay; and
-  DMA starting on the first write and blocking the second (5 tests, 13.25 s).
-- IF reassertion between two CPU writes, DMA-blocked IE after an allowed HRAM
-  write, and MBC3 phase writes/initial DMA-bank mirrors (3 tests, 11.97 s).
-- All 512 base/CB decode cases including undefined traps (67.36 s).
-- Unmodified stock HF and native match every phase/CPU token for an actual
-  store/load pair and interrupt acknowledge/stack transition (68.92 s).
-- Fresh-process full-memory CLI, legacy checkpoint and prior Machine regressions
-  passed together (10 tests, 50.34 s).
+## Writes and early IRQ acknowledge
 
-Snapshot schema 4 also retains already-observed writes and mapper mirror state.
-A resumed record must not repeat an I/O side effect such as starting DMA. Initial
-host DMA mirrors now use the explicitly seeded ROM/RAM bank before the first
-instruction, including disabled cartridge RAM. Authoritative CPU storage remains
-recurrent. These results remove stale write-permission selection in this optional
-profile. Silicon T-phase sampling, complete PPU FIFO/collisions, STOP oscillator,
-I/O read masks and general linked scheduling remain unqualified.
-The DMA mid-record side-effect replay passed separately in 14.14 s, retaining
-the in-flight DMA byte index rather than restarting the transfer.
+After the two read times, PREPARE generates `WRITE_TIME`/`WRITE2_TIME`
+(families 38/39), then `PHASE_ACK`/`NO_ACK` (46/47). IRQ acknowledgement updates
+the recurrent IF head and host mirror before the stack-write cycles; an
+interrupt raised during service is kept rather than cleared at commit.
 
-## Optional beginning-of-M-cycle sampling
+For each scheduled write, `WRITE_PHASE`/`WRITE2_PHASE` (12/13) generates
+address-low, address-high and value tokens (families 40/41/42 or 43/44/45).
+The model writes recurrent memory under the current BUS permission; IF/IE and
+mapper writes take effect in this phase. The host observes the same tokens to
+update its mirror. The final 29-token record repeats the write intent for
+comparison only, and the host checks it equals the phase output.
 
-`bus_start=True` / CLI `compile --bus-start` selects a separate coefficient
-profile with all three bus protocols enabled. Opcode/operand fetches sample at
-offsets 0/4/8. Active data reads and writes sample four T-cycles earlier than
-the end-of-M profile; absent accesses still emit zero. For example `LD A,(HL)`
-reads at 4 and `LDH (a8),A` writes at 8. Instruction durations and boundary IRQ
-selection are unchanged. The host follows generated offsets; it does not decode
-opcodes or calculate CPU results. Timer and DMA implementations are unchanged.
+## Start-of-M sampling
 
-The independent scalar bus samples before advancing each access's four-cycle
-duration and retains internal idle cycles. It checks every generated access
-against that independent clock and drains the final instruction tail. Production
-validation drivers derive the profile from checkpoint metadata. Existing
-checkpoints without the flag retain end-of-M sampling; snapshots bind their
-original coefficients and cannot silently migrate between profiles.
-
-The new profile matches stock HF for emitted store/load and early IRQ service,
-all 501 legal base/CB paths, and negative controls for absent writes and wrongly
-timed reads. Selected TIMA/TMA reload, DIV-trigger, DMA end/restart/alias and
-pending-transfer disk replay fixtures also pass. In particular the rapid-toggle
-experiment now produces hardware BC=`FFD9`; the older profile's strict expected
-failure remains BC=`FFD8`. These observations qualify selected access edges,
-not all silicon T-phases or general hardware compatibility.
-Both link schedulers also support this profile with independently checked
-access clocks and disk replay. The matching-schedule driver requires the same
-sampling profile on both peers; the asynchronous driver follows each peer's
-own profile. Mixed-profile DIV-edge reads and full numeric replay pass separately.
+`bus_start=True` samples fetches at offsets 0/4/8 and data accesses four
+T-cycles earlier than the end-of-M profile (for example `LD A,(HL)` reads at 4,
+`LDH (a8),A` writes at 8). Durations and boundary IRQ selection are unchanged.
+This profile matches several hardware-derived edges that the end-of-M profile
+misses, notably the Mooneye rapid-toggle timer case
+([DMA_TIMER.md](DMA_TIMER.md)). Snapshots are bound to their sampling profile
+and cannot migrate between them. Link schedulers support both profiles.
 
 ```sh
 uv run python -m qwengameboy compile --bus-start --dmg-io \
   --rom-size 0x100000 --mapper mbc3 --output checkpoints/dmg-start.safetensors
 uv run python -m qwengameboy.frameproof --bus-start
 ```
+
+## Token accounting
+
+Each instruction adds two generated schedule tokens plus fetch/write phase
+outputs, and receives one or more phase commands. Commands are recorded in
+`input_trace`, generated phase outputs in `phase_tokens`; both are kept in
+snapshots, along with any already-observed write so a resumed record never
+repeats a side effect such as starting DMA. CLI token totals report CPU-record
+and phase tokens separately.
+
+## Validation and limits
+
+Actual-weight tests cover a DIV change between fetch and load; VRAM blocked or
+unblocked between fetch, read and write; IRQ arrival during a fetch or load; DMA
+finishing before a blocked fetch; MBC3 phase writes; and mid-record snapshot
+replay. All legal base/CB first-decode paths and undefined-opcode traps run
+under each profile, and stock HF matches the native executor on representative
+store/load and interrupt programs.
+
+These qualify the tested edges, not every silicon T-phase. Peripheral events
+are sampled at M-cycle boundaries, and STOP oscillator behaviour is not
+qualified.

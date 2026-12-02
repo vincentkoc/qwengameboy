@@ -1,26 +1,12 @@
-# Standalone runtime and host boundary
+# Runtime, checkpoints and the host boundary
 
-The CPU executes emitted Qwen3.5 coefficients. `Machine` reads generated fields,
-not opcodes. ROM, registers, mapper state, guest RAM, VRAM and OAM are recurrent.
-The host owns deterministic clocks, PPU rendering, controller inputs and the
-serial cable. Its mirror receives generated writes; peripheral feedback is
-logged and injected into recurrent memory before the next CPU instruction.
+The CPU executes emitted Qwen3.5 coefficients. `Machine` reads generated
+fields, never opcodes. ROM, registers, mapper state, guest RAM, VRAM and OAM are
+recurrent. The host owns deterministic clocks, PPU rendering, controller input
+and the serial cable. Generated writes update the host mirror; peripheral
+feedback is logged and injected into recurrent memory as explicit inputs.
 
-The native CPU's sparse output head can select its exact greedy token using
-coefficient interval bounds. It prunes only provably losing rows, evaluates
-eligible leaves in their original COO order, and preserves tie/nonfinite
-rejection. Wide, nonfinite or extreme cases retain the full projection path.
-This changes numeric logit selection, with no guest opcode/address dispatch or
-CPU rule in the backend. The bounded path does not materialize a full logit
-vector; its old projection cache is marked invalid. Coefficients, recurrent
-state and snapshot schemas remain unchanged. See [measured qualification](PERFORMANCE.md#conservative-coefficient-bounds-for-exact-greedy-output).
-
-An [opt-in vector-feedback experiment](VECTOR_FEEDBACK.md) emits an entire next
-embedding and trace readout through two additional frozen projections. It uses
-an explicit custom scheduler and requires compiled fetch/read/write phases.
-The default token route and retained merged pretrained bundle do not select it.
-
-## Checkpoints and bounded runs
+## Compile and run
 
 ```sh
 uv sync --frozen --python 3.13
@@ -31,20 +17,33 @@ uv run python -m qwengameboy run \
   --instructions 100
 ```
 
-Create the output parent directory first. Compile refuses an existing output.
-The sparse `.safetensors` file contains numeric matrices, config and declarative
-ROM table locations. Loading it requires no graph compilation, executable Python
-payload or opcode interpreter. This sparse format is **not** a stock HF model
-directory. The smaller stock HF fidelity tests remain separate.
+- Create the output directory first; `compile` refuses to overwrite.
+- The sparse `.safetensors` file holds numeric matrices, config and declarative
+  ROM-table locations. Loading needs no graph compilation, executable Python
+  payload or opcode interpreter. It is **not** a stock HF model directory.
+- The ROM must match the compiled capacity exactly. Nothing is downloaded.
+- Reset is PC=0, zero CPU/RAM, ROM bank 1, LCD off and no boot ROM: a homebrew
+  harness. Python callers can pass explicit initial registers and memory;
+  cartridge runs use the declared entry in [BOOT_PROOF.md](BOOT_PROOF.md).
+- The CLI continues through HALT idle steps and stops on STOP or the budget. It
+  reports time, counters and completed frame hashes. Reaching the budget, HALT
+  idling or a static image does not mean a commercial game has booted.
+- Audio synthesis, CGB and MBC3 RTC are unsupported.
 
-The ROM must exactly match the compiled capacity. These commands do not download
-ROMs. Reset is PC=0, zero CPU/RAM, ROM bank 1, LCD off and no boot ROM; this is a
-homebrew harness, not a supplied DMG boot ROM or post-boot Pokémon recipe. Python
-callers can supply explicit initial registers and memory. Do not interpret an
-instruction budget ending, HALT idle commits or a static render as successful
-commercial-game boot. CLI continues HALT idle steps and stops on STOP or budget.
-It reports measured time, counters and completed frame hashes; no FPS estimate
-is inferred. Audio, CGB and MBC3 RTC are unsupported.
+Common compile options (see [TRACE.md](TRACE.md#other-compiler-options)):
+`--timed-reads`, `--timed-fetches`, `--timed-writes`, `--bus-start`,
+`--dmg-io`, `--split-bus`, `--legacy-bus`. Run phased checkpoints with
+`run --timing reads`.
+
+## Backends
+
+`Machine` defaults to the native C tensor executor. Pass `backend=Executor`
+from `numpy_backend` for the generic NumPy implementation, or use
+`--backend numpy` on the CLI. Stock HF remains the separate fidelity reference.
+Native optimizations are bit-exact and summarized in
+[PERFORMANCE.md](PERFORMANCE.md).
+
+## Snapshots
 
 ```python
 from qwengameboy import checkpoint
@@ -53,204 +52,63 @@ checkpoint.save_snapshot(machine.snapshot(), "private-resume.safetensors")
 machine.restore(checkpoint.load_snapshot("private-resume.safetensors"))
 ```
 
-Snapshots include every recurrent matrix, convolution history, pending greedy
-token, partial decoder record, mapper state, ROM image, host mirrors/clocks,
-timer/DMA/serial phase and input/commit logs. They can contain cartridge assets
-and must stay private. Restore requires matching emitted coefficients. Numeric
-snapshot files do not use pickle. A tested disk round-trip restores execution
-and the complete host state exactly.
+A snapshot includes every recurrent matrix, convolution history, pending greedy
+token, partial decoder record, mapper state, ROM image, host mirrors and
+clocks, timer/DMA/serial/PPU phase and the input and commit logs. Restore
+requires matching emitted coefficients. Files are numeric safetensors (no
+pickle). **Snapshots contain cartridge data; keep them private.**
 
-## Verified host integration
+Format notes:
 
-- Original tile-writing ROM: 55 compiled instructions, 452 T-cycles, exact
-  independent CPU comparison and expected 160x144 alternating shade-1/shade-2
-  pixel formula. Mid-record replay reproduces commits and pixels. This checks a
-  static rendered image before VBlank, not a full-frame throughput benchmark.
-- Timer ROM: guest configures TIMA/TMA/TAC, enables interrupts, enters HALT and
-  executes its timer ISR. Reload/interrupt is exactly T-cycle 132; generated CPU
-  stack/acknowledge/ISR state matches the independent reference. ISR stores 42h.
-- DMA ROM: guest starts a WRAM-to-OAM transfer from HRAM and continues executing
-  HRAM code. Expected 160-byte pattern, completion and snapshot replay pass.
-  Reduced configurations reject missing source or destination memory pages.
-- Link ROM pair: two separate model caches send 5Ah and 3Ch, poll SC in compiled
-  code, store the received byte in their own WRAM, then STOP. Only cable bits
-  cross instances. Every CPU commit matches an independent reference receiving
-  the same explicit peripheral events. Eight edges at 512 T-cycles each complete
-  at cycle 4,124 (start cycle 28). Both instances stop at cycle 4,196.
+- The container is `qwengameboy.snapshot.v5`. Long integer histories and event
+  sequences use lossless compressed int64 payloads; remaining metadata is
+  compressed JSON in a uint8 tensor so long runs never hit the safetensors header
+  limit. The loader still reads v1–v4; older readers reject v5.
+- Machine and peripheral schemas are versioned separately. Each new peripheral
+  profile bumps the peripheral schema; restore rejects states it cannot
+  interpret instead of guessing missing timing state.
+- Boot and link CLIs accept `--packed-histories` to store CPU and phase
+  histories as lossless append-only 4,096-row chunks. Every row stays available.
 
-The link run measured 184.1293 seconds, 394 instructions per instance and 22,852
-combined generated tokens. Combined little-endian uint16 trace SHA-256:
-`156b7accb728a26e547918f779e322c42bc197d5685c227d3f383bff747368ab`.
-`PairedMachines` explicitly requires equal-duration instruction streams; unequal
-cycles are rejected. This is a bounded synchronous link fixture, not a Pokémon trade.
+Derived caches (projection results, support sets, interval trees, replay
+tapes) are never serialized; they are rebuilt on bind, reset or restore.
 
-`LinkedMachines` separately advances a common T-cycle clock to the next emitted
-instruction boundary, keeping each CPU duration and pending peripheral interval
-independent. An asymmetric fixture delays the internal-clock peer by three NOPs:
-397 versus 394 instructions, completion at cycle 4,136, final common clock 4,208.
-Both CPU streams match their independent references. A disk snapshot after seven
-cable edges, while an instruction is in flight, resumes with identical commits,
-input events, host state and counters. The run including tail replay measured
-176.7962 seconds. Snapshots retain both caches, remaining cycles, pending fields
-and cable phase/counters. STOP ends that peer in this bounded scheduler; HALT
-continues timed idle commits. General hardware timing limits below still apply.
+## Linked machines
 
-## Historical timing limits at the first runtime checkpoint
+Two separate model caches can be joined by a host serial cable. Only cable bits
+and serial interrupts cross between them; every CPU commit is checked against an
+independent reference fed the same peripheral events.
 
-CPU writes are observed before advancing the entire instruction T-cycle count.
-Peripheral events with equal timestamps retain emission order. Interrupts are
-sampled at the next instruction boundary. PPU modes use fixed 80/172/204 dots,
-456 dots per line and 154 lines. Rendering reads a static VRAM/OAM mirror;
-variable pixel-FIFO stalls, mid-scanline effects and window timing are unqualified.
-DMA copies one byte per four T-cycles; CPU bus blocking is not implemented, so
-the integration fixture deliberately executes from HRAM. No idle skipping is
-implemented. These limits prevent a complete hardware-compatibility claim.
+- `PairedMachines`: requires equal instruction durations.
+- `LinkedMachines`: shared T-cycle clock, independent instruction boundaries.
+- `PhasedPair` and `PhasedLinkedMachines`: full emitted bus-phase scheduling.
+  Use these for current work; see [PHASED_LINK.md](PHASED_LINK.md).
 
-## Current demonstration wording
+## Opt-in host profiles
 
-“QwenGameBoy compiles the SM83 directly into Qwen3.5-compatible weights. Actual
-emitted tensors execute homebrew, banked recurrent memory, serial tests and
-bounded reference-prepared Pokémon intervals, with independent trace checks.
-Rendering and peripheral timing are host-side. A separate pretrained Qwen issues
-buttons from text observations. Continuous cartridge boot, full battles and
-authentic trade remain unverified.”
+Defaults preserve the original behaviour; each profile is chosen at
+construction (reset entry) or at a checked LCD-off boundary.
 
-This is a private project description, not a public posting instruction.
+| Argument | Profile | Doc |
+|---|---|---|
+| `timing="reads"` | Follow emitted fetch/read/write phases | [READ_TIMING.md](READ_TIMING.md) |
+| `lcd_timing="dmg"`, `lcd_startup="dmg"` | DMG LCD clocks and blank first frame | [FRAME_PROOF.md](FRAME_PROOF.md) |
+| `stat_timing="dmg"` | One-T STAT write conflicts | [SAMEBOY_REFERENCE.md](SAMEBOY_REFERENCE.md#stat-write-conflicts) |
+| `dma_timing="dmg"` / `"dmg-cycle"` | Hardware-derived DMA pipeline | [DMA_TIMER.md](DMA_TIMER.md) |
+| `serial_timing="divider"` | DMG divider-driven serial clock | [PHASED_LINK.md](PHASED_LINK.md#divider-cable) |
+| `joypad_timing="dmg"` | DMG-B JOYP row settling | [SAMEBOY_REFERENCE.md](SAMEBOY_REFERENCE.md#joypad-row-settling) |
+| `audio_registers="dmg"` | Sound-register read-back masks | [DMG_IO.md](DMG_IO.md#sound-register-read-back) |
 
-## Current peripheral and controller increment
+`Machine.configure_lcd_while_off(timing=..., startup=..., stat_timing=...)`
+selects LCD profiles on an existing run after a complete LCD-off retirement;
+`Machine.enable_audio_readback()` adopts the audio profile between records.
 
-See [full-frame proof](FRAME_PROOF.md) for current progressive pixel timing,
-compiled DMA/PPU access gates and machine-cycle write scheduling. `Machine` now
-defaults to native tensor arithmetic; pass `backend=Executor` from
-`numpy_backend` for the older generic implementation. Snapshot schema version 4
-retains pipeline state and rejects incompatible older whole-machine snapshots.
-The text-only pretrained controller bridge is documented in `PLAYER.md`.
+## Known host limits
 
-The optional [compiled data-read phases](READ_TIMING.md) advance timer/PPU/DMA
-before the actual in-model load. Legacy boundary and final-write timing remain
-available; the current read/fetch and write-permission limits are explicit there.
+- The PPU is progressive with documented stalls, not a complete tile-fetch FIFO.
+  OAM corruption and some DMA/PPU collisions are not modelled.
+- Interrupts are sampled at instruction boundaries unless bus phases are
+  compiled; silicon sub-T races are not qualified.
+- STOP oscillator behaviour is not qualified.
 
-## Exact shared projection prefixes
-
-The native output projection may share identical addition prefixes across its
-rows. Setup builds a coefficient trie in stable COO row order. Every node
-performs the same double multiplication/addition as the original row; bf16
-rounding still occurs only at the final row value. Empty rows retain +0.
-Selection depends only on coefficient sharing, with ordinary sparse evaluation
-retained when fewer than one quarter of terms would be eliminated. No guest
-instruction, address or token meaning selects this arithmetic path.
-
-Prefix sums are derived operator caches. Reset/restore rebuild them, and
-in-place numeric replay invalidates the projection before its next use.
-Authoritative convolution/recurrent snapshots and emitted coefficients retain
-their existing format. Measurements and qualification are in
-[the performance report](PERFORMANCE.md).
-
-
-Private full-machine snapshots write the `qwengameboy.snapshot.v5` container.
-Rectangular integer trace tables and long integer vectors use losslessly
-compressed little-endian int64 payloads when smaller, otherwise raw int64 tensors;
-container, row types and compressed shapes remain explicit. Remaining tree metadata is compressed
-JSON in a uint8 tensor, keeping it outside safetensors' bounded header. This
-prevents long checked runs from failing at the header-size ceiling. No CPU state,
-trace value or numeric model bit is discarded. Sparse coefficient checkpoints
-and the inner machine/peripheral schemas are unchanged. The loader still accepts
-legacy `qwengameboy.snapshot.v1`, `.v2`, `.v3` and `.v4` files; older readers
-reject v5. Long
-event/input-token sequences also use lossless compressed binary storage with
-explicit source strings and container flags; see BOOT_PROOF.md.
-
-Native arithmetic also reuses exact gated-delta decay operands and omits sigmoid
-outputs for heads with zero output support. A derived per-key-head support cache
-avoids rescanning unchanged query/key vectors; convolution writes invalidate it.
-Reset, restore and in-place numeric rebinding rebuild these caches. They contain
-no guest opcode, address or architectural rule, and are excluded from durable
-numeric state. Complete recurrent/history bytes and generated traces remain the
-qualification contract. Measurements and stock-HF checks are recorded separately
-in [performance evidence](PERFORMANCE.md).
-
-
-Snapshot/restore copies now reuse only structurally immutable input/commit rows:
-plain scalar atoms, tuples of immutable values and frozen Events containing only
-plain scalar atoms. Outer lists remain separate. Nonstandard mutable entries
-still use ordinary deep copy with one shared memo, preserving mutable aliases
-and cycles. Numeric payloads, host mirrors, decoder state and peripheral data
-retain their existing independent copies. No runtime history can follow a
-later mutation of a saved snapshot, and no event or token is discarded.
-
-
-The checked boot/link CLIs accept `--packed-histories` to replace their CPU and
-phase lists with lossless append-only 4,096-row integer chunks. One decoded
-block and a partial tail support existing indexing/slice/append behavior;
-snapshots preserve the compressed representation with isolated outer containers.
-Legacy snapshots retain plain lists until explicitly converted. Input-event and
-host histories are unchanged, so this does not bound total process memory.
-Trace hashes stream read-only numeric blocks using the original byte contracts.
-Every row remains available; no hash-only or sampled-history substitute is used.
-
-Native projection caches can compare long contiguous spans of consumed input
-columns in bulk. A complete bitwise match returns the already computed output;
-any changed bit takes the original column scan and ordered COO row sums. Sparse
-holes are excluded. Runs are immutable metadata derived from coefficient layout,
-rebuilt at bind/reset/restore, and excluded from numeric snapshots. The generic
-heuristic requires at least 32 consumed columns and eight columns per span on
-average; other matrices retain the existing path. Signed zero/NaN payloads use
-bit comparisons, and invalid caches always recompute. No guest opcode or
-architectural state participates in this decision.
-
-The downstream MLP projection also reuses a valid cached result when neither
-of its two source projections has changed any row. Their exact SiLU/product
-input is then unchanged without another dense product/column scan. This uses
-existing generic projection metadata and adds no persistent numeric state.
-Invalidation/reset/restore clears validity, and a miss retains the original
-arithmetic. Profiling records the projection cache hit; skipped arithmetic
-contributes no projection time. See PERFORMANCE.md for same-input measurements
-and stock-HF/literal/replay qualification.
-
-
-## Disconnected serial timing profiles
-
-The Python `Machine` constructor accepts `serial_timing="divider"` only with a
-reset entry and complete emitted read/write timing. This opt-in host profile
-uses the DMG divider/master latch, DIV-reset edges and SC write ordering.
-The default remains `"fixed"`; existing private snapshots retain that route.
-Peripheral snapshot v10 records the selected profile and latch and reads
-v6–v9 with fixed timing. Prepared RAM/VBlank entries and active initial
-transfers cannot infer the new latch and reject.
-
-Start-of-M original guests match pinned SameBoy serial observations exactly.
-End-of-M DIV alignment remains four T behind in the three checked write
-sequences; expected failures expose this limit. All linked drivers currently
-reject the divider profile before CPU/restore mutation. See
-SAMEBOY_REFERENCE.md for independent sample scope and actual received-byte/IRQ
-proof. CPU instruction execution and serial peripheral simulation remain
-separate.
-
-
-Residual producers also maintain a derived nonzero-row count alongside their
-cached numeric outputs. A wholly zero projection can skip its residual addition
-only after the existing input proof establishes bf16 rounding, finiteness and
-absence of negative zero. NaN/Inf outputs force the original path; unrounded or
-exceptional inputs retain full handling. Only attention/MLP output projections
-pay this bookkeeping cost. Invalidation retains the count with the corresponding
-cached values until recomputation; reset/binding reconstructs both. Counts are
-excluded from persisted numeric state. This is generic tensor arithmetic, with
-no opcode, guest address or reference result involved.
-
-
-RMS normalization now reuses unchanged nodes of its original reduction tree
-within a physical forward. Residual updates refresh changed squared coordinates
-and invalidate only their leaf/ancestor nodes. Recomputed leaves preserve the
-original sum order, as do parent additions; no incremental subtraction or
-constant-norm assumption participates. The cache expires at forward return and
-adds no persisted state. Stock-HF/replay and exceptional-bit comparisons retain
-the exact arithmetic contract; PERFORMANCE.md records separate setup/inference.
-
-
-Complete normalized outputs can also be reused within that same physical
-forward. Eligibility requires an unchanged residual, a previously complete
-output vector and identical immutable normalization coefficient bits. Binding
-interns equal coefficient vectors; partial support or a coefficient change
-falls back to the original output arithmetic. The result is local scratch,
-never authoritative machine state. Profiler inverse-hit counts include these
-complete-output hits, preserving normalization-request accounting.
+These limits are why no complete hardware-compatibility claim is made.

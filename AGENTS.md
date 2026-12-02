@@ -1,22 +1,41 @@
-# QwenGameBoy contributor instructions
+# Contributing to QwenGameBoy
 
-Read SPEC.md and STATUS.md first. The owner has authorized autonomous implementation, project-scoped tests/dependencies, commits and incremental pushes to this PRIVATE repository. Do not publish to X or change visibility.
+Start with [SPEC.md](SPEC.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Working contract
-- Implement direct SM83 execution in Qwen-compatible compiled weights, not an emulator inside RISC-V.
-- Keep reference, IR evaluation and actual emitted-weight execution separately labeled.
-- The first CPU proof must free-run actual compiled weights and match an independent reference.
-- External PPU/rendering is acceptable initially but must be disclosed.
-- Do not commit commercial ROMs, boot ROMs, extracted game assets, saves, credentials, machine-local receipts or generated model checkpoints.
-- Retain only the owner-authorized contextual screenshot at `docs/images/battle-frame.png`. Do not add other third-party game media without explicit approval. This exception is not legal clearance. Follow `docs/RIGHTS.md`.
-- Pin upstream commits and preserve licenses before adapting code.
-- Use one integration owner; helpers may research or use independent branches but never race pushes.
-- Keep STATUS.md current with tests, real limitations and next gate. Do not claim unimplemented stages work.
-- Commit small coherent, tested increments. Do not wait for the whole project to push. Never force push.
-- Publish each checkpoint using `git publish-checkpoint`. This project-local alias invokes an existing trusted publisher without copying credentials. It accepts no arguments and verifies the GitHub SHA. If it fails, retain the commit, report the concrete blocker and continue independent implementation; do not dump credentials or repair system authentication.
-- Stay within this new project. Preserve other tmux windows and workspaces.
+## Ground rules
 
-## Initial gates
-M1: tested independent SM83 reference and explicit trace/token contract.
-M2: minimal real emitted-weight instruction subset, differential proof, bounded performance report.
-Then expand ISA, memory banking and deterministic peripheral integration per SPEC.md.
+- **The CPU runs in emitted weights.** SM83 results (registers, ALU, branches,
+  loads/stores, stack, banking) must come from compiled layers. Never add a host
+  opcode interpreter, a host instruction-fetch callback or an emulator running
+  on another compiled CPU.
+- **Keep the four roles separate and labelled:** independent reference,
+  circuit IR evaluator, emitted-weight executor and host peripherals. References
+  check results; they never feed them back into execution.
+- **Exact arithmetic only.** No approximate argmax, unchecked quantization of the
+  CPU bank, or numerical tolerances in CPU validation. Optimizations must be
+  bit-exact and keep a physical fallback.
+- **Disclose host work.** PPU, timers, DMA, joypad and serial are host-side;
+  state that wherever results are described.
+- **Claim only what is tested.** Describe each result with its real scope
+  (homebrew vs. cartridge, prepared vs. uninterrupted, guided vs. autonomous).
+
+## Content and licences
+
+- Never commit commercial ROMs, boot ROMs, extracted game assets, saves, runtime
+  snapshots, generated checkpoints, credentials or machine-local receipts.
+  Private tools reject destinations inside the checkout; keep it that way.
+- `docs/images/battle-frame.png` is the only permitted third-party game image.
+  Do not add other game media without the owner's approval. Follow
+  [docs/RIGHTS.md](docs/RIGHTS.md).
+- Pin upstream commits and keep their notices before adapting code. Record the
+  adaptation in [PROVENANCE.md](PROVENANCE.md) and
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Workflow
+
+- Use `uv sync --frozen --python 3.13`, then `uv run pytest -q` and
+  `uv run ruff check`.
+- Make small, tested commits. Do not force-push or rewrite shared history.
+- Update the relevant doc when an API, CLI flag, snapshot schema or limitation
+  changes. Keep progress logs, timings from one-off runs and private hashes out
+  of the public docs.

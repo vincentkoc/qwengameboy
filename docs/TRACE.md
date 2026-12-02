@@ -1,97 +1,113 @@
-# Execution boundaries and trace ABI v0
+# Execution boundaries and trace ABI
 
-Four components have separate labels: scalar `reference.CPU`, circuit IR evaluator,
-emitted Qwen3.5 model, and host peripherals. Neither compiler nor executor imports
-`reference`. The reference is an oracle, never a source of generated CPU results.
+Four components are kept separate: the scalar `reference.CPU`, the circuit IR
+evaluator, the emitted Qwen3.5 model and the host peripherals. Neither the
+compiler nor any executor imports `reference`; it is an oracle, never a source
+of CPU results.
 
-An instruction commit records pre-fetch PC, opcode (null for interrupt/idle),
-T-cycles, post-state `(A,F,B,C,D,E,H,L,SP,PC,IME,EI-delay,halted,stopped,halt-bug)`,
-and ordered bus `(read|write,address,value)` operations. F's low nibble is zero.
-Undefined opcodes trap explicitly; production support must declare its subset.
-Reset begins at PC=0 with zero registers, no boot ROM; this is not DMG post-boot state.
+## Reference commit record
 
-Circuit token families will encode seed address/value writes, step, computed
-register/memory writes and commit. Only the model predicts CPU results. Boot
-seeding is explicit and precedes free running. One commit closes an instruction;
-intermediate trace tokens are not independent instructions. Exact token IDs and
-supported states belong to each versioned compiler, not to an implicit decoder.
+A reference commit records the pre-fetch PC, opcode (null for interrupt/idle),
+T-cycles, the post-state `(A,F,B,C,D,E,H,L,SP,PC,IME,EI-delay,halted,stopped,halt-bug)`
+and ordered bus operations `(read|write, address, value)`. F's low nibble is
+zero. Undefined opcodes trap. Reset starts at PC=0 with zero registers and no
+boot ROM; this is not DMG post-boot state. Cartridge runs use a declared
+post-firmware profile instead ([BOOT_PROOF.md](BOOT_PROOF.md)).
 
-Authoritative memory includes ROM, registers and mapper registers in recurrent
-state. ROM is seeded once, then immutable to guest writes. Bus mapping:
-0000–3fff fixed ROM, 4000–7fff banked ROM, 8000–9fff VRAM, a000–bfff
-cartridge RAM, c000–dfff WRAM, e000–fdff echo, fe00–fe9f OAM,
-fea0–feff open bus (ff), ff00–ff7f I/O, ff80–fffe HRAM, ffff IE.
-MBC3 supports power-of-two 2–128 bank ROMs, zero remapped to bank one before
-physical address masking, four enabled RAM banks, and open bus for unavailable
-RAM/RTC selections. RTC clock/latch behavior is unsupported.
+## Bus map and mapper
 
-Host event ABI: timestamped inputs, deterministic ordering (CPU bus operation,
-then elapsed T-cycle peripheral events, then boundary interrupt sampling).
-Controller wake, I/O read answers, timer/PPU/DMA writes and interrupt injection
-must be explicit inputs. The initial reference samples lines at instruction
-boundaries; precise mid-instruction bus timing is a later fidelity gate.
-No idle skipping is implemented. A full snapshot needs all recurrent matrices,
-convolution buffers, trace phase, mapper and host peripheral clocks/state.
+| Range | Region |
+|---|---|
+| 0000–3fff | Fixed ROM |
+| 4000–7fff | Banked ROM |
+| 8000–9fff | VRAM |
+| a000–bfff | Cartridge RAM |
+| c000–dfff | WRAM |
+| e000–fdff | Echo of WRAM |
+| fe00–fe9f | OAM |
+| fea0–feff | Unusable (reads ff) |
+| ff00–ff7f | I/O |
+| ff80–fffe | HRAM |
+| ffff | IE |
 
-The implemented spike's exact token layout and capacity are in
-`ARCHITECTURE.md`. HALT is terminal for the spike; the reference separately models
-wake/interrupt behavior. No rendered frame or complete-Game-Boy claim follows
-from this CPU proof.
+MBC3 supports power-of-two ROMs of 2–128 banks (bank 0 remapped to 1 before
+masking), four RAM banks when enabled, and open bus for unavailable RAM/RTC
+selections. RTC clock/latch behaviour is not supported. ROM, registers and
+mapper registers live in recurrent state; ROM is seeded once and immutable to
+guest writes.
 
-## Expanded ABI
+## Token record
 
-Expanded `core.FIELDS` adds C/D/E/H/L/SP, second write address/value, IME/HALT/STOP
-status, IF/IE, IRQ acknowledge and MBC3 ROM/RAM/enable state. There are 27 fields,
-then COMMIT and STEP/HALT. No-write tokens use NOVAL/NO2 rather than memory-write
-families. CONTROL bits: write one, write two, halted/stopped, trap, interrupt.
-STATUS bits: IME, delayed EI, halted, stopped, HALT bug. WAKE=4 is an explicit
-host input. The instruction result latch remains immutable during the record.
+Token integer = `family * 256 + payload`. Each instruction, interrupt or idle
+step emits a **29-token record**: the 27 fields in `core.FIELDS`, then COMMIT,
+then STEP or HALT. The fields cover A–L, SP, PC, two ordered write
+address/value pairs, IME/HALT/STOP status, IF/IE, IRQ acknowledge, MBC3
+ROM/RAM/enable state and elapsed T-cycles. No-write slots use NOVAL/NO2.
 
-Initial register tokens precede memory seed tokens, so enabled cartridge RAM can
-be seeded in the selected bank. IF/IE seeds also initialize their dedicated
-register heads. All seeding assumes a fresh reset cache. Full ROM tables are
-initialized once instead of streamed through seed tokens.
+- CONTROL bits: write one, write two, halted/stopped, trap, interrupt.
+- STATUS bits: IME, delayed EI, halted, stopped, HALT bug.
+- WAKE=4 is an explicit host input.
 
+The instruction result is latched on STEP and stays immutable while its fields
+are emitted. Initial register tokens precede memory seed tokens, so enabled
+cartridge RAM is seeded in the selected bank. Full ROM tables are initialized
+directly rather than streamed as seed tokens.
 
-`machine.Machine` consumes only emitted fields, never opcodes. Writes are
-observed before advancing the instruction T-cycles. Peripheral changes become
-ordered `Event(cycle,address,value,source)` inputs and explicit recurrent-memory
-seed/IF/IE tokens before the next instruction. This timing convention does not
-claim precise intra-instruction bus timing. The mirror serves rendering and
-DMA source reads; CPU reads still use recurrent memory. Reduced circuits reject
-DMA with omitted source/destination pages. Full snapshots also retain a pending
-peripheral interval and partially decoded record. See `RUNTIME.md` for usage,
-measured link proof and precise limitations.
+## Host event ABI
 
-## Optional timed-read ABI
+`machine.Machine` consumes only emitted fields, never opcodes. Peripheral
+changes become ordered `Event(cycle, address, value, source)` inputs, delivered
+as explicit recurrent-memory seed and IF/IE tokens before the next instruction.
+Ordering within a timestamp is: CPU bus operation, then elapsed T-cycle
+peripheral events, then interrupt sampling at the boundary. Controller wake,
+I/O read answers, timer/PPU/DMA writes and interrupt injection are all explicit
+inputs.
 
-[READ_TIMING.md](READ_TIMING.md) defines the emitted read schedule and explicit
-PREPARE/SAMPLE inputs. Boundary and final-write modes retain the original record;
-the read-timed circuit adds two generated schedule tokens per instruction.
+The host mirror of memory serves rendering and DMA source reads; CPU reads still
+use recurrent memory. Reduced circuits reject DMA that touches omitted pages.
+
+`Machine(timing="mcycle")`, the CLI default, applies writes at their final
+machine-cycle boundary. For per-access timing, compile the optional bus phases
+below and use `timing="reads"`. See [RUNTIME.md](RUNTIME.md) for usage and snapshots.
+
+## Optional timed-bus ABI
+
+[READ_TIMING.md](READ_TIMING.md) defines generated fetch, read and write phase
+tokens and the explicit PREPARE/SAMPLE commands. The 29-token record is
+unchanged; phase tokens are additional.
 
 ## Optional split bus permissions
 
-`compile_core(..., bus_control=True, split_bus=True)` / `compile --split-bus`
-emits separate read/write permission gates. The existing BUS byte then uses:
+`compile_core(..., bus_control=True, split_bus=True)` (CLI `compile --split-bus`)
+emits separate read/write permission gates. The BUS input byte then uses:
 
 | Bit | Blocked access |
 | --- | --- |
-| 0 | DMA owns the bus, with existing HRAM/restart exceptions |
+| 0 | DMA owns the bus (with HRAM/restart exceptions) |
 | 1 | VRAM read |
 | 2 | OAM read |
 | 3 | VRAM write |
 | 4 | OAM write |
 | 7 | Split ABI marker for host/reference decoding |
 
-Bits 5/6 are zero. The marker does not select or execute guest instructions.
-Compiled coefficients route the appropriate permission bit to read/fetch or
-write gates; addresses and resulting memory operations remain in the model.
-BUS inputs must match the checkpoint's declared ABI. Default checkpoints keep
-the original coupled bits 1/2 for both reads and writes.
+Bits 5/6 are zero. The marker does not select or execute instructions.
+Default checkpoints keep coupled bits 1/2 for both reads and writes; BUS inputs
+must match the checkpoint's declared ABI.
 
 With `lcd_timing="dmg"`, the split host profile distinguishes the early VRAM
 read gate, the OAM write opening before mode 3, the first LCD-on line and the
-line-153 OAM read edge. The host reports these signals as timestamped inputs;
-it never performs a CPU load or store on the model's behalf. Peripheral schema
-15 retains the ABI choice and machine restore rejects a different compiled
-profile before changing numeric state. Older host states migrate as coupled.
+line-153 OAM read edge. The host reports these as timestamped inputs; it never
+performs a CPU load or store. Snapshots record the ABI, and restore rejects a
+checkpoint compiled with a different profile.
+
+## Other compiler options
+
+| Option | Effect | Doc |
+|---|---|---|
+| `timed_reads`, `timed_fetches`, `timed_writes`, `bus_start` | Emitted bus phases and sampling edge | [READ_TIMING.md](READ_TIMING.md) |
+| `dmg_io` | DMG I/O read masks and unmapped addresses | [DMG_IO.md](DMG_IO.md) |
+| `lcd_power_edges`, `dmg_palette_edges` | Precise LCDC power and palette write edges | [SAMEBOY_REFERENCE.md](SAMEBOY_REFERENCE.md#compiled-write-edges) |
+| `feedback`, `phase_feedback` | Generated embeddings instead of serialized fields | [VECTOR_FEEDBACK.md](VECTOR_FEEDBACK.md) |
+| one-tap transform | Convolution width 4 → 1 | [CURRENT_SAMPLE.md](CURRENT_SAMPLE.md) |
+
+The earlier 12-token v0 spike ABI is described in [ARCHITECTURE.md](ARCHITECTURE.md#the-original-spike).
