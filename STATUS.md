@@ -6045,3 +6045,29 @@ The original-code licence is still undecided. Third-party notices are retained,
 including a packaged copy of the SameBoy notice. Combined model exports need
 licence/notice sidecars before redistribution. This is a bounded rights and
 distribution review, not a legal opinion or a complete security audit.
+
+### MIT licence and boot-style cover — 2 December 2026
+
+Vincent selected MIT for original source, homebrew fixtures and documentation,
+while retaining upstream obligations. The root LICENSE and package metadata now
+record MIT. THIRD_PARTY_NOTICES.md maps included Qwenputer, SameBoy, Peanut-GB
+and Mooneye material to its retained notices. The wheel carries all eight
+specified licence/notice files; their bytes were checked against the sources.
+
+The exact pinned Qwen3.5-0.8B licence was rechecked upstream: Apache-2.0,
+copyright 2026 Alibaba Cloud, with no separate NOTICE file in that revision.
+Its complete licence is retained. No weights are distributed. Combined exports
+are still tensor files, not release-ready distributions: they require the
+licence, retained attribution and prominent modification disclosures described
+in docs/RIGHTS.md. MIT does not relicense the learned weights or trademarks.
+
+The README cover retains the existing Qwen badge and replaces the display with
+an original dark QWEN / SM83 boot-style design, using generic monospace text.
+It is concept art, not authentic firmware or a captured execution result. The
+single contextual gameplay still remains separate. Git history is unchanged
+at the owner's request; this does not clear historical third-party imagery.
+
+GitHub-generated Markdown was checked at 390 px and 1200 px: three images load,
+no horizontal overflow or page errors, and the guided-action GIF animates.
+Package build, licence-byte checks, lockfile check and local document-link
+checks pass. No execution code changed or runtime proofs were rerun.

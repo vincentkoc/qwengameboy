@@ -6,8 +6,9 @@ A source-code licence does not grant rights to third-party game content or marks
 
 ## Included material
 
-- Original implementation and homebrew fixtures, with no top-level licence yet
-  selected for the original code. Do not describe the whole project as MIT-licensed.
+- Original implementation, homebrew fixtures and project documentation under
+  [MIT](../LICENSE). Upstream code retains its own notices; pretrained weights,
+  third-party imagery, trademarks and presentation media are outside this grant.
 - Adapted or copied third-party code with notices recorded in
   [PROVENANCE.md](../PROVENANCE.md). Those notices retain their own scope.
 - One Pokémon Red screenshot in the README for a specific technical comparison.
@@ -45,10 +46,40 @@ it from earlier commits, clones or platform caches.
 ## Release checks
 
 1. Confirm rights for each included code dependency and visual asset.
-2. Select an explicit licence for the original code, without relicensing dependencies.
+2. Include MIT and all applicable [third-party notices](../THIRD_PARTY_NOTICES.md),
+   without relicensing dependencies.
 3. Check generated files for embedded game data and credentials.
 4. Keep screenshots out of logos, badges and product branding.
 5. Describe measured results and their limits, without implying endorsement or legal clearance.
 6. Review the Git history and hosted assets separately from the current tree.
 
 A rights review does not replace a security or runtime-correctness audit.
+
+## Distributing a Qwen bundle
+
+The pinned Qwen3.5-0.8B weights are Apache-2.0, not MIT. The combined-model save
+operation still writes a tensor file, **not a release-ready distribution**. Before
+sharing any original or quantized Qwen-derived export:
+
+1. Include [the full upstream licence](licenses/Qwen-Apache-2.0.txt) alongside it.
+2. Retain the attribution: "Qwen3.5-0.8B, copyright 2026 Alibaba Cloud", the
+   upstream model identity and revision from [PROVENANCE.md](../PROVENANCE.md).
+   The pinned upstream revision has no separate NOTICE file; include one if a
+   later source does.
+3. Mark each modified weight file prominently as a QwenGameBoy derivative and
+   describe the changes. Also put that disclosure in an accompanying model card:
+   retained Qwen text layers, added compiled SM83 circuitry, custom routing,
+   omitted vision components, and quantization if used. Do not claim it is an
+   official Qwen checkpoint. Retain embedded provenance; do not replace it with MIT.
+4. Include the MIT licence and applicable code notices if distributing code too.
+   Audit separately bundled tokenizers, libraries and other files.
+5. Exclude cartridge data and runtime snapshots containing game data unless you
+   have redistribution permission. A model licence does not clear game assets.
+
+The Qwen mark remains a third-party mark, not an Apache-2.0 or MIT asset grant.
+The cover's original dark display is concept art, not an authentic firmware boot
+screen or a measured program output. A Pokémon-style title reskin would not
+establish clearance for the original title art or type treatment.
+
+The owner chose to leave Git history unchanged. That is not clearance for the
+historical media it contains; review it separately before public distribution.

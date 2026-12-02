@@ -205,10 +205,18 @@ is synthesized. The unchanged pinned SameBoy reference checks the result.
 The SameBoy notice is also retained at `qwengameboy/vendor/sameboy.LICENSE`
 so the notice accompanies the adapted production peripheral code in a wheel.
 The Qwenputer notice remains at `qwengameboy/vendor/q35/LICENSE`.
-These dependency notices do not assign a licence to original project code.
+Original project code is now licensed under the root MIT LICENSE. These
+dependency notices remain in effect and are included via package licence metadata.
+See THIRD_PARTY_NOTICES.md for the scope of each grant.
 
 The combined-model save operation writes a tensor file, not a distribution
 package with licence and notice sidecars. Before distributing original or
 quantized Qwen bundles, supply the applicable Apache-2.0 licence, notices and
 modification disclosures. Do not distribute runtime state containing game data
 without the necessary permission.
+
+
+The exact pinned Qwen Apache-2.0 licence is also retained, unchanged, at
+`docs/licenses/Qwen-Apache-2.0.txt`. The pinned model file listing has no separate
+NOTICE file. No pretrained weights were added. See `docs/RIGHTS.md` for required
+attribution and modification disclosures when distributing a derived bundle.

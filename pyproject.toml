@@ -6,6 +6,8 @@ build-backend = "hatchling.build"
 name = "qwengameboy"
 version = "0.1.0"
 description = "Direct SM83 circuits compiled to Qwen3.5 weights"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "qwengameboy/vendor/q35/LICENSE", "qwengameboy/vendor/sameboy.LICENSE", "tests/oracles/mooneye.LICENSE", "tests/oracles/sameboy.LICENSE", "tests/oracles/peanut_gb.h", "docs/licenses/Qwen-Apache-2.0.txt"]
 requires-python = ">=3.13,<3.14"
 dependencies = ["numpy>=2.2,<3", "torch>=2.14.1,<3", "transformers>=5.19.0,<6", "safetensors>=0.8,<1"]
 

@@ -3,8 +3,11 @@
 These images support the project introduction. They are not new execution results.
 
 - `qwengameboy-cover.png`: adapted from Vincent's existing AI-generated article
-  illustration. The display and centre badge use original processor diagrams,
-  not game imagery or a Qwen logo. This is concept art, not a hardware photograph.
+  illustration. The original dark boot-style display reads QWEN / SM83 in a generic monospace
+  typeface. The existing Qwen badge is retained at the owner's request. No
+  Pokémon title treatment, font or game graphics are used in this cover. This
+  is concept art, not authentic firmware, a program capture or a hardware photo.
+  The Qwen mark is third-party branding, not covered by the MIT source licence.
 - `battle-frame.png`: one contextual Pokémon Red verification screenshot,
   enlarged with nearest-neighbour sampling. The image comes from an independent
   SameBoy replay and matches the compiled run's final frame hash:

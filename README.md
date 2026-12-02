@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/qwengameboy-cover.png" alt="An illustrated handheld with a processor symbol, surrounded by a field of coloured pixels" width="100%"/>
+<img src="docs/images/qwengameboy-cover.png" alt="Concept illustration of a handheld with a Qwen badge and original dark QWEN boot-style display" width="100%"/>
 
 # QwenGameBoy
 
@@ -156,3 +156,11 @@ of their respective owners. Qwen is a third-party model family. These names iden
 subject discussed here. This independent project is not affiliated with or
 endorsed by Nintendo, The Pokémon Company or the Qwen team. Attribution is not
 a grant of permission to redistribute their content.
+
+
+## Licence
+
+Original code, homebrew fixtures and project documentation: [MIT](LICENSE).
+[Third-party notices](THIRD_PARTY_NOTICES.md) cover the adapted code. Optional
+Qwen weights remain Apache-2.0; game imagery and marks are not MIT-licensed.
+See [distribution requirements](docs/RIGHTS.md) before sharing model exports.
