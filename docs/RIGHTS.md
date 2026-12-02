@@ -11,17 +11,18 @@ A source-code licence does not grant rights to third-party game content or marks
   third-party imagery, trademarks and presentation media are outside this grant.
 - Adapted or copied third-party code with notices recorded in
   [PROVENANCE.md](../PROVENANCE.md). Those notices retain their own scope.
-- One Pokémon Red screenshot in the README for a specific technical comparison.
-  It is not licensed as source code. Attribution alone does not clear its use.
+- One short Pokémon Red gameplay replay in the README, selected by the owner.
+  It uses a prepared state and scripted input; Qwen is idle. It is not licensed
+  as source code. Attribution alone does not clear its use.
 - Original homebrew captures and an AI-generated concept illustration.
   The illustration is not evidence of hardware operation or official endorsement.
 
 Nintendo's [sharing guidelines](https://www.nintendo.co.jp/networkservice_guideline/en/index.html)
 cover certain uses, not every emulator demonstration, repository or website.
-Do not treat those guidelines as approval of this project or its screenshot.
+Do not treat those guidelines as approval of this project or its gameplay footage.
 Seek qualified legal review before relying on a legal exception or publishing
-third-party imagery. Replacing the remaining screenshot with original homebrew
-content reduces that exposure further.
+third-party imagery. Replacing the gameplay footage with original homebrew content reduces that
+exposure further.
 
 ## Keep private game data outside the repository
 

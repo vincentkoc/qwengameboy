@@ -24,7 +24,7 @@ Start with [SPEC.md](SPEC.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Never commit commercial ROMs, boot ROMs, extracted game assets, saves, runtime
   snapshots, generated checkpoints, credentials or machine-local receipts.
   Private tools reject destinations inside the checkout; keep it that way.
-- `docs/images/battle-frame.png` is the only permitted third-party game image.
+- `docs/images/gameplay-step.gif` is the only owner-approved third-party game visual.
   Do not add other game media without the owner's approval. Follow
   [docs/RIGHTS.md](docs/RIGHTS.md).
 - Pin upstream commits and keep their notices before adapting code. Record the

@@ -28,22 +28,13 @@ article is coming soon on [vincent.build](https://vincent.build).
 
 ## A look inside
 
-<img src="docs/images/qwen-and-cpu.gif" alt="Animated replay: Qwen answers RIGHT, beside a diagram of the compiled CPU's registers and memory" width="100%"/>
+<img src="docs/images/gameplay-step.gif" alt="Recorded Pokémon Red replay: a scripted RIGHT moves the player one tile, beside the compiled CPU's registers and memory" width="100%"/>
 
-*A recorded replay of a guided RIGHT action. The grid redraws the compiled CPU's
-state; layer highlights are illustrative and playback is retimed, not real-time. All 2,991
-instructions in this example matched a reference CPU.
-[Static version](docs/images/qwen-and-cpu.png).*
-
-<p align="center">
-<img src="docs/images/battle-frame.png" alt="One Pokémon Red battle frame used to compare compiled SM83 execution with an independent reference" width="480"/>
-</p>
-
-*A Pokémon Red battle frame from one verification run. The compiled CPU played
-a fixed button script from a prepared save state, and the host drew the pixels.
-This image is the matching frame from an independent SameBoy replay; its hash
-equals the compiled run's final frame. Qwen did not control this battle. Game
-imagery belongs to its rights holders and is not covered by the MIT licence.*
+*One scripted RIGHT, one tile forward. Recorded gameplay from a prepared save
+state, executed by the compiled CPU with host-rendered graphics. Qwen is idle;
+it did not choose this action. Playback is retimed, and the register/memory
+panel is an explanatory visualization. Game imagery belongs to its rights
+holders and is not covered by the MIT licence.*
 
 ## How it works
 
@@ -114,7 +105,7 @@ replay. Opening the replay does not run the model.
   Peanut-GB reference still disagrees on RNG and some pixels.
 
 No game ROMs, boot ROMs, extracted assets, saves or model checkpoints are
-included. The battle screenshot above is the only third-party game image.
+included. The short gameplay replay above is the only third-party game visual included.
 Read [rights and distribution](docs/RIGHTS.md) before sharing generated files.
 
 ## Docs

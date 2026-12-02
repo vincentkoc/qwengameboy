@@ -8,13 +8,13 @@ These images illustrate the project introduction. They are not new results.
   Qwen badge is third-party branding, not covered by the MIT licence. The retro
   title styling is a visual joke, not a claim of affiliation or clearance. It is
   concept art, not firmware output, gameplay or a hardware photo.
-- `battle-frame.png`: one Pokémon Red verification frame, enlarged with
-  nearest-neighbour sampling. It comes from an independent SameBoy replay and
-  matches the compiled run's final frame hash,
-  `c149ab6afc90428dec76563993a1dd12731debdad910afee07ceffbe11b08374`.
-  The run started from a prepared save state, used fixed button inputs and host
-  rendering, and Qwen did not control it. Game imagery remains third-party
-  content; inclusion here does not grant a redistribution licence.
+- `gameplay-step.gif`: owner-selected Pokémon Red walking replay, compressed
+  from the original 1280 × 720 GIF to 960 × 540, 10 fps and a 64-colour palette.
+  One scripted RIGHT moves the player one tile from a prepared save state;
+  the compiled CPU executes and host code renders the screen. Qwen is idle.
+  Playback is retimed, and register/memory panels are explanatory, not live
+  activation telemetry. This is third-party game imagery, not an MIT asset or
+  a grant of redistribution rights. It replaces the previous battle still.
 - `qwen-and-cpu.gif`: looping animation of a recorded, guided RIGHT replay.
   Playback is retimed, not real-time; layer highlights are illustrative.
 - `qwen-and-cpu.png`: still from the same replay. It combines recorded output
