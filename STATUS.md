@@ -5983,3 +5983,18 @@ Limits:
   channel status and wave-RAM access rules are still not modelled.
 - The earlier observed-return battle and its failed whole-game C comparison
   (RNG/move choice, 682 pixels) are unchanged and still undiagnosed.
+
+## README presentation refresh — 2 December 2026
+
+The README now introduces the project before the technical proof inventory,
+links the implementation guides, and labels the companion article as
+forthcoming. The cover reuses the article illustration with its display
+replaced by original homebrew output. The replay still and recorded homebrew
+frame are separately captioned; no commercial game image is added.
+
+This is a documentation-only change. Existing runtime results above are not
+rerun or extended by it. GitHub Markdown rendering was checked at 390 px and
+1200 px with all three images loaded and no horizontal page overflow; all 20
+local document/image links resolve. Independent documentation review found no
+material factual issues. Native GitHub page rendering remains unverified until
+publication.

@@ -1,74 +1,150 @@
+<div align="center">
+
+<img src="docs/images/qwengameboy-cover.png" alt="A dark Game Boy with the Qwen mark, surrounded by a field of coloured pixels" width="100%"/>
+
 # QwenGameBoy
 
-A direct SM83 circuit compiled into Qwen3.5-compatible neural weights.
+**A Game Boy CPU compiled into neural-network weights.**
 
-**Verified compiled SM83, merged pretrained-Qwen and uninterrupted post-firmware
-title-frame proofs; menu-selected Pokémon turns and serial trade remain pending.** The standalone emitted model
-free-runs original homebrew and recurrent memory operations, checked against an
-independent scalar oracle. Stock Hugging Face checkpoint save/load reproduces
-the same generated trace. No emulator runs inside RISC-V. Private bounded
-commercial frames and learned actions are checked; ROMs and assets are excluded.
-The [compiled Red title frame](docs/FRAME_PROOF.md#uninterrupted-compiled-cartridge-title)
-matches every independent PPU pixel at the fixed saved clock. Hardware boot
-firmware and full startup/animation fidelity remain outside that result.
+Built by [Vincent Koc](https://vincent.build), building on
+[Qwenputer](https://github.com/divagr18/qwenputer).
+
+[How it works](#how-it-works) · [Try it](#try-it) · [What works](#what-works) · [Docs](#docs)
+
+</div>
+
+What if a language model could run a game instead of making up what happens next?
+
+QwenGameBoy takes the Game Boy's processor—the **SM83**—and compiles its
+instructions into Qwen3.5-compatible layers. Those layers do the arithmetic,
+take branches and read and write memory. The CPU is compiled, not trained:
+there is no guessing the next instruction.
+
+A separate, pretrained Qwen language model can choose which button to press.
+Both sets of weights can live in one file, with a custom runtime switching
+between them. Qwen chooses an action; the compiled processor executes the game.
+
+**The long-term goal is two instances trading a Pokémon over a virtual link
+cable. That part does not work yet.** This is a research project, not a practical
+replacement for a Game Boy emulator.
+
+The companion article is forthcoming on [vincent.build](https://vincent.build).
+Its planned path is `/qwengameboy/`; it is not published yet.
+
+## A look inside
+
+<img src="docs/images/qwen-and-cpu.png" alt="Replay illustration: Qwen answers RIGHT, beside a diagram of the compiled CPU's registers and memory" width="100%"/>
+
+*From the article's replay: a guided RIGHT action and an illustration of the
+compiled CPU's state. The grid explains the mechanism; it is not a live
+activation readout. The recorded example checked 2,991 instructions against a
+reference CPU.*
+
+<img src="docs/images/homebrew-frame.png" alt="Recorded original homebrew frame: an eight-pixel striped sprite near the upper-left corner of a white screen" width="480"/>
+
+*Actual output from the original homebrew demonstration, enlarged with
+nearest-neighbour scaling. This deliberately small program makes correctness
+easy to check: all 23,040 pixels can be compared with an independent renderer.
+It is not a Pokémon screenshot.*
+
+## How it works
+
+There are three parts, and the distinction matters:
+
+1. **Qwen chooses.** Frozen Qwen3.5 text layers receive a text observation and
+   return a button action. This is not vision, and a guided RIGHT request is
+   not evidence of autonomous gameplay.
+2. **The compiled CPU executes.** Generated weights implement the SM83's
+   registers, arithmetic and instruction flow. Cartridge ROM and RAM are held
+   in recurrent state. The full-memory configuration has 176 active CPU layers,
+   alongside Qwen's 24 text layers.
+3. **The host handles peripherals.** Graphics rendering, timers, DMA, buttons
+   and serial transport remain host code. Independent reference implementations
+   check results; they do not supply the CPU's answers.
+
+The combined file needs our **custom routed runtime**. It is not a stock
+Hugging Face model that plays Game Boy games through an ordinary chat prompt.
+The standalone compiler has separate stock-HF save/load checks.
+
+## Try it
+
+You need **Python 3.13** and [uv](https://docs.astral.sh/uv/).
+Start with the original homebrew validation—no cartridge or pretrained Qwen
+download is needed:
 
 ```sh
 uv sync --frozen --python 3.13
-uv run pytest -q
 uv run python -m qwengameboy.validate --reload --sparse
 ```
 
-The validation command creates a disposable checkpoint in the system temporary
-directory for stock loading, verifies it, then removes it. No pretrained model
-download is needed. Dependencies are locked in `uv.lock`.
+This runs the compiled-CPU validation and checks checkpoint reloading.
+Its temporary checkpoint is removed when validation finishes.
 
-The expanded compiler covers every documented base/CB opcode path and MBC3
-banking. A sparse emitted-tensor configuration holds a 1 MiB ROM and full DMG
-RAM; bounded execution matches the independent reference. Stock HF fidelity
-is tested separately from optimized execution.
+For the test suite:
+
+```sh
+uv run pytest -q
+```
+
+For the larger memory configuration:
 
 ```sh
 uv run python -m qwengameboy.capacity --full-memory
 ```
 
-See [architecture and supported configurations](docs/ARCHITECTURE.md),
-[trace contract](docs/TRACE.md), [measured baseline](docs/BASELINE.md), [runtime acceleration](docs/PERFORMANCE.md), [runtime and checkpoints](docs/RUNTIME.md),
-[current gaps](STATUS.md), [provenance](PROVENANCE.md), and [full spec](SPEC.md).
-Commercial ROMs, assets and saves are not included.
+The [combined-model guide](docs/MERGED_MODEL.md) explains how to add the pinned
+pretrained Qwen weights. The [demo guide](docs/DEMO.md) covers inference and
+exporting a checked run to an offline HTML replay. Opening that replay does not
+run the model.
 
-The [full-frame homebrew proof](docs/FRAME_PROOF.md) advances every LCD T-cycle
-and agrees with an independent C renderer. [Compiled data-read phases](docs/READ_TIMING.md)
-add timed recurrent loads. A separate [local pretrained controller smoke](docs/PLAYER.md)
-checks Qwen-generated buttons through the emitted CPU; it is text-only and not
-a Pokémon or autonomous game-play result.
+## What works
 
-The optional [DMG I/O profile](docs/DMG_IO.md) is checked against 142 selected
-hardware-derived Mooneye vectors through original compiled homebrew.
+- **Compiled CPU and memory.** Documented base and CB opcode paths, MBC3
+  banking, recurrent ROM/RAM, and original homebrew tests.
+- **Qwen plus CPU.** Guided learned actions, independently checked homebrew
+  frames, and save/reload continuation in one routed bundle.
+- **A Pokémon Red title frame.** Standalone compiled execution from a disclosed
+  post-firmware entry, with every final pixel checked. This does not establish
+  hardware boot or the fidelity of the whole opening animation.
+- **One scripted battle turn.** A reference-prepared starting state, 28 fixed
+  actions, 1,272 checked frames and 13,520,814 checked records. One run, not a
+  repeated benchmark or a Qwen-controlled battle.
+- **Link primitives.** Two isolated compiled CPUs exchange homebrew serial
+  data. An authentic Pokémon trade remains unfinished.
 
-The [private reproducible demo](docs/DEMO.md) now checks a local pretrained
-RIGHT action through STOP wake, guest logic and a complete independently checked
-homebrew frame: 2,994 emitted CPU instructions, no idle skipping.
+It is **not real-time**. The checked battle run took about six hours on a shared
+laptop; that is an instrumented validation time, not a gameplay benchmark.
+Audio synthesis, general cartridge compatibility and hardware boot remain
+unqualified. An older battle run still has an unresolved RNG/pixel mismatch.
 
-The newer [combined-model proof](docs/MERGED_MODEL.md) loads pretrained Qwen text
-layers and exact full-memory SM83 blocks from one safe bundle. Two learned
-decisions, completed homebrew frames and fresh-loader continuation pass independent
-checks. Its [offline replay exporter](docs/DEMO.md) produces one self-contained
-HTML file from the retained evidence; the page performs no inference. The runtime
-uses an explicit stream gate and host peripherals, rather than a stock-HF dense
-merged model.
+[STATUS.md](STATUS.md) keeps the detailed results, failed attempts and remaining
+limits. No commercial ROMs, game assets, saves or model checkpoints are included.
 
-[Hardware-derived DMA and timer checks](docs/DMA_TIMER.md) cover start/restart
-delay, source aliases and timer reload write windows through emitted CPU phases.
-An optional beginning-of-M-cycle coefficient profile also matches the selected
-rapid-toggle hardware observation; older checkpoints retain their timing.
+## Docs
 
-[Paired full-phase serial](docs/PHASED_LINK.md) checks two isolated emitted CPUs,
-independent references and an in-flight cable snapshot replay.
+- [Architecture](docs/ARCHITECTURE.md) and [trace contract](docs/TRACE.md)
+- [Combined Qwen + CPU model](docs/MERGED_MODEL.md)
+- [Demonstrations and offline replay](docs/DEMO.md)
+- [Frame verification](docs/FRAME_PROOF.md) and [link-cable tests](docs/PHASED_LINK.md)
+- [Runtime and checkpoints](docs/RUNTIME.md), [baseline](docs/BASELINE.md)
+  and [performance measurements](docs/PERFORMANCE.md)
+- [Current status](STATUS.md), [project specification](SPEC.md)
+  and [provenance](PROVENANCE.md)
+- [Image sources and presentation notes](docs/images/README.md)
 
-The full-phase link also supports independently generated peer schedules, with
-394/468-instruction homebrew streams and mid-instruction cable disk replay.
+## Credits
 
-[Private cartridge-entry validation](docs/BOOT_PROOF.md) now checks owner-supplied
-Red/Blue inputs. The Red title proof above continues from a declared
-post-firmware entry. Hardware boot firmware and general commercial compatibility
-remain unqualified. ROM hashes, assets and receipts stay outside Git.
+Built by [Vincent Koc](https://github.com/vincentkoc). I write about experiments
+like this at [vincent.build](https://vincent.build).
+
+[Divyansh Agrawal's Qwenputer](https://github.com/divagr18/qwenputer) supplies
+the generic circuit machinery this project builds on.
+[NESformer](https://github.com/dbreunig/nesformer) is a related direct-CPU
+experiment. [Peanut-GB](https://github.com/deltabeard/Peanut-GB) and
+[SameBoy](https://github.com/LIJI32/SameBoy) are used as independent references,
+not production CPU backends.
+
+Upstream code retains its own license notices; [PROVENANCE.md](PROVENANCE.md)
+records the pinned sources and adaptations. Nintendo, Game Boy and Pokémon
+belong to their respective owners. This project is not affiliated with or
+endorsed by Nintendo or the Qwen team.
