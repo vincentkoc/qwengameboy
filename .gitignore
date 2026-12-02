@@ -22,3 +22,14 @@ checkpoints/
 artifacts/
 private/
 .crabbox/
+
+# Runtime exports may contain cartridge data even without a ROM extension.
+*.ckpt
+*.npz
+*.npy
+*.pkl
+*.pickle
+*.sram
+exports/
+replays/
+snapshots/

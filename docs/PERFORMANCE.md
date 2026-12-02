@@ -1,3 +1,7 @@
+> Presentation note: historical statements about excluded artwork describe the
+> checkpoint in that section. The current README includes one third-party
+> verification screenshot. See [rights and distribution](RIGHTS.md).
+
 # Emitted-tensor runtime acceleration
 
 ## Rejected guarded current-sample cache

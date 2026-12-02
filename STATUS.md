@@ -1,3 +1,8 @@
+> Distribution note (2 December 2026): the current README retains one third-party
+> verification screenshot. Older statements below about excluded artwork refer
+> to the checkpoint being discussed. They are not current legal clearance.
+> See [rights and distribution](docs/RIGHTS.md).
+
 # Status
 
 ## Current priority and remaining gates
@@ -56,8 +61,9 @@ Registers, ALU, branches, loads/stores, stack and banking come from the circuit;
 ROM/RAM are recurrent state. The generic native backend executes tensor math,
 not guest opcodes. Reference CPU, IR, stock HF and optimized emitted execution
 remain distinct. The host supplies disclosed PPU, DMA, timer, controller and
-serial events, all logged as explicit inputs. No commercial assets, generated
-checkpoints, credentials or private receipts are committed.
+serial events, all logged as explicit inputs. No game ROMs, extracted asset packs,
+generated checkpoints, credentials or private receipts are committed. One
+contextual game screenshot is included in the README.
 
 Frozen pretrained Qwen text layers and emitted CPU buffers also run inside one
 loadable custom routed model, with distinct preserved state banks. Two actual
@@ -2642,7 +2648,8 @@ animation is not yet reclassified by this original-guest evidence.
 The commercial evolution trace naturally reached its generated LCD-disable at
 167,476 checked records / 772,996 T. Its exact saved boundary now continues with
 the qualified DMG clock/output profiles and canonical PNG capture. The previous
-visible, independently checked post-evolution PNG remains the shareable export.
+visible, independently checked post-evolution PNG remains the technically
+verified export. Publication still requires a separate rights review.
 Uninterrupted boot naturally completed its last budget at 758,819 total records,
 4,570,044 T / 53 frames (8,435.310497 s execution, 10.728234 s setup), and resumes
 that checked state. The existing full-turn and paired Kadabra runs continue.
@@ -6020,3 +6027,21 @@ hashes match the compiled run; all 1,272 hashes were rechecked for this export.
 The final frame hash is the one recorded in the strict battle result above.
 Captions disclose the reference-prepared start, scripted inputs, host graphics,
 image provenance and retimed playback. This adds no new runtime result.
+
+### Rights-focused README review — 2 December 2026
+
+The README now retains one contextual battle screenshot, not the battle GIF.
+The illustrated cover contains original processor diagrams instead of game
+content or a Qwen badge. Captions separate technical verification from rights
+to distribute imagery and avoid claims of autonomous gameplay.
+
+The review covered all 308 baseline tracked files, all 1,640 distinct reachable
+blobs across 282 commits, and hosted release/artifact metadata. No tracked ROM,
+save, model checkpoint, LFS pointer or common credential-pattern match was found.
+Historical battle images remain reachable in Git. No history was rewritten.
+The repository was private, with no releases, tags or Actions artifacts, when checked.
+
+The original-code licence is still undecided. Third-party notices are retained,
+including a packaged copy of the SameBoy notice. Combined model exports need
+licence/notice sidecars before redistribution. This is a bounded rights and
+distribution review, not a legal opinion or a complete security audit.

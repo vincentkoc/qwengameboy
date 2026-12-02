@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/qwengameboy-cover.png" alt="A dark Game Boy with the Qwen mark, surrounded by a field of coloured pixels" width="100%"/>
+<img src="docs/images/qwengameboy-cover.png" alt="An illustrated handheld with a processor symbol, surrounded by a field of coloured pixels" width="100%"/>
 
 # QwenGameBoy
 
@@ -24,9 +24,9 @@ A separate, pretrained Qwen language model can choose which button to press.
 Both sets of weights can live in one file, with a custom runtime switching
 between them. Qwen chooses an action; the compiled processor executes the game.
 
-**The long-term goal is two instances trading a Pokémon over a virtual link
-cable. That part does not work yet.** This is a research project, not a practical
-replacement for a Game Boy emulator.
+**The long-term goal is two instances exchanging game data over a virtual link
+cable. A complete in-game trade is not demonstrated.** This is a research
+project, not a practical replacement for a Game Boy emulator.
 
 The companion article is forthcoming on [vincent.build](https://vincent.build).
 Its planned path is `/qwengameboy/`; it is not published yet.
@@ -41,14 +41,15 @@ real-time. The recorded example checked 2,991 instructions against a reference
 CPU. [Static version](docs/images/qwen-and-cpu.png).*
 
 <p align="center">
-<img src="docs/images/battle-gameplay.gif" alt="Pokémon Red battle replay: Charmander and Squirtle trade attacks, then the battle menu returns" width="640"/>
+<img src="docs/images/battle-frame.png" alt="One Pokémon Red battle frame used to compare compiled SM83 execution with an independent reference" width="480"/>
 </p>
 
-*Pokémon Red: one scripted battle turn executed by the compiled CPU, from an
-emulator-prepared starting state. All 1,272 frames matched SameBoy; this GIF
-uses matching emulator-replay images verified against the compiled run's frame
-hashes. Playback is retimed. Qwen did not choose the buttons, and the host
-renders the graphics. [Final frame](docs/images/battle-frame.png).*
+*One verification example: a Pokémon Red battle frame. The compiled CPU ran
+fixed inputs from an emulator-prepared state. This image comes from a SameBoy
+replay and matches the compiled run's final frame hash. The host renders the
+pixels. Qwen did not control this battle. This comparison does not establish
+general game compatibility. Game imagery belongs to its respective rights
+holders and is not covered by any source-code licence.*
 
 ## How it works
 
@@ -121,8 +122,9 @@ Audio synthesis, general cartridge compatibility and hardware boot remain
 unqualified. An older battle run still has an unresolved RNG/pixel mismatch.
 
 [STATUS.md](STATUS.md) keeps the detailed results, failed attempts and remaining
-limits. The images above show Pokémon Red; no ROMs, extracted game assets, saves or
-model checkpoints are included.
+limits. One screenshot above shows Pokémon Red for the technical comparison.
+No game ROMs, boot ROMs, extracted asset packs, saves or model checkpoints are included.
+See [rights and distribution](docs/RIGHTS.md) before sharing generated files.
 
 ## Docs
 
@@ -149,6 +151,8 @@ experiment. [Peanut-GB](https://github.com/deltabeard/Peanut-GB) and
 not production CPU backends.
 
 Upstream code retains its own license notices; [PROVENANCE.md](PROVENANCE.md)
-records the pinned sources and adaptations. Nintendo, Game Boy and Pokémon
-belong to their respective owners. This project is not affiliated with or
-endorsed by Nintendo or the Qwen team.
+records the pinned sources and adaptations. Game Boy and Pokémon are trademarks
+of their respective owners. Qwen is a third-party model family. These names identify the hardware, software or test
+subject discussed here. This independent project is not affiliated with or
+endorsed by Nintendo, The Pokémon Company or the Qwen team. Attribution is not
+a grant of permission to redistribute their content.

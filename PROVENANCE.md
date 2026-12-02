@@ -1,5 +1,16 @@
 # Provenance
 
+## Current distribution boundary
+
+The README contains one third-party Pokémon Red screenshot for a technical
+comparison. It is not covered by the code dependency licences below. Earlier
+statements that no commercial artwork was included describe their original
+checkpoints, not that screenshot. No game ROM, boot ROM, extracted asset pack,
+save or runtime snapshot is included in the current tree. See
+[rights and distribution](docs/RIGHTS.md) for the remaining release conditions.
+
+## Implementation sources
+
 Generic circuit machinery is adapted from
 [Qwenputer](https://github.com/divagr18/qwenputer/tree/f07a0b2e38271454c4d455dc2b9bf78d3d399170),
 commit `f07a0b2e38271454c4d455dc2b9bf78d3d399170`, MIT, copyright 2026
@@ -20,7 +31,8 @@ No Pan Docs prose or external compliance suite is copied.
 Other research starting points, no copied code:
 `dbreunig/nesformer` `26b1b053f826154498926892815574580dc45c24`;
 pret/pokered remains a potential commercial-game validation source.
-No commercial ROMs/assets or machine-local receipts are distributed.
+No commercial ROMs, extracted asset packs or machine-local receipts are distributed.
+The contextual screenshot is the exception described above.
 
 Local changes to the generic emitter: an optional zero-tensor factory supports
 sparse coordinate emission; its bf16 check inspects explicit coefficients.
@@ -88,7 +100,8 @@ The progressive implementation and raster/compiled fixtures are original.
 Owner-provided Red/Blue builds from pret/pokered revision
 `c9181e91388686b6e8618cf6bef58506d93214f8` are now used only as private validation
 inputs. The supplied manifest and independently checked ROM hashes remain in
-private state outside Git. No ROM/artwork/save/build output is copied here.
+private state outside Git. No ROM, save or game build output is copied here. The README screenshot is
+the separately documented presentation exception above.
 `peanut_cartridge.c` is an original test-only adapter to the already pinned
 Peanut-GB header; it compiles without embedding cartridge bytes and never feeds
 CPU results to a production executor. Initial register values are a declared
@@ -104,8 +117,9 @@ here. No upstream ROM or commercial bytes are copied.
 
 The original `reference_play.py` and cartridge adapter frontend use that same
 unchanged pinned C reference only for explicitly labeled private preparation.
-All input recipes, cartridge-derived frames and guest-written SRAM remain
-outside Git. No new upstream source or game assets are included.
+The private input recipes, full frame sequences and guest-written SRAM remain
+outside Git. One later README screenshot is included as documented above.
+No new upstream source or extracted game asset pack is included.
 `peanut_prepare.c` is an original read-only export wrapper around that unchanged
 execution adapter. It is used only for private declared-start preparation.
 Its conservative EI-settled admission check reads only the reference's immutable
@@ -185,3 +199,16 @@ The opt-in sound-register read-back profile uses the documented DMG read masks
 for FF10–FF26 (Pan Docs "Audio Registers", research revision above). These are
 hardware facts; no Pan Docs text or SameBoy audio code is copied, and no sound
 is synthesized. The unchanged pinned SameBoy reference checks the result.
+
+## Notices in package distributions
+
+The SameBoy notice is also retained at `qwengameboy/vendor/sameboy.LICENSE`
+so the notice accompanies the adapted production peripheral code in a wheel.
+The Qwenputer notice remains at `qwengameboy/vendor/q35/LICENSE`.
+These dependency notices do not assign a licence to original project code.
+
+The combined-model save operation writes a tensor file, not a distribution
+package with licence and notice sidecars. Before distributing original or
+quantized Qwen bundles, supply the applicable Apache-2.0 licence, notices and
+modification disclosures. Do not distribute runtime state containing game data
+without the necessary permission.

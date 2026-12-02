@@ -8,7 +8,7 @@ PPU emits pixels progressively with documented scroll/window/object stalls.
 This is not a complete tile-fetch FIFO or OAM-corruption implementation.
 The opt-in JOYP settling table/state transitions adapt pinned SameBoy
 Core/memory.c and joypad.c, copyright 2015–2026 Lior Halphon, Expat.
-See PROVENANCE.md and the complete notice in tests/oracles/sameboy.LICENSE.
+See PROVENANCE.md and the complete notice in vendor/sameboy.LICENSE.
 """
 
 import copy

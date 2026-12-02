@@ -17,7 +17,7 @@ identical CPU/memory/pixel/clock state whether or not this metadata is polled.
 
 This observer prepares independent LCD-output qualification. It does not change
 the production renderer or establish its startup clocks. Pan Docs specifies the
-blank first on-frame in [LCD control](https://gbdev.io/pandocs/LCDC.html);
+blank first on-frame in [LCD control](https://raw.githubusercontent.com/gbdev/pandocs/89f82b2181dac4e335bbbdd1451534e6b3a716cf/src/LCDC.md);
 the pinned SameBoy `display.c` also blanks output in its LCD-turned-on state.
 
 Explicit optional acquisition and qualification:
@@ -242,7 +242,7 @@ FE/80/7F/7F result. Five visible timer fields match at all 152 synchronized
 boundaries. IF alone differs on exactly records 84–120, T=488–664: host IF=0,
 SameBoy IF=4. The retained pin's TIMA write updates the register without clearing
 `GB_TIMA_RELOADING`; its subsequent state advance still requests IF.2.
-The host retains [documented cancellation behavior](https://gbdev.io/pandocs/Timer_Obscure_Behaviour.html#timer-overflow-behavior):
+The host retains [documented cancellation behavior](https://raw.githubusercontent.com/gbdev/pandocs/89f82b2181dac4e335bbbdd1451534e6b3a716cf/src/Timer_Obscure_Behaviour.md#timer-overflow-behavior):
 a TIMA write in the overflow window prevents reload and the timer interrupt.
 Production timing is not changed to match this oracle discrepancy.
 

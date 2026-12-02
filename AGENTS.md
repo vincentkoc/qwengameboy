@@ -7,7 +7,8 @@ Read SPEC.md and STATUS.md first. The owner has authorized autonomous implementa
 - Keep reference, IR evaluation and actual emitted-weight execution separately labeled.
 - The first CPU proof must free-run actual compiled weights and match an independent reference.
 - External PPU/rendering is acceptable initially but must be disclosed.
-- Do not commit commercial ROMs, copyrighted assets/saves, credentials, machine-local receipts or generated model checkpoints.
+- Do not commit commercial ROMs, boot ROMs, extracted game assets, saves, credentials, machine-local receipts or generated model checkpoints.
+- Retain only the owner-authorized contextual screenshot at `docs/images/battle-frame.png`. Do not add other third-party game media without explicit approval. This exception is not legal clearance. Follow `docs/RIGHTS.md`.
 - Pin upstream commits and preserve licenses before adapting code.
 - Use one integration owner; helpers may research or use independent branches but never race pushes.
 - Keep STATUS.md current with tests, real limitations and next gate. Do not claim unimplemented stages work.

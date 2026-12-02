@@ -363,7 +363,7 @@ Each hidden line inserts one color-ID-zero pixel there and shifts subsequent
 BG pixels right. The host now models that insertion, including BG palette
 mapping and object priority against color ID 0. This is disclosed host PPU
 work; no reference pixel is supplied to the compiled CPU or renderer.
-The behavior is described in [Pan Docs](https://raw.githubusercontent.com/gbdev/pandocs/master/src/Window.md)
+The behavior is described in [Pan Docs](https://raw.githubusercontent.com/gbdev/pandocs/89f82b2181dac4e335bbbdd1451534e6b3a716cf/src/Window.md)
 and is independently present in the pinned SameBoy fetcher.
 
 Both emitted bus profiles pass every scalar CPU/access check and all 23,040
@@ -456,7 +456,7 @@ captured display is white and its second displays the computed pixels. Static
 pending latch; v6–v12 snapshots retain explicit legacy behavior. Unknown latches
 and legacy states carrying new blanking behavior reject before mutation.
 
-This follows [Pan Docs LCD control](https://gbdev.io/pandocs/LCDC.html) and the
+This follows [Pan Docs LCD control](https://raw.githubusercontent.com/gbdev/pandocs/89f82b2181dac4e335bbbdd1451534e6b3a716cf/src/LCDC.md) and the
 pinned SameBoy `display.c` LCD-turned-on output path. The independent callback
 observer distinguishes an actual first-on normal frame from artificial/off
 callbacks without pixel searching. Its startup-pending flag may also be set
@@ -493,7 +493,7 @@ alternating raw BG color IDs 1/0 and an opaque color-2 object behind BG.
 Its guest writes every tile, OAM entry, palette and marker. With distinct
 palette shades, both C renderers agree. With BGP=0, both BG IDs map to white,
 but ID 1 still hides the object. This follows the
-[documented color-index priority rule](https://raw.githubusercontent.com/gbdev/pandocs/master/src/OAM.md).
+[documented color-index priority rule](https://raw.githubusercontent.com/gbdev/pandocs/89f82b2181dac4e335bbbdd1451534e6b3a716cf/src/OAM.md).
 
 Both actual emitted bus profiles compare every CPU/access retirement against
 the scalar reference and every full-frame pixel against pinned SameBoy and
