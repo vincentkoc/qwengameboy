@@ -7,8 +7,8 @@ a reference, with pinned revisions. Licence scope is summarised in
 ## Distribution boundary
 
 No game ROM, boot ROM, extracted asset pack, save or runtime snapshot is in the
-repository. The README contains one third-party Pokémon Red screenshot for a
-technical comparison; it is not covered by any code licence below. See
+repository. The README contains one short third-party Pokémon Red gameplay replay
+(`docs/images/gameplay-step.gif`); it is not covered by any code licence below. See
 [rights and distribution](docs/RIGHTS.md).
 
 ## Implementation sources
@@ -72,7 +72,15 @@ ROM. Audio vectors are excluded.
 
 Original DMA start/restart/duration/source, TIMA/TMA reload, DIV-trigger and
 rapid-toggle timing fixtures adapt the same pinned Mooneye experiments, under
-the same retained MIT notice; exact links are in [docs/DMA_TIMER.md](docs/DMA_TIMER.md).
+the same retained MIT notice. The pinned sources are
+[DMA start](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_start.s),
+[restart](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_restart.s),
+[duration](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma_timing.s),
+[DMG source aliases](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/oam_dma/sources-GS.s),
+[TIMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tima_write_reloading.s),
+[TMA writes during reload](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tma_write_reloading.s),
+[DIV-triggered increments](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/tim01_div_trigger.s)
+and [rapid timer toggling](https://github.com/Gekkio/mooneye-test-suite/blob/31510e12eea6286d36eea060a6adde755e1067aa/acceptance/timer/rapid_toggle.s).
 The same MIT-attributed TIMA/TMA reload-write bodies are also reused inside
 valid original cartridges for independent SameBoy CPU/timer comparisons.
 The DMA-to-frame fixture is original guest code with original expected pixels.
@@ -81,7 +89,7 @@ The original shared-line STAT blocking fixture adapts
 its hardware table qualifies DMG ABC, MGB and later models and explicitly fails
 DMG 0, which is not qualified here. The pinned
 `acceptance/serial/boot_sclk_align-dmgABCmgb.s` identifies an unqualified
-silicon serial clock-phase limit (see [docs/PHASED_LINK.md](docs/PHASED_LINK.md)).
+silicon serial clock-phase limit (see [docs/REFERENCE.md](docs/REFERENCE.md#serial-and-the-link-cable)).
 No upstream ROM or test binary is included.
 
 ### Qwen3.5-0.8B (optional, not distributed)
@@ -152,7 +160,7 @@ reload metadata, and a PPU-only mode driven by generated bus writes (CPU
 stepping disabled). Upstream sources are unchanged. These observations are
 independent test results and never feed emitted CPU execution. Known HALT
 dispatch sampling and TIMA-cancellation IF differences are documented in
-[docs/SAMEBOY_REFERENCE.md](docs/SAMEBOY_REFERENCE.md).
+[docs/VERIFICATION.md](docs/VERIFICATION.md#known-differences).
 
 ### Production adaptations of SameBoy
 

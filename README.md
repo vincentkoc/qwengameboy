@@ -9,7 +9,7 @@
 Built by [Vincent Koc](https://vincent.build), building on
 [Qwenputer](https://github.com/divagr18/qwenputer).
 
-[How it works](#how-it-works) · [Try it](#try-it) · [What works](#what-works) · [Docs](#docs)
+[How it works](#how-it-works) · [Try it](#try-it) · [What works](#what-works) · [Docs](#docs) · [Contributing](#contributing)
 
 </div>
 
@@ -31,8 +31,8 @@ article is coming soon on [vincent.build](https://vincent.build).
 <img src="docs/images/gameplay-step.gif" alt="Recorded Pokémon Red replay: a scripted RIGHT moves the player one tile, beside the compiled CPU's registers and memory" width="100%"/>
 
 *One scripted RIGHT, one tile forward. Recorded gameplay from a prepared save
-state, executed by the compiled CPU with host-rendered graphics. Qwen is idle;
-it did not choose this action. Playback is retimed, and the register/memory
+state, executed by the compiled CPU with host-rendered graphics. Qwen is idle.
+It did not choose this action. Playback is retimed, and the register/memory
 panel is an explanatory visualization. Game imagery belongs to its rights
 holders and is not covered by the MIT licence.*
 
@@ -48,7 +48,7 @@ There are three parts, and keeping them separate is the point:
    Qwen's 24 text layers.
 3. **The host handles peripherals.** Graphics, timers, DMA, buttons and the link
    cable are ordinary host code. Independent reference emulators check the
-   results afterwards; they never supply the CPU's answers.
+   results afterwards. They never supply the CPU's answers.
 
 The combined file needs this project's **custom routed runtime**. It is not a
 stock Hugging Face checkpoint you can prompt into playing games. The standalone
@@ -72,9 +72,10 @@ uv run pytest -q                                      # test suite
 uv run python -m qwengameboy.capacity --full-memory   # full 1 MiB memory build
 ```
 
-The [combined-model guide](docs/MERGED_MODEL.md) adds the pinned Qwen weights,
-and the [demo guide](docs/DEMO.md) exports a checked run to an offline HTML
-replay. Opening the replay does not run the model.
+The [getting-started guide](docs/GETTING_STARTED.md) covers compiling a
+checkpoint and running a cartridge. The [Qwen guide](docs/QWEN.md) adds the
+pinned Qwen weights and exports a checked run to an offline HTML replay.
+Opening the replay does not run the model.
 
 ## What works
 
@@ -91,15 +92,15 @@ replay. Opening the replay does not run the model.
   frame matched SameBoy.
 - **Pokémon trading.** Two compiled CPU instances, joined by a host-relayed
   virtual link cable, have been validated trading Pokémon. Like the battle,
-  this uses prepared states and scripted buttons; Qwen does not drive it.
+  this uses prepared states and scripted buttons. Qwen does not drive it.
 
 ### Limits
 
-- **Not real-time.** The checked battle took about six hours on a laptop,
-  including validation. That is a correctness run, not a gameplay benchmark.
+- **Not real-time.** The checked battle took hours on a laptop, including
+  independent validation. That is a correctness run, not a gameplay benchmark.
 - **The host still owns the hardware around the CPU.** Rendering, timers, DMA,
   input and serial transport are host code, documented in
-  [the trace contract](docs/TRACE.md).
+  [the reference](docs/REFERENCE.md#host-peripherals).
 - **Not yet established:** running the boot ROM, audio synthesis and general
   cartridge compatibility. An earlier battle comparison against the coarser
   Peanut-GB reference still disagrees on RNG and some pixels.
@@ -110,18 +111,28 @@ Read [rights and distribution](docs/RIGHTS.md) before sharing generated files.
 
 ## Docs
 
-- **Design:** [architecture](docs/ARCHITECTURE.md), [trace ABI](docs/TRACE.md),
-  [technical specification](SPEC.md)
-- **Running it:** [runtime and checkpoints](docs/RUNTIME.md),
-  [Qwen controller](docs/PLAYER.md), [combined model](docs/MERGED_MODEL.md),
-  [demos](docs/DEMO.md)
-- **Verification:** [frame proofs](docs/FRAME_PROOF.md),
-  [cartridge entry](docs/BOOT_PROOF.md),
-  [prepared starts](docs/PREPARED_START.md),
-  [SameBoy reference](docs/SAMEBOY_REFERENCE.md),
-  [link cable](docs/PHASED_LINK.md)
-- **Speed:** [baseline](docs/BASELINE.md), [performance](docs/PERFORMANCE.md)
-- **Sources:** [provenance](PROVENANCE.md), [image notes](docs/images/README.md)
+[docs/README.md](docs/README.md) is the full index. The main guides:
+
+- **[Architecture](docs/ARCHITECTURE.md):** design rules, code map, memory and
+  capacity.
+- **[Getting started](docs/GETTING_STARTED.md):** install, compile, run,
+  snapshots and private cartridge runs.
+- **[Qwen controller and combined model](docs/QWEN.md):** text interface,
+  routing, snapshots and offline replay.
+- **[Verification](docs/VERIFICATION.md):** references, results and scope, link
+  cable and trading.
+- **[Performance](docs/PERFORMANCE.md):** exact optimizations and how to measure
+  them.
+- **[Reference](docs/REFERENCE.md):** token format, bus phases, DMG I/O and host
+  profiles.
+- **[Rights and distribution](docs/RIGHTS.md)**, [provenance](PROVENANCE.md) and
+  [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md). The short version: the CPU must run in
+emitted weights, references only check, and each doc claim needs a test behind
+it.
 
 ## Credits
 
@@ -145,5 +156,5 @@ team, and attribution is not permission to redistribute their content.
 Original code, homebrew fixtures and documentation: [MIT](LICENSE).
 [Third-party notices](THIRD_PARTY_NOTICES.md) cover adapted code, and
 [PROVENANCE.md](PROVENANCE.md) records pinned upstream sources. Optional Qwen
-weights remain Apache-2.0; game imagery and marks are not MIT-licensed. See
+weights remain Apache-2.0. Game imagery and marks are not MIT-licensed. See
 [distribution requirements](docs/RIGHTS.md) before sharing model exports.

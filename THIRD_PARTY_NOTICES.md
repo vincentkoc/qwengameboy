@@ -45,7 +45,7 @@ Apache-2.0 does not grant a general trademark or logo licence.
 
 ## Images and names
 
-The contextual Pokémon screenshot is third-party game imagery, not MIT material.
+The short Pokémon Red gameplay replay (`docs/images/gameplay-step.gif`) is third-party game imagery, not MIT material.
 The Qwen mark on the concept cover identifies the model used in this experiment;
 no general right to reuse that mark or implication of endorsement is granted.
 Game Boy, Pokémon and Qwen names and marks belong to their respective holders.
