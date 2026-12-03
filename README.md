@@ -9,7 +9,7 @@
 Built by [Vincent Koc](https://vincent.build), building on
 [Qwenputer](https://github.com/divagr18/qwenputer).
 
-[How it works](#how-it-works) · [Try it](#try-it) · [What works](#what-works) · [Docs](#docs) · [Contributing](#contributing)
+[Read the article](https://vincent.build/qwengameboy/) · [How it works](#how-it-works) · [Try it](#try-it) · [What works](#what-works) · [Docs](#docs) · [Contributing](#contributing)
 
 </div>
 
@@ -23,8 +23,9 @@ A pretrained Qwen language model can sit alongside it and choose which button to
 press. Both sets of weights live in one file, and a custom runtime routes between
 them: Qwen picks an action, and the compiled processor runs the game.
 
-It is a research project, not a practical Game Boy emulator. The companion
-article is coming soon on [vincent.build](https://vincent.build).
+It is a research project, not a practical Game Boy emulator. Read the
+[companion article](https://vincent.build/qwengameboy/) for the Qwen-controlled
+gameplay, link-cable demos and the engineering behind them.
 
 ## A look inside
 
